@@ -126,12 +126,18 @@
     <section id="results" class="results" aria-live="polite" aria-busy="false"></section>
 
     <section class="dafyomi" id="dafyomi" hidden>
-      <div class="dafyomi-head">
-        <button type="button" class="copy" id="dafyomi-prev" data-i18n="dafyomi.prev">החודש הקודם</button>
-        <button type="button" class="copy" id="dafyomi-today" data-i18n="dafyomi.today">החודש</button>
-        <button type="button" class="copy" id="dafyomi-next" data-i18n="dafyomi.next">החודש הבא</button>
+      <div class="cal-top">
+        <div class="seg" id="calendar-book" role="group" data-i18n-aria-label="calendar.book" aria-label="ספר">
+          <button type="button" data-book="bavli" aria-pressed="true" data-i18n="calendar.bavli">גמרא</button>
+          <button type="button" data-book="mishnah" aria-pressed="false" data-i18n="calendar.mishnah">משנה</button>
+        </div>
+        <button type="button" class="cal-today" id="dafyomi-today" data-i18n="dafyomi.today">היום</button>
       </div>
-      <h2 class="dafyomi-title" id="dafyomi-title" aria-live="polite"></h2>
+      <div class="cal-nav">
+        <button type="button" class="ibtn" id="dafyomi-prev" data-i18n-aria-label="dafyomi.prev" aria-label="החודש הקודם"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <h2 class="cal-title" id="dafyomi-title" aria-live="polite"></h2>
+        <button type="button" class="ibtn" id="dafyomi-next" data-i18n-aria-label="dafyomi.next" aria-label="החודש הבא"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
       <div class="dafyomi-grid" id="dafyomi-grid"></div>
     </section>
 
