@@ -196,7 +196,13 @@ month names come from the browser's own calendar data, so they need no server.
   (`data/mishnayomi.json`) is the cycle's own: it counts some chapters' mishnayot differently from the
   Mishnah text here (4,192 against 4,187), so a day's refs are the cycle's, and a tap opens that
   chapter in the reader. Rebuild the table with `npm install --no-save @hebcal/learning` and
-  `node scripts/build_mishnayomi.mjs`. A Mishna Yomi day has no done tick: a mark is for a whole chapter.
+  `node scripts/build_mishnayomi.mjs`. A Mishna Yomi day is two mishnayot, not a whole chapter, so it is marked only in the calendar (below).
+
+Tapping a day selects it (today is selected at first) and a bar above the grid says what it asks for, with two
+buttons: **open in the reader**, and **I finished learning**, which puts a ✓ on the day (kept per cycle in
+`localStorage`, as `bavli|<date>` or `mishnah|<date>`). For the Bavli the mark also sets both sides of the
+daf in the reader's done marks, and a day the reader has both sides of counts as learned; a Mishna Yomi day is
+marked only in the calendar.
 
 The month shown and the ones around it are kept on the device, so the tab opens at once even while the
 server sleeps.
