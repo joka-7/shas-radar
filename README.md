@@ -117,6 +117,15 @@ that has no bold at all; it does not check that they really are the opening word
 enabled and every tractate of both read, the server process reached about 425 MB.
 Rebuild the file with `python scripts/build_dataset.py --book tosafot`.
 
+### The Mishnah in the reader
+
+The tractate list in the Read tab has two groups of sedarim: **בבלי** and **משנה** (where the server has
+the Mishnah). Choosing a Mishnah tractate turns the second picker from daf into **chapter**, hides the
+side buttons, the page layout and the printed scan (a mishnah has none), and shows the chapter's
+mishnayot, numbered, with the same save, download and done buttons. The chapter is in the address
+as `#/mishnah/<tractate>/<chapter>` and is kept as the last place read like a daf. It comes from
+`GET /api/mishnah` (`chapter_text` in `app/reader.py`). The Mishnah has no commentary here yet.
+
 ### Reading a page
 
 The **Read** tab opens one page of the Bavli (a daf side) to read straight
