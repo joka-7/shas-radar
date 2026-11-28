@@ -26,10 +26,12 @@ shas-radar/
 │   ├── dafyomi.py           # The Daf Yomi calendar: which daf of the Bavli the worldwide cycle reaches on a date.
 │   ├── hebrew.py            # Hebrew/Aramaic text normalization primitives.
 │   ├── main.py              # FastAPI application.
+│   ├── mishnayomi.py        # The Mishna Yomi calendar: the two mishnayot the worldwide cycle reaches on a date.
 │   ├── reader.py            # Reading one page of the Bavli, or one chapter of the Mishnah: its text and its neighbours.
 │   └── search.py            # Talmud search: exact word, attached-prefix, exact phrase, and KWIC context.
 ├── data/
 │   ├── mishnah.json.gz
+│   ├── mishnayomi.json
 │   ├── rashi.json.gz
 │   ├── shas.json.gz
 │   ├── steinsaltz.zip
@@ -53,8 +55,9 @@ shas-radar/
 │   ├── tsconfig.json
 │   └── vite.config.ts
 ├── scripts/
-│   ├── build_dataset.py  # Build the local datasets used by the app.
-│   └── gen_tree.py       # Generate or check the annotated repository tree used in the docs.
+│   ├── build_dataset.py      # Build the local datasets used by the app.
+│   ├── build_mishnayomi.mjs
+│   └── gen_tree.py           # Generate or check the annotated repository tree used in the docs.
 ├── static/
 │   ├── icons/
 │   │   ├── app-icon.png
@@ -88,6 +91,7 @@ shas-radar/
 │   ├── test_dafyomi.py           # Tests for app/dafyomi.py and /api/dafyomi: the Daf Yomi calendar.
 │   ├── test_hebrew.py            # Tests for the Hebrew/Aramaic normalization primitives.
 │   ├── test_manifest.py          # Tests for static/manifest.json: what the installed app is allowed to do.
+│   ├── test_mishnayomi.py        # Tests for app/mishnayomi.py and /api/mishnayomi: the Mishna Yomi calendar.
 │   ├── test_reader.py            # Tests for app/reader.py: reading one page of the Bavli, on the real data.
 │   └── test_search.py            # Tests for the corpus, matching logic, and API -- against the real committed corpus rather than a fixture, the same way פסוק לשם's tests do.
 ├── .ai
