@@ -31,9 +31,12 @@ from .commentary_store import CommentaryStores, UnknownCommentaryError
 from .corpus import Corpus
 from .dafyomi import FIRST_SUPPORTED_DAY, month_days
 from .reader import (
+    NotChapteredBookError,
     NotPagedBookError,
     PageNotFoundError,
     TractateNotFoundError,
+    chapter_numbers,
+    chapter_text,
     page_json,
     page_range,
     page_text,
@@ -298,6 +301,34 @@ def daf_endpoint(
     return page.as_dict()
 
 
+@app.get("/api/mishnah")
+def mishnah_endpoint(
+    tractate: str = Query(..., description="Tractate of the book, by Hebrew name"),
+    chapter: int = Query(..., ge=1, le=65535, description="Chapter number"),
+    book: str = Query("mishnah", description="The book to read; see /api/books"),
+) -> dict[str, Any]:
+    """The text of one chapter of the Mishnah, for reading it straight through."""
+    try:
+        page = chapter_text(library, book, tractate, chapter)
+    except UnknownBookError:
+        raise HTTPException(
+            status_code=400, detail=error("unknown_book", "הספר המבוקש אינו קיים")
+        ) from None
+    except TractateNotFoundError:
+        raise HTTPException(
+            status_code=400, detail=error("unknown_tractate", "המסכת המבוקשת אינה קיימת")
+        ) from None
+    except NotChapteredBookError:
+        raise HTTPException(
+            status_code=400, detail=error("not_chaptered", "הספר אינו ממוספר לפי פרקים")
+        ) from None
+    except PageNotFoundError:
+        raise HTTPException(
+            status_code=400, detail=error("page_not_found", "אין טקסט בפרק המבוקש")
+        ) from None
+    return page.as_dict()
+
+
 @app.get("/api/tractates")
 def tractates_endpoint(
     book: str = Query(DEFAULT_BOOK, description="Book id; see /api/books"),
@@ -312,6 +343,7 @@ def tractates_endpoint(
                 "sederHe": t.seder_he,
                 "sederEn": t.seder_en,
                 "words": len(t),
+                "chapters": len(chapter_numbers(t)) or None,
                 "pageRange": (
                     {"first": page_json(pages[0]), "last": page_json(pages[1])}
                     if (pages := page_range(t))

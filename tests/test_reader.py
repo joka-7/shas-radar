@@ -9,9 +9,12 @@ from app.hebrew import printed_text, tokenize
 from app.main import app, library
 from app.reader import (
     HEBREWBOOKS_NUMBERS,
+    NotChapteredBookError,
     NotPagedBookError,
     PageNotFoundError,
     TractateNotFoundError,
+    chapter_numbers,
+    chapter_text,
     page_range,
     page_text,
     print_scan_url,
@@ -197,3 +200,88 @@ class TestTractatesEndpointPageRange:
     def test_lists_the_page_range_of_a_paged_book_only(self, client, book, expected):
         body = client.get("/api/tractates", params={"book": book}).json()
         assert body["tractates"][0]["pageRange"] == expected
+
+
+MISHNAH_BERAKHOT = "משנה ברכות"
+
+
+class TestChapterText:
+    def test_gives_a_chapters_mishnayot_in_order_with_its_citation(self):
+        page = chapter_text(library, "mishnah", MISHNAH_BERAKHOT, 1)
+        assert [section for section, _ in page.mishnayot] == [1, 2, 3, 4, 5]
+        assert printed_text(page.mishnayot[0][1]).startswith("מאימתי קורין את שמע")
+        assert page.citation == "משנה ברכות א"
+        assert page.sefaria_url == "https://www.sefaria.org/Mishnah_Berakhot.1"
+
+    @pytest.mark.parametrize(
+        ("chapter", "previous", "next"),
+        [(1, None, 2), (5, 4, 6), (9, 8, None)],  # Berakhot has nine chapters
+    )
+    def test_neighbours_stop_at_the_ends_of_the_tractate(self, chapter, previous, next):
+        page = chapter_text(library, "mishnah", MISHNAH_BERAKHOT, chapter)
+        assert (page.previous, page.next) == (previous, next)
+
+    @pytest.mark.parametrize(
+        ("book", "tractate", "chapter", "error"),
+        [
+            ("nope", MISHNAH_BERAKHOT, 1, UnknownBookError),
+            ("mishnah", "nope", 1, TractateNotFoundError),
+            ("bavli", BERAKHOT, 1, NotChapteredBookError),  # numbered by daf, not by chapter
+            ("mishnah", MISHNAH_BERAKHOT, 10, PageNotFoundError),
+            ("mishnah", MISHNAH_BERAKHOT, 0, PageNotFoundError),
+        ],
+    )
+    def test_rejects_what_it_cannot_serve(self, book, tractate, chapter, error):
+        with pytest.raises(error):
+            chapter_text(library, book, tractate, chapter)
+
+
+class TestChapterNumbers:
+    def test_lists_a_tractates_chapters_and_none_for_a_paged_one(self):
+        tractates = {t.he: t for t in library.corpus("mishnah").tractates}
+        assert chapter_numbers(tractates[MISHNAH_BERAKHOT]) == list(range(1, 10))
+        bavli = {t.he: t for t in library.corpus("bavli").tractates}
+        assert chapter_numbers(bavli[BERAKHOT]) == []
+
+
+class TestMishnahEndpoint:
+    def test_serves_a_chapter(self, client):
+        response = client.get("/api/mishnah", params={"tractate": MISHNAH_BERAKHOT, "chapter": 1})
+        assert response.status_code == 200
+        body = response.json()
+        assert body.keys() == {
+            "book",
+            "tractate",
+            "chapter",
+            "chapterHe",
+            "citation",
+            "sefariaUrl",
+            "license",
+            "mishnayot",
+            "previous",
+            "next",
+        }
+        assert (
+            body["chapterHe"] == "א" and body["previous"] is None and body["next"] == {"chapter": 2}
+        )
+        assert body["mishnayot"][0].keys() == {"section", "sectionHe", "text"}
+
+    @pytest.mark.parametrize(
+        ("params", "code"),
+        [
+            ({"tractate": MISHNAH_BERAKHOT, "chapter": 1, "book": "nope"}, "unknown_book"),
+            ({"tractate": "nope", "chapter": 1}, "unknown_tractate"),
+            ({"tractate": BERAKHOT, "chapter": 1, "book": "bavli"}, "not_chaptered"),
+            ({"tractate": MISHNAH_BERAKHOT, "chapter": 99}, "page_not_found"),
+        ],
+    )
+    def test_reports_what_it_cannot_serve_with_a_code(self, client, params, code):
+        response = client.get("/api/mishnah", params=params)
+        assert response.status_code == 400
+        assert response.json()["code"] == code
+
+    def test_tractates_list_says_how_many_chapters_a_chaptered_book_has(self, client):
+        mishnah = client.get("/api/tractates", params={"book": "mishnah"}).json()["tractates"]
+        assert mishnah[0]["chapters"] == 9
+        bavli = client.get("/api/tractates", params={"book": "bavli"}).json()["tractates"]
+        assert bavli[0]["chapters"] is None

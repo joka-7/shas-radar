@@ -1306,3 +1306,9 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .dafyomi-daf { font-size: .8rem; line-height: 1.25; overflow-wrap: anywhere; }
 .dafyomi-done { color: var(--accent); font-weight: 700; }
 .dafyomi-hebrew { color: var(--text-faint); font-size: .72rem; }
+
+/* --- Mishnah in the reader: no sides, no page layout or print scan, no commentaries yet ---- */
+#reader.reader-mishnah .reader-amud,
+#reader.reader-mishnah .reader-views,
+#reader.reader-mishnah #reader-commentaries { display: none; }
+.mishnah-number { color: var(--accent); }
