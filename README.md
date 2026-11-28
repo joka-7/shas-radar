@@ -178,14 +178,24 @@ tab only (`sessionStorage`) and drops it from the address; while it is kept the 
 `window.KAVANU_BASE` (`static/config.js`, a fixed address, never one taken from a link) with
 `#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored.
 
-### The Daf Yomi calendar
+### The calendar: Daf Yomi and Mishna Yomi
 
-The **דף יומי** tab shows a month of the worldwide cycle, one daf a day, with each day's Hebrew
-date (`app/dafyomi.py`, `GET /api/dafyomi`; the cycle's fixed start date, checked against
-`@hebcal/learning` over a whole cycle). A day shows done once both sides of its daf are marked
-with the reader's done button; Shekalim, Kinnim and Middot are in the cycle but are not Bavli
-pages here. The month shown and the ones around it are kept on the device, so the tab opens at
-once even while the server sleeps.
+The **לוח שנה** tab shows a month of one of the worldwide cycles, chosen with a **גמרא | משנה** toggle
+(the choice is kept; before one, it follows the book last read). Each day shows its Hebrew date.
+
+- **Gemara, Daf Yomi** (`app/dafyomi.py`, `GET /api/dafyomi`): one daf a day from the cycle's fixed
+  start date, checked against `@hebcal/learning` over a whole cycle. A day shows done once both sides
+  of its daf are marked with the reader's done button; Shekalim, Kinnim and Middot are in the cycle
+  but are not Bavli pages here.
+- **Mishnah, Mishna Yomi** (`app/mishnayomi.py`, `GET /api/mishnayomi`): two mishnayot a day for 2,096
+  days, from Berakhot 1:1 on 2021-12-25, the same cycle since at least 2017. Its table
+  (`data/mishnayomi.json`) is the cycle's own: it counts some chapters' mishnayot differently from the
+  Mishnah text here (4,192 against 4,187), so a day's refs are the cycle's, and a tap opens that
+  chapter in the reader. Rebuild the table with `npm install --no-save @hebcal/learning` and
+  `node scripts/build_mishnayomi.mjs`. A Mishna Yomi day has no done tick: a mark is for a whole chapter.
+
+The month shown and the ones around it are kept on the device, so the tab opens at once even while the
+server sleeps.
 
 ### Saving, recent pages, saved searches and download
 

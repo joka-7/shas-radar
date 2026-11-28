@@ -1288,8 +1288,19 @@ body {
 .daf-hint { margin: 0 0 .6rem; font-size: .85rem; color: var(--text-faint); }
 
 /* --- Daf Yomi calendar ----------------------------------------------------- */
-.dafyomi-head { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .75rem; }
-.dafyomi-title { margin: .25rem 0 .75rem; font-size: 1.4rem; }
+.cal-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .6rem; }
+.cal-today {
+  padding: .4rem .9rem; font: inherit; font-weight: 600; color: var(--accent);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
+}
+.cal-today:hover { background: var(--surface-2); }
+.cal-today:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.cal-nav { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+.cal-title { flex: 1; margin: 0; text-align: center; line-height: 1.3; }
+.cal-title-main { display: block; font-size: 1.2rem; }
+.cal-title-hebrew { display: block; font-size: .85rem; font-weight: 400; color: var(--text-soft); }
+/* The chevrons point the way the month goes; in a right-to-left layout "previous" is on the right. */
+:root[dir="rtl"] .cal-nav .chev { transform: scaleX(-1); }
 .dafyomi-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
 .dafyomi-weekday { text-align: center; font-size: .75rem; color: var(--text-faint); }
 .dafyomi-day {
@@ -1312,3 +1323,5 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 #reader.reader-mishnah .reader-views,
 #reader.reader-mishnah #reader-commentaries { display: none; }
 .mishnah-number { color: var(--accent); }
+.dafyomi-line { display: block; }
+.dafyomi-ref { white-space: nowrap; font-size: .72rem; }

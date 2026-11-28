@@ -30,6 +30,8 @@ from .commentary import NoCommentaryError, UnknownTractateError, commentary_for_
 from .commentary_store import CommentaryStores, UnknownCommentaryError
 from .corpus import Corpus
 from .dafyomi import FIRST_SUPPORTED_DAY, month_days
+from .mishnayomi import FIRST_SUPPORTED_DAY as MISHNA_FIRST_DAY
+from .mishnayomi import month_days as mishna_month_days
 from .reader import (
     NotChapteredBookError,
     NotPagedBookError,
@@ -380,6 +382,46 @@ def dafyomi_endpoint(
                 "daf": day.daf,
                 # Shekalim, Kinnim and Middot are in the cycle but are not Bavli pages here.
                 "inBavli": bavli.tractate_by_name(day.tractate.he) is not None,
+            }
+            for day in days
+        ],
+    }
+
+
+@app.get("/api/mishnayomi")
+def mishnayomi_endpoint(
+    month: str = Query(
+        ..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="The Gregorian month, YYYY-MM"
+    ),
+) -> dict[str, Any]:
+    """The Mishna Yomi of every day of a month, for the calendar."""
+    year, number = (int(part) for part in month.split("-"))
+    try:
+        days = mishna_month_days(year, number)
+        corpus = library.corpus("mishnah")
+    except UnknownBookError:
+        raise HTTPException(
+            status_code=400, detail=error("unknown_book", "הספר המבוקש אינו קיים")
+        ) from None
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail=error("month_out_of_range", f"החישוב זמין מ-{MISHNA_FIRST_DAY}"),
+        ) from None
+    names = {t.en.removeprefix("Mishnah "): {"he": t.he, "en": t.en} for t in corpus.tractates}
+    return {
+        "month": month,
+        "days": [
+            {
+                "date": day.date.isoformat(),
+                "mishnayot": [
+                    {
+                        "tractate": names[ref.tractate],
+                        "chapter": ref.chapter,
+                        "mishnah": ref.mishnah,
+                    }
+                    for ref in day.mishnayot
+                ],
             }
             for day in days
         ],
