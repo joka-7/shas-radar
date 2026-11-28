@@ -3297,16 +3297,37 @@
     return year + "-" + String(monthFromZero + 1).padStart(2, "0");
   }
 
+  // The months shipped with the page (scripts/build_calendar.py), the same as the API answers: they
+  // paint at once, with the server asleep or not, and are asked for only once per visit.
+  var calendarFiles = {};
+
+  function loadCalendarFile(book) {
+    if (!calendarFiles[book]) {
+      calendarFiles[book] = fetch("calendar-" + book + ".json")
+        .then(function (response) {
+          if (!response.ok) throw new Error("calendar file " + response.status);
+          return response.json();
+        })
+        .catch(function () {
+          return {}; // not shipped or not reachable: the API answers instead
+        });
+    }
+    return calendarFiles[book];
+  }
+
   function fetchCalendarMonth(book, month) {
-    return apiFetch(CALENDARS[book].path + "?month=" + month)
-      .then(function (response) {
-        if (!response.ok) throw new Error("calendar " + response.status);
-        return response.json();
-      })
-      .then(function (data) {
-        keepCalendarMonth(book, month, data);
-        return data;
-      });
+    return loadCalendarFile(book).then(function (file) {
+      if (file[month]) return file[month];
+      return apiFetch(CALENDARS[book].path + "?month=" + month)
+        .then(function (response) {
+          if (!response.ok) throw new Error("calendar " + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          keepCalendarMonth(book, month, data);
+          return data;
+        });
+    });
   }
 
   // The months around the one shown, so a later launch finds them without waiting on the server.
