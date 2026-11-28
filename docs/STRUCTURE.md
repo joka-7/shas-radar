@@ -59,6 +59,7 @@ shas-radar/
 │   ├── tsconfig.json
 │   └── vite.config.ts
 ├── scripts/
+│   ├── build_calendar.py              # Write the calendar months the page can show without asking the server.
 │   ├── build_dataset.py               # Build the local datasets used by the app.
 │   ├── build_mishnah_commentaries.py  # Build the commentaries the reader shows under each mishna but never searches.
 │   ├── build_mishnayomi.mjs
@@ -77,6 +78,8 @@ shas-radar/
 │   │       ├── main.css
 │   │       └── main.js
 │   ├── app.js
+│   ├── calendar-bavli.json
+│   ├── calendar-mishnah.json
 │   ├── config.js
 │   ├── i18n.js
 │   ├── index.html
@@ -88,6 +91,7 @@ shas-radar/
 │   ├── conftest.py                 # Test configuration: every book and commentary is enabled, so the API tests can reach them.
 │   ├── test_ai.py                  # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
 │   ├── test_books.py               # Tests for app/books.py: the book registry, configuration, and lazy loading.
+│   ├── test_build_calendar.py      # Tests for scripts/build_calendar.py: the calendar months shipped with the page.
 │   ├── test_build_dataset.py       # Tests for scripts/build_dataset.py: the pure helpers, not the network fetches.
 │   ├── test_citation.py            # Tests for app/citation.py: ref packing and the folio citation scheme.
 │   ├── test_commentary.py          # Tests for app/commentary.py: a commentary's comments on one page, on the real data.
