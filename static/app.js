@@ -3104,14 +3104,17 @@
   var dafyomiTitleEl = document.getElementById("dafyomi-title");
   var dafyomiGridEl = document.getElementById("dafyomi-grid");
   var calendarBookEl = document.getElementById("calendar-book");
+  var calendarKindEl = document.getElementById("calendar-kind");
   var dafyomiData = null; // the last month's response, kept to redraw on a language switch
   var dafyomiRequest = 0; // a newer month or book asked for makes an older answer stale
-  var dafyomiMonth = { year: new Date().getFullYear(), month: new Date().getMonth() }; // month from 0
+  var calendarAnchor = new Date(); // any day in the month on screen
+  var dafyomiSpan = null; // the first and last day of that month, as the data on screen was asked for
   var CALENDARS = {
     bavli: { cacheKey: "shas-radar:dafyomi-months", path: "/api/dafyomi" },
     mishnah: { cacheKey: "shas-radar:mishnayomi-months", path: "/api/mishnayomi" },
   };
   var CALENDAR_BOOK_KEY = "shas-radar:calendar-book";
+  var CALENDAR_KIND_KEY = "shas-radar:calendar-kind";
   var CALENDAR_CACHE_MONTHS = 14; // how many months of each cycle are kept on the device
   var CALENDAR_PREFETCH = [-1, 1, 2, 3]; // months around the one shown, fetched for the next launch
 
@@ -3127,6 +3130,50 @@
   }
 
   var calendarBook = loadCalendarBook();
+
+  // Which months the grid is made of: the Gregorian ones, or the Hebrew ones (a Hebrew month
+  // spans two Gregorian months, so a page of it is made of two months of the cycle).
+  function loadCalendarKind() {
+    try {
+      var stored = localStorage.getItem(CALENDAR_KIND_KEY);
+      if (stored === "hebrew" || stored === "gregorian") return stored;
+    } catch (err) {
+      /* private browsing: the Gregorian months */
+    }
+    return "gregorian";
+  }
+
+  var calendarKind = loadCalendarKind();
+
+  function dayBefore(date) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1);
+  }
+
+  function dayAfter(date) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+  }
+
+  // The first and last day of the month on screen.
+  function calendarSpan() {
+    if (calendarKind === "gregorian") {
+      return {
+        first: new Date(calendarAnchor.getFullYear(), calendarAnchor.getMonth(), 1),
+        last: new Date(calendarAnchor.getFullYear(), calendarAnchor.getMonth() + 1, 0),
+      };
+    }
+    var first = calendarAnchor;
+    while (hebrewDateParts(first).day !== 1) first = dayBefore(first);
+    var last = calendarAnchor;
+    while (hebrewDateParts(dayAfter(last)).day !== 1) last = dayAfter(last);
+    return { first: first, last: last };
+  }
+
+  // The Gregorian months of the cycle that cover a span.
+  function spanMonthKeys(span) {
+    var first = dafyomiMonthKey(span.first.getFullYear(), span.first.getMonth());
+    var last = dafyomiMonthKey(span.last.getFullYear(), span.last.getMonth());
+    return first === last ? [first] : [first, last];
+  }
 
   function dafyomiIso(date) {
     return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" +
@@ -3175,13 +3222,18 @@
   }
 
   // The months around the one shown, so a later launch finds them without waiting on the server.
-  function prefetchCalendarMonths() {
+  function prefetchCalendarMonths(span) {
     var book = calendarBook;
     var kept = readCalendarCache(book);
-    CALENDAR_PREFETCH.forEach(function (offset) {
-      var moved = new Date(dafyomiMonth.year, dafyomiMonth.month + offset, 1);
-      var key = dafyomiMonthKey(moved.getFullYear(), moved.getMonth());
-      if (!kept[key]) fetchCalendarMonth(book, key).catch(function () { /* the next launch tries again */ });
+    var asked = {};
+    [span.first, span.last].forEach(function (edge) {
+      CALENDAR_PREFETCH.forEach(function (offset) {
+        var moved = new Date(edge.getFullYear(), edge.getMonth() + offset, 1);
+        var key = dafyomiMonthKey(moved.getFullYear(), moved.getMonth());
+        if (kept[key] || asked[key]) return;
+        asked[key] = true;
+        fetchCalendarMonth(book, key).catch(function () { /* the next launch tries again */ });
+      });
     });
   }
 
@@ -3210,12 +3262,17 @@
     return months + " " + hebrewYearLabel(last.year);
   }
 
-  // The number of a day, with its Hebrew date beside it (the first of a Hebrew month names it).
+  // The number of a day in the calendar of the month on screen, with the other calendar's date
+  // beside it. The first of a month in either calendar names that month.
   function dayNumber(isoDate) {
-    var number = el("span", "dafyomi-num", String(Number(isoDate.slice(8))));
-    var hebrew = hebrewDateParts(new Date(isoDate + "T00:00:00"));
-    number.appendChild(el("span", "dafyomi-hebrew",
-      " · " + hebrewDayLabel(hebrew.day) + (hebrew.day === 1 ? " " + hebrew.month : "")));
+    var date = new Date(isoDate + "T00:00:00");
+    var hebrew = hebrewDateParts(date);
+    var hebrewText = hebrewDayLabel(hebrew.day) + (hebrew.day === 1 ? " " + hebrew.month : "");
+    var gregorianText = String(date.getDate()) +
+      (date.getDate() === 1 ? " " + date.toLocaleDateString(dafyomiLocale(), { month: "short" }) : "");
+    var hebrewLeads = calendarKind === "hebrew";
+    var number = el("span", "dafyomi-num", hebrewLeads ? hebrewText : String(date.getDate()));
+    number.appendChild(el("span", "dafyomi-hebrew", " · " + (hebrewLeads ? gregorianText : hebrewText)));
     return number;
   }
 
@@ -3275,16 +3332,37 @@
     calendarBookEl.querySelectorAll("button").forEach(function (button) {
       button.setAttribute("aria-pressed", button.dataset.book === calendarBook ? "true" : "false");
     });
+    calendarKindEl.querySelectorAll("button").forEach(function (button) {
+      button.setAttribute("aria-pressed", button.dataset.kind === calendarKind ? "true" : "false");
+    });
+  }
+
+  // The title: the month in the calendar that leads, and the months of the other beside it.
+  function renderCalendarTitle(span) {
+    var main;
+    var sub;
+    if (calendarKind === "hebrew") {
+      var hebrew = hebrewDateParts(span.first);
+      main = hebrew.month + " " + hebrewYearLabel(hebrew.year);
+      var from = span.first.toLocaleDateString(dafyomiLocale(), { month: "long" });
+      var to = span.last.toLocaleDateString(dafyomiLocale(), { month: "long" });
+      var sameYear = span.first.getFullYear() === span.last.getFullYear();
+      sub = from + (sameYear ? "" : " " + span.first.getFullYear()) + " – " + to + " " + span.last.getFullYear();
+      if (from === to && sameYear) sub = from + " " + span.first.getFullYear();
+    } else {
+      main = span.first.toLocaleDateString(dafyomiLocale(), { month: "long", year: "numeric" });
+      sub = hebrewMonthSpan(span.first.getFullYear(), span.first.getMonth());
+    }
+    dafyomiTitleEl.textContent = "";
+    dafyomiTitleEl.appendChild(el("span", "cal-title-main", main));
+    dafyomiTitleEl.appendChild(el("span", "cal-title-hebrew", sub));
   }
 
   function renderDafyomi() {
     syncCalendarBookButtons();
-    if (!dafyomiData) return;
-    var first = new Date(dafyomiMonth.year, dafyomiMonth.month, 1);
-    dafyomiTitleEl.textContent = "";
-    dafyomiTitleEl.appendChild(el("span", "cal-title-main",
-      first.toLocaleDateString(dafyomiLocale(), { month: "long", year: "numeric" })));
-    dafyomiTitleEl.appendChild(el("span", "cal-title-hebrew", hebrewMonthSpan(dafyomiMonth.year, dafyomiMonth.month)));
+    if (!dafyomiData || !dafyomiSpan) return;
+    var first = dafyomiSpan.first;
+    renderCalendarTitle(dafyomiSpan);
     dafyomiGridEl.textContent = "";
     for (var weekday = 0; weekday < 7; weekday++) {
       // 2023-01-01 was a Sunday; the grid runs Sunday to Saturday.
@@ -3292,34 +3370,43 @@
       dafyomiGridEl.appendChild(el("span", "dafyomi-weekday", label));
     }
     for (var blank = 0; blank < first.getDay(); blank++) dafyomiGridEl.appendChild(el("span"));
+    var byDate = {};
+    dafyomiData.days.forEach(function (day) { byDate[day.date] = day; });
     var done = readDone();
     var today = dafyomiIso(new Date());
-    dafyomiData.days.forEach(function (day) {
+    for (var date = first; date <= dafyomiSpan.last; date = dayAfter(date)) {
+      var day = byDate[dafyomiIso(date)];
+      if (!day) continue;
       dafyomiGridEl.appendChild(calendarBook === "mishnah" ? mishnahDayCell(day, today) : dafyomiDayCell(day, done, today));
-    });
+    }
   }
 
   function showDafyomi() {
     var request = ++dafyomiRequest;
     var book = calendarBook;
-    var month = dafyomiMonthKey(dafyomiMonth.year, dafyomiMonth.month);
-    var kept = readCalendarCache(book)[month] || null;
-    dafyomiData = kept;
+    var span = calendarSpan();
+    var keys = spanMonthKeys(span);
+    var cache = readCalendarCache(book);
+    var kept = keys.every(function (key) { return cache[key]; });
+    dafyomiSpan = span;
+    dafyomiData = kept ? { days: [].concat.apply([], keys.map(function (key) { return cache[key].days; })) } : null;
     dafyomiGridEl.textContent = "";
     syncCalendarBookButtons();
-    if (kept) renderDafyomi();
-    // A month kept on the device is shown at once; the server is asked only for one that is not.
+    // Months kept on the device are shown at once; the server is asked only for ones that are not.
     if (kept) {
-      prefetchCalendarMonths();
+      renderDafyomi();
+      prefetchCalendarMonths(span);
       return;
     }
     var disarm = armWaking(); // says the server is waking if the month takes more than a moment
-    fetchCalendarMonth(book, month)
-      .then(function (data) {
+    Promise.all(keys.map(function (key) {
+      return cache[key] ? Promise.resolve(cache[key]) : fetchCalendarMonth(book, key);
+    }))
+      .then(function (months) {
         if (request !== dafyomiRequest) return;
-        dafyomiData = data;
+        dafyomiData = { days: [].concat.apply([], months.map(function (month) { return month.days; })) };
         renderDafyomi();
-        prefetchCalendarMonths();
+        prefetchCalendarMonths(span);
       })
       .catch(function () {
         if (request !== dafyomiRequest) return;
@@ -3335,16 +3422,30 @@
     showDafyomi();
   }
 
-  function shiftDafyomiMonth(months) {
-    var moved = new Date(dafyomiMonth.year, dafyomiMonth.month + months, 1);
-    dafyomiMonth = { year: moved.getFullYear(), month: moved.getMonth() };
+  // One month on or back, in the calendar that leads.
+  function shiftDafyomiMonth(direction) {
+    var span = calendarSpan();
+    calendarAnchor = calendarKind === "hebrew"
+      ? (direction > 0 ? dayAfter(span.last) : dayBefore(span.first))
+      : new Date(span.first.getFullYear(), span.first.getMonth() + direction, 1);
     showDafyomi();
   }
 
   document.getElementById("dafyomi-prev").addEventListener("click", function () { shiftDafyomiMonth(-1); });
   document.getElementById("dafyomi-next").addEventListener("click", function () { shiftDafyomiMonth(1); });
   document.getElementById("dafyomi-today").addEventListener("click", function () {
-    dafyomiMonth = { year: new Date().getFullYear(), month: new Date().getMonth() };
+    calendarAnchor = new Date();
+    showDafyomi();
+  });
+  calendarKindEl.addEventListener("click", function (event) {
+    var button = event.target.closest("button");
+    if (!button || button.dataset.kind === calendarKind) return;
+    calendarKind = button.dataset.kind;
+    try {
+      localStorage.setItem(CALENDAR_KIND_KEY, calendarKind);
+    } catch (err) {
+      /* the choice holds until the page is reloaded */
+    }
     showDafyomi();
   });
   calendarBookEl.addEventListener("click", function (event) {
