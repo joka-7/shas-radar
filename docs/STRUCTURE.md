@@ -26,7 +26,7 @@ shas-radar/
 │   ├── dafyomi.py           # The Daf Yomi calendar: which daf of the Bavli the worldwide cycle reaches on a date.
 │   ├── hebrew.py            # Hebrew/Aramaic text normalization primitives.
 │   ├── main.py              # FastAPI application.
-│   ├── reader.py            # Reading one page of the Bavli: its text, and the pages on either side.
+│   ├── reader.py            # Reading one page of the Bavli, or one chapter of the Mishnah: its text and its neighbours.
 │   └── search.py            # Talmud search: exact word, attached-prefix, exact phrase, and KWIC context.
 ├── data/
 │   ├── mishnah.json.gz

@@ -1,8 +1,8 @@
-"""Reading one page of the Bavli: its text, and the pages on either side.
+"""Reading one page of the Bavli, or one chapter of the Mishnah: its text and its neighbours.
 
-Search shows a match in context; this serves a whole page (a daf side) so it can
-be read straight through. A page's commentary is a separate request, see
-``app.commentary``.
+Search shows a match in context; this serves a whole page (a daf side) or a whole
+chapter so it can be read straight through. A page's commentary is a separate
+request, see ``app.commentary``.
 """
 
 from __future__ import annotations
@@ -11,9 +11,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from .books import Book, BookError, BookLibrary
-from .citation import DafScheme, Ref
+from .citation import ChapterScheme, DafScheme, Ref, unpack_ref
 from .corpus import Tractate
-from .hebrew import printed_text
+from .hebrew import he_number, printed_text
 
 # HebrewBooks numbers the Shas tractates in the printed (Vilna) order, which is not
 # the order of this app's data (there Rosh Hashanah follows Pesachim). Shekalim, a
@@ -71,6 +71,10 @@ class ReaderError(BookError):
 
 class NotPagedBookError(ReaderError):
     """The book is not numbered by daf and amud, so it has no pages to read."""
+
+
+class NotChapteredBookError(ReaderError):
+    """The book is not numbered by chapter and section, so it has no chapters to read."""
 
 
 class TractateNotFoundError(ReaderError, LookupError):
@@ -218,4 +222,96 @@ def page_text(library: BookLibrary, book_id: str, tractate_he: str, daf: int, am
         previous=pages[index - 1] if index > 0 else None,
         next=pages[index + 1] if index + 1 < len(pages) else None,
         print_url=print_scan_url(tractate, daf, amud),
+    )
+
+
+@dataclass(frozen=True)
+class ChapterPage:
+    """One chapter of a tractate numbered by chapter and section, with its neighbours."""
+
+    book: Book
+    tractate: Tractate
+    chapter: int
+    mishnayot: list[tuple[int, str]]
+    citation: str
+    sefaria_url: str
+    previous: int | None
+    next: int | None
+
+    def as_dict(self) -> dict[str, Any]:
+        """The JSON shape of ``GET /api/mishnah``."""
+        return {
+            "book": {"id": self.book.id, "he": self.book.he, "en": self.book.en},
+            "tractate": {"he": self.tractate.he, "en": self.tractate.en},
+            "chapter": self.chapter,
+            "chapterHe": he_number(self.chapter),
+            "citation": self.citation,
+            "sefariaUrl": self.sefaria_url,
+            "license": self.tractate.license,
+            "mishnayot": [
+                {"section": section, "sectionHe": he_number(section), "text": text}
+                for section, text in self.mishnayot
+            ],
+            "previous": {"chapter": self.previous} if self.previous else None,
+            "next": {"chapter": self.next} if self.next else None,
+        }
+
+
+def is_chaptered(tractate: Tractate) -> bool:
+    """Whether the tractate is numbered by chapter and section, so it can be read by chapter."""
+    return isinstance(tractate.scheme, ChapterScheme) and tractate.scheme.arity == 2
+
+
+def chapter_numbers(tractate: Tractate) -> list[int]:
+    """The chapters that have text, in order, or none for a tractate not numbered by chapter.
+
+    Args:
+        tractate: Any tractate.
+    """
+    if not is_chaptered(tractate):
+        return []
+    arity = tractate.scheme.arity
+    return sorted({unpack_ref(packed, arity)[0] for packed in tractate.segment_refs})
+
+
+def chapter_text(library: BookLibrary, book_id: str, tractate_he: str, chapter: int) -> ChapterPage:
+    """The text of one chapter, and the chapters before and after it.
+
+    Args:
+        library: The enabled books.
+        book_id: The book to read, e.g. ``"mishnah"``.
+        tractate_he: That book's tractate, by its Hebrew name.
+        chapter: The chapter number, from 1.
+
+    Returns:
+        The chapter's mishnayot in order. ``previous`` and ``next`` are the
+        neighbouring chapters that have text, ``None`` at either end.
+
+    Raises:
+        UnknownBookError: If ``book_id`` is not an enabled book.
+        TractateNotFoundError: If the book has no such tractate.
+        NotChapteredBookError: If the book is not numbered by chapter and section.
+        PageNotFoundError: If the tractate has no text in that chapter.
+    """
+    book = library.book(book_id)
+    tractate = library.corpus(book.id).tractate_by_name(tractate_he)
+    if tractate is None:
+        raise TractateNotFoundError(tractate_he)
+    if not is_chaptered(tractate):
+        raise NotChapteredBookError(book.id)
+
+    chapters = chapter_numbers(tractate)
+    if chapter not in chapters:
+        raise PageNotFoundError(f"{tractate.he} {chapter}")
+    mishnayot = [(ref[1], segment.text) for ref, segment in tractate.segments_under((chapter,))]
+    index = chapters.index(chapter)
+    return ChapterPage(
+        book=book,
+        tractate=tractate,
+        chapter=chapter,
+        mishnayot=mishnayot,
+        citation=f"{tractate.he} {he_number(chapter)}",
+        sefaria_url=tractate.scheme.sefaria_url(tractate.sefaria_title, (chapter,)),
+        previous=chapters[index - 1] if index > 0 else None,
+        next=chapters[index + 1] if index + 1 < len(chapters) else None,
     )
