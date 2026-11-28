@@ -124,7 +124,17 @@ the Mishnah). Choosing a Mishnah tractate turns the second picker from daf into 
 side buttons, the page layout and the printed scan (a mishnah has none), and shows the chapter's
 mishnayot, numbered, with the same save, download and done buttons. The chapter is in the address
 as `#/mishnah/<tractate>/<chapter>` and is kept as the last place read like a daf. It comes from
-`GET /api/mishnah` (`chapter_text` in `app/reader.py`). The Mishnah has no commentary here yet.
+`GET /api/mishnah` (`chapter_text` in `app/reader.py`).
+
+The **פירושים** menu in Mishnah mode lists three commentaries, shown as a note under each mishna they
+explain: **Bartenura** (on at first), **Rambam** and **Tosafot Yom Tov** (`app/mishnah_commentary.py`,
+`GET /api/mishnah-commentary`; built by `scripts/build_mishnah_commentaries.py`, one zip each under
+`data/`). Sefaria indexes these by chapter, mishna and comment, so they line up with the Mishnah text
+exactly. Bartenura is CC-BY-NC (its only Hebrew version on Sefaria, credited on the page); the other two
+are Public Domain. Bartenura lacks Pirkei Avot and Mikvaot, which have no version under an allowed
+license. Yachin and Boaz are left out: Sefaria indexes them by chapter and comment number only, so they
+cannot be placed under a mishna. The Mishnah's ticks are kept apart from the Bavli's. `ENABLED_MISHNAH_COMMENTARIES`
+(comma-separated ids) chooses which are served; unset means all three.
 
 ### Reading a page
 

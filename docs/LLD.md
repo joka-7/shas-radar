@@ -102,6 +102,20 @@ none, an unknown id or a missing data file raises `BookConfigError` at startup.
 `ids()`, `store(id)` (`UnknownCommentaryError`, rooted at `BookError`, if not
 enabled) and `for_book(book_id)` look them up.
 
+## `app/mishnah_commentary.py` — display-only commentaries on the Mishnah
+
+Bartenura, Rambam and Tosafot Yom Tov, one zip each under `data/` (a member per tractate, read when a
+chapter of it is first asked for, the last four kept). Unlike `commentary_store.py` they are keyed by
+chapter and mishna, not by page: `chapters[c - 1][m - 1]` is the list of comments on mishna `m` of chapter
+`c`, so a comment sits under the mishna it explains with no alignment check.
+`MishnahCommentaryStores.from_environ(environ)` reads `ENABLED_MISHNAH_COMMENTARIES` (unset: all; empty: none;
+an unknown id stops startup). `mishnah_commentary_on_chapter(library, stores, id, tractate_he, chapter)`
+returns the mishnayot that have comments; a tractate or chapter the commentary does not cover gives none
+rather than an error. `scripts/build_mishnah_commentaries.py` builds the zips from Sefaria's export: per
+tractate the allowed-license version with the most commented mishnayot, its body taken from the empty key
+when the tractate has an introduction, cleaned with `clean_markup`; a tractate with no allowed version is
+left out and reported.
+
 ## `app/reader.py` — one page of the Bavli
 
 `page_text(library, book_id, tractate_he, daf, amud)` returns a `DafPage`: the
@@ -275,6 +289,7 @@ the allowlist stay a plain list rather than a stricter per-request check.
 | `GET /api/tractates` | `book` | That book's tractate list, grouped by seder; each has `pageRange` (`{first, last}` as `{daf, amud}`, or `null` for a book not numbered by daf) and `chapters` (how many, or `null` for a book not numbered by chapter) |
 | `GET /api/dafyomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2012-08) | `month`, `days[]` of `date`, `tractate` (`he`, `en`), `daf`, `inBavli` (false for Shekalim, Kinnim and Middot, which the cycle reads but the app has no Bavli page for) — see `app/dafyomi.py` |
 | `GET /api/mishnah` | `tractate` (Hebrew name, as the Mishnah spells it, e.g. `משנה ברכות`), `chapter`, `book` (default `mishnah`) | `book`, `tractate`, `chapter`, `chapterHe`, `citation`, `sefariaUrl`, `license`, `mishnayot[]` of `section`, `sectionHe`, `text`, `previous` and `next` (`{chapter}` or `null`) — see `chapter_text` in `app/reader.py`; 400 `not_chaptered` for a book numbered by daf |
+| `GET /api/mishnah-commentary` | `tractate` (Hebrew name), `chapter`, `commentary` (an id from `/api/books`'s Mishnah entry), all required | `commentary`, `tractate`, `chapter`, `license`, `mishnayot[]` of `section` and `comments[]` (only mishnayot it has comments on); 400 `unknown_commentary`, `unknown_tractate`, `not_chaptered` — see `app/mishnah_commentary.py` |
 | `GET /api/mishnayomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2017-01) | `month`, `days[]` of `date`, `mishnayot[]` of `tractate` (`he`, `en`, as the Mishnah book names it), `chapter`, `mishnah` — the day's two mishnayot as the cycle counts them; see `app/mishnayomi.py` |
 | `GET /api/daf` | `tractate` (Hebrew name), `daf`, `amud` (`a`/`b`), `book` | `book`, `tractate`, `daf`, `amud`, `citation`, `sefariaUrl`, `license`, `segments[]` (vocalized paragraphs), `plainSegments[]` (the same as the print has it: no niqqud, no modern punctuation, via `printed_text`, for the page layout), `printUrl` (HebrewBooks' PDF address for the page, or `null` for Tamid; see the note in `app/reader.py` on which numbers are confirmed), `previous` and `next` (`{daf, amud}` or `null`) |
 | `GET /api/commentary` | `tractate` (Hebrew name), `daf`, `amud` (`a`/`b`), `book`, `commentary` (optional: `rashi`, the default, or an enabled display-only id) | `book`, `tractate`, `citation`, `sefariaUrl`, `license` (the commentary tractate's own), `comments[]` of `ref`, `text`, `plain` (`text` as the print has it, via `printed_text`), `sefariaUrl`; a page with no Rashi gives `comments: []`. For a display-only commentary: no `plain`, `sefariaUrl` is `null`, `text` may carry `<b>`, `<small>` and `<big>`, and `aligned` says whether its paragraph numbers can be trusted |
@@ -342,6 +357,7 @@ Arrange–Act–Assert throughout, no mocking of the corpus itself.
 | `tests/test_reader.py` | A page's text and its neighbours at the start, middle and end of a tractate (including one that begins on side b), the page range, every error, and the `/api/daf` and `/api/tractates` JSON on the real data, and a chapter of the Mishnah with its neighbours, every error, and the `/api/mishnah` JSON and chapter counts on the real data |
 | `tests/test_dafyomi.py` | The cycle length and tractate names against the Bavli the app holds, the daf on the cycle's published boundary dates, every month length, and the `/api/dafyomi` shape and errors |
 | `tests/test_mishnayomi.py` | The table's totals and names against the Mishnah book, the mishnayot on the cycle's published dates (start, end, restart, a chapter crossing, years before and after), months running on without a gap, and the `/api/mishnayomi` shape and errors |
+| `tests/test_mishnah_commentary.py` | Enabling commentaries from the environment, each archive's first mishna on the real data (opening on its words), a chapter past the end, the errors, and `/api/mishnah-commentary` and the Mishnah's entry in `/api/books` |
 | `tests/test_books.py` | The registry and `ENABLED_BOOKS` parsing, per-book lazy loading under a lock, and every shipped dataset (header matches corpus, unique tractate names, no markup or entities left in the text) |
 | `tests/test_build_dataset.py` | The build script's pure helpers: cleaning (with and without markup), the nested-text walk, table-of-contents lookup, and writing the zip |
 | `tests/test_ai.py` | `build_prompt` (language, group/result/word caps, history order and cap) and `POST /api/analyze/prompt` (success, invalid bodies including a visitor key, and that the old server-side AI endpoints are gone) — pure, no network |

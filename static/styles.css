@@ -1319,10 +1319,9 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .dafyomi-done { color: var(--accent); font-weight: 700; }
 .dafyomi-hebrew { color: var(--text-faint); font-size: .72rem; }
 
-/* --- Mishnah in the reader: no sides, no page layout or print scan, no commentaries yet ---- */
+/* --- Mishnah in the reader: no sides, no page layout or print scan ---- */
 #reader.reader-mishnah .reader-amud,
-#reader.reader-mishnah .reader-views,
-#reader.reader-mishnah #reader-commentaries { display: none; }
+#reader.reader-mishnah .reader-views { display: none; }
 .mishnah-number { color: var(--accent); }
 .dafyomi-line { display: block; }
 .dafyomi-ref { white-space: nowrap; font-size: .72rem; }

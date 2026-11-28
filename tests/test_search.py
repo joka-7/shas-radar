@@ -469,7 +469,7 @@ class TestCommentaryApi:
         books = {b["id"]: b["commentaries"] for b in client.get("/api/books").json()["books"]}
         assert [c["id"] for c in books["bavli"]] == ["rashi", "steinsaltz", "tosafot"]
         assert books["bavli"][1] == {"id": "steinsaltz", "he": "ביאור שטיינזלץ", "en": "Steinsaltz"}
-        assert books["mishnah"] == []
+        assert [c["id"] for c in books["mishnah"]] == ["bartenura", "rambam", "tosafot-yom-tov"]
 
     def test_gives_the_named_commentary_on_a_page_and_whether_it_lines_up(self, client):
         params = {"tractate": "ברכות", "daf": 34, "amud": "b", "commentary": "steinsaltz"}
