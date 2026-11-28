@@ -1530,6 +1530,7 @@
   // GET /api/tractates for the Bavli, loaded the first time the reader opens
   // (the search filter's list is for whichever book is selected there).
   var readerTractates = null;
+  var readerMishnah = null; // /api/tractates for the Mishnah; none where the server has no Mishnah
   var readerPosition = null; // {tractate, daf, amud} being shown
   var readerData = null; // the last /api/daf response, kept to redraw on a language switch
   var readerRequest = 0; // a slower, older response never replaces a newer one
@@ -1541,10 +1542,26 @@
     return value === "a" || value === "b";
   }
 
+  // A position in the Mishnah is {tractate, chapter}; one in the Bavli is {tractate, daf, amud}.
+  function isMishnahPosition(position) {
+    return !!position && Number.isInteger(position.chapter);
+  }
+
+  function isMishnahData(data) {
+    return !!data && Array.isArray(data.mishnayot);
+  }
+
+  function positionKey(position) {
+    return isMishnahPosition(position)
+      ? position.tractate + "|" + position.chapter
+      : position.tractate + "|" + position.daf + position.amud;
+  }
+
   function loadReaderPosition() {
     try {
       var stored = JSON.parse(localStorage.getItem(READER_POSITION_KEY));
-      if (stored && typeof stored.tractate === "string" && Number.isInteger(stored.daf) && isAmud(stored.amud)) {
+      var pageLike = Number.isInteger(stored && stored.daf) && isAmud(stored.amud);
+      if (stored && typeof stored.tractate === "string" && (pageLike || isMishnahPosition(stored))) {
         return stored;
       }
     } catch (err) {
@@ -1640,11 +1657,13 @@
   }
 
   function savedKey(data) {
-    return data.tractate.he + "|" + data.daf + data.amud;
+    return isMishnahData(data)
+      ? data.tractate.he + "|" + data.chapter
+      : data.tractate.he + "|" + data.daf + data.amud;
   }
 
   function commentaryCacheKey(id, data) {
-    return id + "|" + data.tractate.he + "|" + data.daf + data.amud;
+    return id + "|" + savedKey(data);
   }
 
   // The commentaries loaded so far for this page, to keep beside it.
@@ -1744,12 +1763,14 @@
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
   }
 
-  // What "done" means for a page sent back to Az Kavanu: both sides of its daf.
+  // What "done" means for a page sent back to Az Kavanu: both sides of its daf, or the chapter.
   function markPageDone(data) {
     var done = readDone();
     var when = new Date().toISOString();
-    ["a", "b"].forEach(function (side) {
-      var key = data.tractate.he + "|" + data.daf + side;
+    var keys = isMishnahData(data)
+      ? [savedKey(data)]
+      : ["a", "b"].map(function (side) { return data.tractate.he + "|" + data.daf + side; });
+    keys.forEach(function (key) {
       if (!done[key]) done[key] = when;
     });
     try {
@@ -1850,7 +1871,7 @@
     var wasSaved = readerSaveBtn.getAttribute("aria-pressed") === "true";
     var step = wasSaved
       ? savedPut(savedItem(data, false)).then(pruneRecent)
-      : Promise.all(chosenCommentaries().map(function (commentary) {
+      : Promise.all((isMishnahData(data) ? [] : chosenCommentaries()).map(function (commentary) {
         return fetchCommentaryForSave(commentary.id, data);
       })).then(function () { return savedPut(savedItem(data, true)); });
     step.then(function () {
@@ -1870,7 +1891,9 @@
     });
     readerRequest++;
     readerShowingSaved = true;
-    readerPosition = { tractate: data.tractate.he, daf: data.daf, amud: data.amud };
+    readerPosition = isMishnahData(data)
+      ? { tractate: data.tractate.he, chapter: data.chapter }
+      : { tractate: data.tractate.he, daf: data.daf, amud: data.amud };
     readerData = data;
     if (readerTractates) syncReaderPickers(); // the list is not there when the server cannot be reached
     renderReaderPage(data);
@@ -1988,7 +2011,8 @@
   function downloadReaderPage() {
     if (!readerData) return;
     // An English name: a Hebrew file name is lost in some browsers' downloads.
-    var fileName = readerData.tractate.en.replace(/[^A-Za-z0-9]+/g, "_") + "_" + readerData.daf + readerData.amud + ".html";
+    var where = isMishnahData(readerData) ? "ch" + readerData.chapter : readerData.daf + readerData.amud;
+    var fileName = readerData.tractate.en.replace(/[^A-Za-z0-9]+/g, "_") + "_" + where + ".html";
     downloadPage(readerPageEl, readerData.citation, fileName, readerDownloadBtn);
   }
 
@@ -2228,17 +2252,31 @@
   }
 
   function readerHash(position) {
+    if (isMishnahPosition(position)) {
+      return "#/mishnah/" + encodeURIComponent(position.tractate) + "/" + position.chapter;
+    }
     return "#/daf/" + encodeURIComponent(position.tractate) + "/" + position.daf + "/" + position.amud;
   }
 
   function readerPositionFromHash() {
-    var match = /^#\/daf\/([^/]+)\/(\d+)\/([ab])$/.exec(location.hash);
+    var mishnah = /^#\/mishnah\/([^/]+)\/(\d+)$/.exec(location.hash);
+    var match = mishnah || /^#\/daf\/([^/]+)\/(\d+)\/([ab])$/.exec(location.hash);
     if (!match) return null;
     try {
-      return { tractate: decodeURIComponent(match[1]), daf: Number(match[2]), amud: match[3] };
+      return mishnah
+        ? { tractate: decodeURIComponent(match[1]), chapter: Number(match[2]) }
+        : { tractate: decodeURIComponent(match[1]), daf: Number(match[2]), amud: match[3] };
     } catch (err) {
       return null; // a malformed %-escape
     }
+  }
+
+  function readerMishnahInfo(he) {
+    if (!readerMishnah) return null;
+    for (var i = 0; i < readerMishnah.tractates.length; i++) {
+      if (readerMishnah.tractates[i].he === he) return readerMishnah.tractates[i];
+    }
+    return null;
   }
 
   function readerTractateInfo(he) {
@@ -2315,33 +2353,58 @@
     });
   }
 
-  // Grouped by seder, like the search filter; relabelled on a language switch.
+  // Grouped by book, then by seder: the Bavli's tractates, then the Mishnah's (where the server
+  // has it). A Mishnah option's value starts with "m:". Relabelled on a language switch.
   function populateReaderTractates() {
     readerEl.classList.remove("reader-loading");
     readerTractateSelect.disabled = false;
     readerDafSelect.disabled = false;
     readerTractateSelect.textContent = "";
-    var groups = {};
-    readerTractates.tractates.forEach(function (tr) {
-      var seder = localizedName(tr.sederHe, tr.sederEn);
-      if (!groups[seder]) {
-        groups[seder] = document.createElement("optgroup");
-        groups[seder].label = seder;
-        readerTractateSelect.appendChild(groups[seder]);
-      }
-      var option = document.createElement("option");
-      option.value = tr.he;
-      option.textContent = localizedName(tr.he, tr.en);
-      groups[seder].appendChild(option);
-    });
+    function addBook(list, bookKey, prefix) {
+      var groups = {};
+      list.tractates.forEach(function (tr) {
+        var seder = localizedName(tr.sederHe, tr.sederEn);
+        var label = readerMishnah ? t(locale, bookKey) + " · " + seder : seder;
+        if (!groups[seder]) {
+          groups[seder] = document.createElement("optgroup");
+          groups[seder].label = label;
+          readerTractateSelect.appendChild(groups[seder]);
+        }
+        var option = document.createElement("option");
+        option.value = prefix + tr.he;
+        option.textContent = localizedName(tr.he, tr.en);
+        groups[seder].appendChild(option);
+      });
+    }
+    addBook(readerTractates, "reader.bookBavli", "");
+    if (readerMishnah) addBook(readerMishnah, "reader.bookMishnah", "m:");
     syncReaderPickers();
+  }
+
+  // Just the numeral, as the daf picker shows; the picker's own name says it is a chapter.
+  function chapterLabel(chapter) {
+    return locale === "he" ? hebrewNumeral(chapter) : String(chapter);
   }
 
   function syncReaderPickers() {
     if (!readerPosition) return;
-    var info = readerTractateInfo(readerPosition.tractate);
-    readerTractateSelect.value = readerPosition.tractate;
+    var mishnah = isMishnahPosition(readerPosition);
+    readerEl.classList.toggle("reader-mishnah", mishnah);
+    readerTractateSelect.value = (mishnah ? "m:" : "") + readerPosition.tractate;
+    readerDafSelect.setAttribute("aria-label", t(locale, mishnah ? "reader.chapter" : "reader.daf"));
     readerDafSelect.textContent = "";
+    if (mishnah) {
+      var mishnahInfo = readerMishnahInfo(readerPosition.tractate);
+      for (var chapter = 1; chapter <= ((mishnahInfo && mishnahInfo.chapters) || 0); chapter++) {
+        var chapterOption = document.createElement("option");
+        chapterOption.value = String(chapter);
+        chapterOption.textContent = chapterLabel(chapter);
+        readerDafSelect.appendChild(chapterOption);
+      }
+      readerDafSelect.value = String(readerPosition.chapter);
+      return;
+    }
+    var info = readerTractateInfo(readerPosition.tractate);
     if (info && info.pageRange) {
       for (var daf = info.pageRange.first.daf; daf <= info.pageRange.last.daf; daf++) {
         var option = document.createElement("option");
@@ -2673,6 +2736,7 @@
   }
 
   function renderReaderPage(data) {
+    if (isMishnahData(data)) return renderMishnahPage(data);
     readerPageEl.textContent = "";
     syncReaderPrintLink(data);
     readerCitationEl.textContent = data.citation;
@@ -2693,6 +2757,11 @@
     } else {
       readerPageEl.appendChild(renderParagraphs(data, readerRequest));
     }
+    appendCreditAndSefaria(data);
+    syncReaderNav(data);
+  }
+
+  function appendCreditAndSefaria(data) {
     if (data.license) {
       readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.credit", { license: data.license })));
     }
@@ -2703,6 +2772,23 @@
       link.rel = "noopener noreferrer";
       readerPageEl.appendChild(link);
     }
+  }
+
+  // One chapter of the Mishnah: its mishnayot, numbered, in the page's usual layout.
+  function renderMishnahPage(data) {
+    readerPageEl.textContent = "";
+    syncReaderPrintLink(null);
+    readerCitationEl.textContent = data.citation;
+    if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
+    var text = el("div", "reader-text");
+    data.mishnayot.forEach(function (mishnah) {
+      var paragraph = hebrewSpan("p", "reader-segment", null);
+      paragraph.appendChild(el("b", "mishnah-number", (locale === "he" ? mishnah.sectionHe : mishnah.section) + " "));
+      paragraph.appendChild(document.createTextNode(mishnah.text));
+      text.appendChild(paragraph);
+    });
+    readerPageEl.appendChild(text);
+    appendCreditAndSefaria(data);
     syncReaderNav(data);
   }
 
@@ -2711,7 +2797,7 @@
 
   function showReaderPage(position, pushHash) {
     var request = ++readerRequest;
-    var keepCopy = deviceCopyKey === position.tractate + "|" + position.daf + position.amud;
+    var keepCopy = deviceCopyKey === positionKey(position);
     deviceCopyKey = null;
     readerShowingSaved = false;
     readerPosition = position;
@@ -2727,13 +2813,16 @@
     if (!keepCopy) showReaderSkeleton();
     var disarm = armWaking();
 
-    var params = new URLSearchParams({
-      book: READER_BOOK,
-      tractate: position.tractate,
-      daf: String(position.daf),
-      amud: position.amud,
-    });
-    apiFetch("/api/daf?" + params.toString())
+    var mishnah = isMishnahPosition(position);
+    var params = mishnah
+      ? new URLSearchParams({ book: "mishnah", tractate: position.tractate, chapter: String(position.chapter) })
+      : new URLSearchParams({
+        book: READER_BOOK,
+        tractate: position.tractate,
+        daf: String(position.daf),
+        amud: position.amud,
+      });
+    apiFetch((mishnah ? "/api/mishnah?" : "/api/daf?") + params.toString())
       .then(function (response) {
         return response.json().then(function (body) {
           if (!response.ok) {
@@ -2791,16 +2880,25 @@
     if (!readerShowingSaved) showReaderSkeleton(); // a copy kept on the device stays on screen
   }
 
+  function fetchTractates(book) {
+    return apiFetch("/api/tractates?book=" + encodeURIComponent(book)).then(function (response) {
+      if (!response.ok) throw new Error("tractates " + response.status);
+      return response.json();
+    });
+  }
+
   function ensureReaderTractates() {
     if (readerTractates) return Promise.resolve();
     var disarm = armWaking();
-    return apiFetch("/api/tractates?book=" + encodeURIComponent(READER_BOOK))
-      .then(function (response) {
-        if (!response.ok) throw new Error("tractates " + response.status);
-        return response.json();
-      })
+    // The Mishnah's list is optional: a server without it just has no Mishnah group.
+    var mishnah = fetchTractates("mishnah").catch(function () { return null; });
+    return fetchTractates(READER_BOOK)
       .then(function (data) {
         readerTractates = data;
+        return mishnah;
+      })
+      .then(function (list) {
+        readerMishnah = list;
         disarm();
       }, function (error) {
         disarm();
@@ -2817,8 +2915,10 @@
     ensureReaderTractates()
       .then(function () {
         var first = readerTractates.tractates[0];
-        var start = position || readerPosition || loadReaderPosition() ||
-          { tractate: first.he, daf: first.pageRange.first.daf, amud: first.pageRange.first.amud };
+        var start = position || readerPosition || loadReaderPosition();
+        if (!start || (isMishnahPosition(start) && !readerMishnahInfo(start.tractate))) {
+          start = { tractate: first.he, daf: first.pageRange.first.daf, amud: first.pageRange.first.amud };
+        }
         readerPosition = start;
         syncReaderCommentaries();
         syncReaderTools();
@@ -2845,7 +2945,7 @@
   // device is drawn at once, so the first screen does not wait on a server that may be waking.
   function openLastRead(wanted) {
     var position = wanted || loadReaderPosition();
-    var key = position && position.tractate + "|" + position.daf + position.amud;
+    var key = position && positionKey(position);
     savedAll()
       .then(function (items) { return items.find(function (item) { return item.id === key; }); })
       .catch(function () { return null; }) // no device copy: the page is fetched as usual
@@ -2860,7 +2960,12 @@
   }
 
   function goToReaderPage(page) {
-    showReaderPage({ tractate: readerPosition.tractate, daf: page.daf, amud: page.amud }, true);
+    showReaderPage(
+      isMishnahPosition(readerPosition)
+        ? { tractate: readerPosition.tractate, chapter: page.chapter }
+        : { tractate: readerPosition.tractate, daf: page.daf, amud: page.amud },
+      true
+    );
   }
 
   viewTabs.addEventListener("click", function (event) {
@@ -2877,11 +2982,20 @@
   });
 
   readerTractateSelect.addEventListener("change", function () {
-    var first = readerTractateInfo(readerTractateSelect.value).pageRange.first;
-    showReaderPage({ tractate: readerTractateSelect.value, daf: first.daf, amud: first.amud }, true);
+    var value = readerTractateSelect.value;
+    if (value.indexOf("m:") === 0) {
+      showReaderPage({ tractate: value.slice(2), chapter: 1 }, true);
+      return;
+    }
+    var first = readerTractateInfo(value).pageRange.first;
+    showReaderPage({ tractate: value, daf: first.daf, amud: first.amud }, true);
   });
 
   readerDafSelect.addEventListener("change", function () {
+    if (isMishnahPosition(readerPosition)) {
+      showReaderPage({ tractate: readerPosition.tractate, chapter: Number(readerDafSelect.value) }, true);
+      return;
+    }
     var info = readerTractateInfo(readerPosition.tractate);
     var daf = Number(readerDafSelect.value);
     // Keep the side if the new daf has it; a tractate's first or last daf may have only one.
