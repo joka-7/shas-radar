@@ -208,6 +208,13 @@ month names come from the browser's own calendar data, so they need no server.
   chapter in the reader. Rebuild the table with `npm install --no-save @hebcal/learning` and
   `node scripts/build_mishnayomi.mjs`. A Mishna Yomi day is two mishnayot, not a whole chapter, so it is marked only in the calendar (below).
 
+**Shipped with the page.** Both calendars' months for 2021 to 2031 are files served with the page,
+`static/calendar-bavli.json` and `static/calendar-mishnah.json` (about 28 and 47 KB gzipped), each
+mapping `YYYY-MM` to exactly what the API answers for it, so the calendar paints on a first visit
+while the server is asleep or unreachable. Only a month outside them asks `/api/dafyomi` or
+`/api/mishnayomi`, and those answers are kept in `localStorage` as before. Rebuild them with
+`python -m scripts.build_calendar` (`tests/test_build_calendar.py` checks they equal the API).
+
 Tapping a day selects it (today is selected at first) and a bar above the grid says what it asks for, with two
 buttons: **open in the reader**, and **I finished learning**, which puts a ✓ on the day (kept per cycle in
 `localStorage`, as `bavli|<date>` or `mishnah|<date>`). For the Bavli the mark also sets both sides of the
