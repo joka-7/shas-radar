@@ -181,7 +181,11 @@ tab only (`sessionStorage`) and drops it from the address; while it is kept the 
 ### The calendar: Daf Yomi and Mishna Yomi
 
 The **לוח שנה** tab shows a month of one of the worldwide cycles, chosen with a **גמרא | משנה** toggle
-(the choice is kept; before one, it follows the book last read). Each day shows its Hebrew date.
+(the choice is kept; before one, it follows the book last read). A second toggle, **לועזי | עברי**, chooses
+which months the grid is made of: the Gregorian ones (each day shows its Hebrew date beside it), or the Hebrew
+ones, such as כסלו תשפ״ז (each day shows its Gregorian date beside it, and the arrows step a Hebrew month).
+A Hebrew month spans two Gregorian ones, so its page is made of two months of the cycle. The Hebrew dates and
+month names come from the browser's own calendar data, so they need no server.
 
 - **Gemara, Daf Yomi** (`app/dafyomi.py`, `GET /api/dafyomi`): one daf a day from the cycle's fixed
   start date, checked against `@hebcal/learning` over a whole cycle. A day shows done once both sides
