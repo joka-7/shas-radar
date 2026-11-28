@@ -1602,6 +1602,40 @@
 
   var readerCommentaryChoice = loadReaderCommentaries();
 
+  // The Mishnah's commentaries are ticked separately from the Bavli's; Bartenura is on at first.
+  var READER_MISHNAH_COMMENTARIES_KEY = "shas-radar:mishnah-commentaries";
+
+  function loadMishnahCommentaries() {
+    try {
+      var stored = JSON.parse(localStorage.getItem(READER_MISHNAH_COMMENTARIES_KEY));
+      if (Array.isArray(stored)) return stored.filter(function (id) { return typeof id === "string"; });
+    } catch (err) {
+      /* private browsing, or a value that is not JSON -- the default */
+    }
+    return ["bartenura"];
+  }
+
+  var readerMishnahChoice = loadMishnahCommentaries();
+
+  // The ticked commentaries of the book being read.
+  function activeCommentaryChoice() {
+    return isMishnahPosition(readerPosition) ? readerMishnahChoice : readerCommentaryChoice;
+  }
+
+  function setActiveCommentaryChoice(ids) {
+    if (isMishnahPosition(readerPosition)) {
+      readerMishnahChoice = ids;
+      try {
+        localStorage.setItem(READER_MISHNAH_COMMENTARIES_KEY, JSON.stringify(ids));
+      } catch (err) {
+        /* the choice holds until the page is reloaded */
+      }
+    } else {
+      readerCommentaryChoice = ids;
+      saveReaderCommentaries(ids);
+    }
+  }
+
   // --- Saved pages -------------------------------------------------------
   //
   // A page the visitor saves, and the last few they read, are kept in this browser's
@@ -1855,10 +1889,21 @@
   }
 
   // One commentary for a page, into the cache, for a save.
+  // One commentary on the page or chapter being read: a daf's from /api/commentary, a chapter of
+  // the Mishnah from /api/mishnah-commentary.
+  function fetchPageCommentary(data, id) {
+    if (!isMishnahData(data)) return fetchCommentary(READER_BOOK, data.tractate.he, data.daf, data.amud, id);
+    var params = new URLSearchParams({ tractate: data.tractate.he, chapter: String(data.chapter), commentary: id });
+    return apiFetch("/api/mishnah-commentary?" + params.toString()).then(function (response) {
+      if (!response.ok) throw new Error("mishnah commentary " + response.status);
+      return response.json();
+    });
+  }
+
   function fetchCommentaryForSave(id, data) {
     var key = commentaryCacheKey(id, data);
     if (readerCommentaryCache[key]) return Promise.resolve();
-    return fetchCommentary(READER_BOOK, data.tractate.he, data.daf, data.amud, id).then(function (commentary) {
+    return fetchPageCommentary(data, id).then(function (commentary) {
       readerCommentaryCache[key] = commentary;
     }).catch(function () { /* the page is saved with the ones that did load */ });
   }
@@ -1871,7 +1916,7 @@
     var wasSaved = readerSaveBtn.getAttribute("aria-pressed") === "true";
     var step = wasSaved
       ? savedPut(savedItem(data, false)).then(pruneRecent)
-      : Promise.all((isMishnahData(data) ? [] : chosenCommentaries()).map(function (commentary) {
+      : Promise.all(chosenCommentaries().map(function (commentary) {
         return fetchCommentaryForSave(commentary.id, data);
       })).then(function () { return savedPut(savedItem(data, true)); });
     step.then(function () {
@@ -2389,7 +2434,9 @@
   function syncReaderPickers() {
     if (!readerPosition) return;
     var mishnah = isMishnahPosition(readerPosition);
+    var changedBook = readerEl.classList.contains("reader-mishnah") !== mishnah;
     readerEl.classList.toggle("reader-mishnah", mishnah);
+    if (changedBook) syncReaderCommentaries(); // the menu lists the commentaries of this book
     readerTractateSelect.value = (mishnah ? "m:" : "") + readerPosition.tractate;
     readerDafSelect.setAttribute("aria-label", t(locale, mishnah ? "reader.chapter" : "reader.daf"));
     readerDafSelect.textContent = "";
@@ -2440,16 +2487,18 @@
   // The commentaries the reader can show beside a page: what /api/books lists for the
   // Bavli, Rashi first. A server that predates the list names only Rashi.
   function readerCommentaryList() {
-    var host = bookById(READER_BOOK);
+    var mishnah = isMishnahPosition(readerPosition);
+    var host = bookById(mishnah ? "mishnah" : READER_BOOK);
     if (!host) return readerOfflineList;
     if (Array.isArray(host.commentaries)) return host.commentaries;
-    return host.commentary ? [{ id: host.commentary, he: "רש״י", en: "Rashi" }] : [];
+    return !mishnah && host.commentary ? [{ id: host.commentary, he: "רש״י", en: "Rashi" }] : [];
   }
 
   // The ticked commentaries that exist, in the order the server lists them.
   function chosenCommentaries() {
+    var choice = activeCommentaryChoice();
     return readerCommentaryList().filter(function (commentary) {
-      return readerCommentaryChoice.indexOf(commentary.id) !== -1;
+      return choice.indexOf(commentary.id) !== -1;
     });
   }
 
@@ -2467,17 +2516,19 @@
   function syncReaderCommentaries() {
     syncReaderViewButtons();
     var list = readerCommentaryList();
-    // The Steinsaltz view shows his commentary alone, so there is nothing to tick.
-    readerCommentariesEl.hidden = !list.length || effectiveReaderView() === "steinsaltz";
+    // The Steinsaltz view shows his commentary alone, so there is nothing to tick. The
+    // Mishnah has no such view or page layout.
+    var mishnah = isMishnahPosition(readerPosition);
+    readerCommentariesEl.hidden = !list.length || (!mishnah && effectiveReaderView() === "steinsaltz");
     readerCommentariesPanel.textContent = "";
     // The page layout is the printed page, which has Rashi and Tosafot and no other commentary.
-    var printed = effectiveReaderView() === "page";
+    var printed = !mishnah && effectiveReaderView() === "page";
     list.forEach(function (commentary) {
       var option = el("label", "reader-commentary-option");
       var box = document.createElement("input");
       box.type = "checkbox";
       box.value = commentary.id;
-      box.checked = readerCommentaryChoice.indexOf(commentary.id) !== -1;
+      box.checked = activeCommentaryChoice().indexOf(commentary.id) !== -1;
       box.disabled = printed && PRINTED_COLUMNS.indexOf(commentary.id) === -1;
       option.appendChild(box);
       option.appendChild(el("span", null, commentaryName(commentary)));
@@ -2491,12 +2542,12 @@
   // One commentary on the page being read, from the cache or the network. Only the
   // newest page's callbacks run: a slower, older response is dropped.
   function loadReaderCommentary(id, data, request, onLoaded, onFailed) {
-    var key = id + "|" + data.tractate.he + "|" + data.daf + data.amud;
+    var key = commentaryCacheKey(id, data);
     if (readerCommentaryCache[key]) {
       onLoaded(readerCommentaryCache[key]);
       return;
     }
-    fetchCommentary(READER_BOOK, data.tractate.he, data.daf, data.amud, id)
+    fetchPageCommentary(data, id)
       .then(function (commentary) {
         readerCommentaryCache[key] = commentary;
         if (request === readerRequest) {
@@ -2781,15 +2832,50 @@
     readerCitationEl.textContent = data.citation;
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
     var text = el("div", "reader-text");
+    var notes = {}; // mishna number -> where its commentaries' notes go
     data.mishnayot.forEach(function (mishnah) {
       var paragraph = hebrewSpan("p", "reader-segment", null);
       paragraph.appendChild(el("b", "mishnah-number", (locale === "he" ? mishnah.sectionHe : mishnah.section) + " "));
       paragraph.appendChild(document.createTextNode(mishnah.text));
       text.appendChild(paragraph);
+      notes[mishnah.section] = el("div", "reader-notes");
+      text.appendChild(notes[mishnah.section]);
     });
+    var credits = el("div", "reader-credits");
+    text.appendChild(credits);
     readerPageEl.appendChild(text);
+    showMishnahCommentaries(data, notes, credits);
     appendCreditAndSefaria(data);
     syncReaderNav(data);
+  }
+
+  // The ticked commentaries, fetched one by one: a note under each mishna it has something on,
+  // and a line below for its license (or for what went wrong).
+  function showMishnahCommentaries(data, notes, credits) {
+    chosenCommentaries().forEach(function (commentary, order) {
+      var name = commentaryName(commentary);
+      var credit = el("p", "attribution", t(locale, "reader.mishnahCommentaryLoading", { name: name }));
+      credits.appendChild(credit);
+      loadReaderCommentary(
+        commentary.id,
+        data,
+        readerRequest,
+        function (loaded) {
+          loaded.mishnayot.forEach(function (mishnah) {
+            if (!notes[mishnah.section]) return;
+            var comments = mishnah.comments.map(function (comment) { return { text: comment }; });
+            insertNote(notes[mishnah.section], noteDetails(name, commentary, comments, order), order);
+          });
+          credit.textContent = !loaded.mishnayot.length
+            ? t(locale, "reader.mishnahCommentaryNone", { name: name })
+            : loaded.license
+              ? t(locale, "reader.mishnahCommentaryCredit", { name: name, license: loaded.license })
+              : "";
+          credit.hidden = !credit.textContent;
+        },
+        function () { credit.textContent = t(locale, "reader.mishnahCommentaryError", { name: name }); }
+      );
+    });
   }
 
   // The page drawn from the device at start (openLastRead), kept on screen until its live version arrives.
@@ -3038,9 +3124,9 @@
 
   readerCommentariesPanel.addEventListener("change", function (event) {
     var id = event.target.value;
-    readerCommentaryChoice = readerCommentaryChoice.filter(function (chosen) { return chosen !== id; });
-    if (event.target.checked) readerCommentaryChoice.push(id);
-    saveReaderCommentaries(readerCommentaryChoice);
+    var choice = activeCommentaryChoice().filter(function (chosen) { return chosen !== id; });
+    if (event.target.checked) choice.push(id);
+    setActiveCommentaryChoice(choice);
     if (readerData) renderReaderPage(readerData);
   });
 
