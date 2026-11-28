@@ -17,24 +17,28 @@ shas-radar/
 │   ├── copilot-instructions.md
 │   └── dependabot.yml
 ├── app/
-│   ├── ai.py                # AI-assisted analysis: the prompt for finding connections across search results.
-│   ├── books.py             # The books the app can search, which are enabled, and which are loaded.
-│   ├── citation.py          # Where a passage sits in its book, and how that location is cited.
-│   ├── commentary.py        # A commentary's comments on one page of the book it is keyed to.
-│   ├── commentary_store.py  # Commentaries shown beside a page but never searched: Steinsaltz and Tosafot.
-│   ├── corpus.py            # Loading and indexing the Talmud corpus.
-│   ├── dafyomi.py           # The Daf Yomi calendar: which daf of the Bavli the worldwide cycle reaches on a date.
-│   ├── hebrew.py            # Hebrew/Aramaic text normalization primitives.
-│   ├── main.py              # FastAPI application.
-│   ├── mishnayomi.py        # The Mishna Yomi calendar: the two mishnayot the worldwide cycle reaches on a date.
-│   ├── reader.py            # Reading one page of the Bavli, or one chapter of the Mishnah: its text and its neighbours.
-│   └── search.py            # Talmud search: exact word, attached-prefix, exact phrase, and KWIC context.
+│   ├── ai.py                  # AI-assisted analysis: the prompt for finding connections across search results.
+│   ├── books.py               # The books the app can search, which are enabled, and which are loaded.
+│   ├── citation.py            # Where a passage sits in its book, and how that location is cited.
+│   ├── commentary.py          # A commentary's comments on one page of the book it is keyed to.
+│   ├── commentary_store.py    # Commentaries shown beside a page but never searched: Steinsaltz and Tosafot.
+│   ├── corpus.py              # Loading and indexing the Talmud corpus.
+│   ├── dafyomi.py             # The Daf Yomi calendar: which daf of the Bavli the worldwide cycle reaches on a date.
+│   ├── hebrew.py              # Hebrew/Aramaic text normalization primitives.
+│   ├── main.py                # FastAPI application.
+│   ├── mishnah_commentary.py  # Commentaries shown under each mishna but never searched: Bartenura, Rambam, Tosafot Yom Tov.
+│   ├── mishnayomi.py          # The Mishna Yomi calendar: the two mishnayot the worldwide cycle reaches on a date.
+│   ├── reader.py              # Reading one page of the Bavli, or one chapter of the Mishnah: its text and its neighbours.
+│   └── search.py              # Talmud search: exact word, attached-prefix, exact phrase, and KWIC context.
 ├── data/
+│   ├── bartenura.zip
 │   ├── mishnah.json.gz
 │   ├── mishnayomi.json
+│   ├── rambam.zip
 │   ├── rashi.json.gz
 │   ├── shas.json.gz
 │   ├── steinsaltz.zip
+│   ├── tosafot-yom-tov.zip
 │   ├── tosafot.zip
 │   ├── tosefta.json.gz
 │   └── yerushalmi.json.gz
@@ -55,9 +59,10 @@ shas-radar/
 │   ├── tsconfig.json
 │   └── vite.config.ts
 ├── scripts/
-│   ├── build_dataset.py      # Build the local datasets used by the app.
+│   ├── build_dataset.py               # Build the local datasets used by the app.
+│   ├── build_mishnah_commentaries.py  # Build the commentaries the reader shows under each mishna but never searches.
 │   ├── build_mishnayomi.mjs
-│   └── gen_tree.py           # Generate or check the annotated repository tree used in the docs.
+│   └── gen_tree.py                    # Generate or check the annotated repository tree used in the docs.
 ├── static/
 │   ├── icons/
 │   │   ├── app-icon.png
@@ -80,20 +85,21 @@ shas-radar/
 │   ├── styles.css
 │   └── sw.js
 ├── tests/
-│   ├── conftest.py               # Test configuration: every book and commentary is enabled, so the API tests can reach them.
-│   ├── test_ai.py                # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
-│   ├── test_books.py             # Tests for app/books.py: the book registry, configuration, and lazy loading.
-│   ├── test_build_dataset.py     # Tests for scripts/build_dataset.py: the pure helpers, not the network fetches.
-│   ├── test_citation.py          # Tests for app/citation.py: ref packing and the folio citation scheme.
-│   ├── test_commentary.py        # Tests for app/commentary.py: a commentary's comments on one page, on the real data.
-│   ├── test_commentary_store.py  # Tests for app/commentary_store.py: display-only commentaries, read a tractate at a time.
-│   ├── test_corpus.py            # Tests for app/corpus.py: the compact word index.
-│   ├── test_dafyomi.py           # Tests for app/dafyomi.py and /api/dafyomi: the Daf Yomi calendar.
-│   ├── test_hebrew.py            # Tests for the Hebrew/Aramaic normalization primitives.
-│   ├── test_manifest.py          # Tests for static/manifest.json: what the installed app is allowed to do.
-│   ├── test_mishnayomi.py        # Tests for app/mishnayomi.py and /api/mishnayomi: the Mishna Yomi calendar.
-│   ├── test_reader.py            # Tests for app/reader.py: reading one page of the Bavli, on the real data.
-│   └── test_search.py            # Tests for the corpus, matching logic, and API -- against the real committed corpus rather than a fixture, the same way פסוק לשם's tests do.
+│   ├── conftest.py                 # Test configuration: every book and commentary is enabled, so the API tests can reach them.
+│   ├── test_ai.py                  # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
+│   ├── test_books.py               # Tests for app/books.py: the book registry, configuration, and lazy loading.
+│   ├── test_build_dataset.py       # Tests for scripts/build_dataset.py: the pure helpers, not the network fetches.
+│   ├── test_citation.py            # Tests for app/citation.py: ref packing and the folio citation scheme.
+│   ├── test_commentary.py          # Tests for app/commentary.py: a commentary's comments on one page, on the real data.
+│   ├── test_commentary_store.py    # Tests for app/commentary_store.py: display-only commentaries, read a tractate at a time.
+│   ├── test_corpus.py              # Tests for app/corpus.py: the compact word index.
+│   ├── test_dafyomi.py             # Tests for app/dafyomi.py and /api/dafyomi: the Daf Yomi calendar.
+│   ├── test_hebrew.py              # Tests for the Hebrew/Aramaic normalization primitives.
+│   ├── test_manifest.py            # Tests for static/manifest.json: what the installed app is allowed to do.
+│   ├── test_mishnah_commentary.py  # Tests for app/mishnah_commentary.py and /api/mishnah-commentary, on the real archives.
+│   ├── test_mishnayomi.py          # Tests for app/mishnayomi.py and /api/mishnayomi: the Mishna Yomi calendar.
+│   ├── test_reader.py              # Tests for app/reader.py: reading one page of the Bavli, on the real data.
+│   └── test_search.py              # Tests for the corpus, matching logic, and API -- against the real committed corpus rather than a fixture, the same way פסוק לשם's tests do.
 ├── .ai
 ├── .gitignore
 ├── .gitmodules
