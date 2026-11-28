@@ -30,6 +30,11 @@ from .commentary import NoCommentaryError, UnknownTractateError, commentary_for_
 from .commentary_store import CommentaryStores, UnknownCommentaryError
 from .corpus import Corpus
 from .dafyomi import FIRST_SUPPORTED_DAY, month_days
+from .mishnah_commentary import (
+    MishnahCommentaryStores,
+    UnknownMishnahCommentaryError,
+    mishnah_commentary_on_chapter,
+)
 from .mishnayomi import FIRST_SUPPORTED_DAY as MISHNA_FIRST_DAY
 from .mishnayomi import month_days as mishna_month_days
 from .reader import (
@@ -66,6 +71,7 @@ MAX_QUERIES = 5
 # server at startup rather than failing a visitor's request.
 library = BookLibrary.from_environ(os.environ)
 commentary_stores = CommentaryStores.from_environ(os.environ)
+mishnah_commentary_stores = MishnahCommentaryStores.from_environ(os.environ)
 
 
 @asynccontextmanager
@@ -208,10 +214,47 @@ def commentaries_on(book_id: str) -> list[dict[str, str]]:
         for searchable in [library.commentary_for(book_id)]
         if searchable
     ]
-    return listed + [
+    stored = [
         {"id": info.id, "he": info.he, "en": info.en}
         for info in commentary_stores.for_book(book_id)
     ]
+    # The Mishnah's own commentaries are keyed by chapter and mishna, not by page.
+    if book_id == "mishnah":
+        stored += [
+            {"id": info.id, "he": info.he, "en": info.en}
+            for info in mishnah_commentary_stores.infos()
+        ]
+    return listed + stored
+
+
+@app.get("/api/mishnah-commentary")
+def mishnah_commentary_endpoint(
+    tractate: str = Query(..., description="Tractate of the Mishnah, by Hebrew name"),
+    chapter: int = Query(..., ge=1, le=65535, description="Chapter number"),
+    commentary: str = Query(..., description="Which commentary, from /api/books"),
+) -> dict[str, Any]:
+    """A commentary's comments on each mishna of one chapter of the Mishnah."""
+    try:
+        found = mishnah_commentary_on_chapter(
+            library, mishnah_commentary_stores, commentary, tractate, chapter
+        )
+    except UnknownMishnahCommentaryError:
+        raise HTTPException(
+            status_code=400, detail=error("unknown_commentary", "הפירוש המבוקש אינו קיים")
+        ) from None
+    except UnknownBookError:
+        raise HTTPException(
+            status_code=400, detail=error("unknown_book", "הספר המבוקש אינו קיים")
+        ) from None
+    except TractateNotFoundError:
+        raise HTTPException(
+            status_code=400, detail=error("unknown_tractate", "המסכת המבוקשת אינה קיימת")
+        ) from None
+    except NotChapteredBookError:
+        raise HTTPException(
+            status_code=400, detail=error("not_chaptered", "הספר אינו ממוספר לפי פרקים")
+        ) from None
+    return found.as_dict()
 
 
 @app.get("/api/books")
