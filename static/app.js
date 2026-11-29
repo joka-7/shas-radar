@@ -1646,6 +1646,8 @@
   var SAVED_DB_NAME = "shas-radar";
   var SAVED_STORE = "saved";
   var RECENT_LIMIT = 20;
+  var AHEAD_LIMIT = 40; // pages of the days ahead kept ready on the device
+  var AHEAD_DAYS = 7;
   var savedDbPromise = null;
   var savingNow = false; // a save or un-save is in progress
 
@@ -1742,7 +1744,7 @@
       var all = store.getAll();
       all.onsuccess = function () {
         ["daf", "search"].forEach(function (kind) {
-          var recent = all.result.filter(function (item) { return !item.kept && (item.kind || "daf") === kind; });
+          var recent = all.result.filter(function (item) { return !item.kept && !item.ahead && (item.kind || "daf") === kind; });
           recent.sort(function (a, b) { return b.savedAt - a.savedAt; });
           recent.slice(RECENT_LIMIT).forEach(function (old) { store.delete(old.id); });
         });
@@ -1770,6 +1772,91 @@
       };
       return read;
     }).then(pruneRecent).then(renderSavedList).catch(function () { /* nothing is remembered; reading is unaffected */ });
+  }
+
+  // The pages of the coming days' Daf Yomi and Mishna Yomi, fetched in the background and kept as
+  // `ahead` items, so a day opens at once even when the server is asleep. A page the visitor has
+  // read or saved is never replaced, and reading an ahead page makes it an ordinary recent one.
+  function keepAhead(data) {
+    return savedRequest("readwrite", function (store) {
+      var read = store.get(savedKey(data));
+      read.onsuccess = function () {
+        if (!read.result) store.put(Object.assign(savedItem(data, false), { ahead: true }));
+      };
+      return read;
+    });
+  }
+
+  function dropStaleAhead(wanted) {
+    return savedRequest("readwrite", function (store) {
+      var all = store.getAll();
+      all.onsuccess = function () {
+        all.result
+          .filter(function (item) { return item.ahead && wanted.indexOf(item.id) === -1; })
+          .forEach(function (item) { store.delete(item.id); });
+      };
+      return all;
+    });
+  }
+
+  // The reader positions a day asks for: both sides of its daf, or the chapters of its mishnayot.
+  function aheadPositions(book, day) {
+    if (book === "mishnah") {
+      return day.mishnayot.map(function (ref) { return { tractate: ref.tractate.he, chapter: ref.chapter }; });
+    }
+    if (!day.inBavli) return [];
+    return ["a", "b"].map(function (amud) { return { tractate: day.tractate.he, daf: day.daf, amud: amud }; });
+  }
+
+  function aheadRequest(position) {
+    var mishnah = isMishnahPosition(position);
+    var params = mishnah
+      ? new URLSearchParams({ book: "mishnah", tractate: position.tractate, chapter: String(position.chapter) })
+      : new URLSearchParams({ book: READER_BOOK, tractate: position.tractate, daf: String(position.daf), amud: position.amud });
+    return apiFetch((mishnah ? "/api/mishnah?" : "/api/daf?") + params.toString())
+      .then(function (response) { if (!response.ok) throw new Error("page " + response.status); return response.json(); });
+  }
+
+  function prefetchAheadPages() {
+    if (navigator.connection && navigator.connection.saveData) return;
+    var today = new Date();
+    var dates = [];
+    for (var offset = 0; offset < AHEAD_DAYS; offset++) {
+      dates.push(dafyomiIso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset)));
+    }
+    var months = {};
+    dates.forEach(function (date) { months[date.slice(0, 7)] = true; });
+    var books = Object.keys(CALENDARS);
+    var fetches = [];
+    books.forEach(function (book) {
+      Object.keys(months).forEach(function (month) {
+        fetches.push(fetchCalendarMonth(book, month).then(function (data) { return { book: book, data: data }; }));
+      });
+    });
+    Promise.all(fetches.concat([savedAll()])).then(function (loaded) {
+      var held = {};
+      loaded[loaded.length - 1].forEach(function (item) { held[item.id] = true; });
+      var wanted = [];
+      loaded.slice(0, -1).forEach(function (entry) {
+        entry.data.days.forEach(function (day) {
+          if (dates.indexOf(day.date) !== -1) wanted = wanted.concat(aheadPositions(entry.book, day));
+        });
+      });
+      var seen = {};
+      wanted = wanted.filter(function (position) {
+        var key = positionKey(position);
+        if (seen[key]) return false;
+        seen[key] = true;
+        return true;
+      }).slice(0, AHEAD_LIMIT);
+      var missing = wanted.filter(function (position) { return !held[positionKey(position)]; });
+      return dropStaleAhead(wanted.map(positionKey)).then(function () {
+        // One at a time: the server may be waking, and the reader's own request should not queue behind many.
+        return missing.reduce(function (done, position) {
+          return done.then(function () { return aheadRequest(position).then(keepAhead); });
+        }, Promise.resolve());
+      });
+    }).catch(function () { /* the next launch tries again; nothing here is needed to read */ });
   }
 
   // --- Progress: pages marked as finished ------------------------------------
@@ -3029,7 +3116,7 @@
 
   // Open `wanted` (a page linked to), or where the visitor left off. The copy of that page kept on the
   // device is drawn at once, so the first screen does not wait on a server that may be waking.
-  function openLastRead(wanted) {
+  function openLastRead(wanted, pushHash) {
     var position = wanted || loadReaderPosition();
     var key = position && positionKey(position);
     savedAll()
@@ -3040,8 +3127,10 @@
           showView("read");
           openSaved(kept, true);
           deviceCopyKey = key;
+          // The address is set now, not once the server answers, so back and reload work without it.
+          if (pushHash && wanted && location.hash !== readerHash(wanted)) history.pushState(null, "", readerHash(wanted));
         }
-        openReader(wanted || null, false, true);
+        openReader(wanted || null, !!pushHash, true);
       });
   }
 
@@ -3630,7 +3719,7 @@
   document.getElementById("calendar-day-open").addEventListener("click", function () {
     var day = dafyomiData.days.filter(function (candidate) { return candidate.date === calendarSelected; })[0];
     if (!day) return;
-    openReader(
+    openLastRead(
       calendarBook === "mishnah"
         ? { tractate: day.mishnayot[0].tractate.he, chapter: day.mishnayot[0].chapter }
         : { tractate: day.tractate.he, daf: day.daf, amud: "a" },
@@ -3828,6 +3917,9 @@
   apiFetch("/api/health")
     .catch(function () {})
     .then(disarmHealthWaking);
+
+  // Once the page has settled, keep the coming days' pages ready on the device.
+  setTimeout(prefetchAheadPages, 3000);
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();
