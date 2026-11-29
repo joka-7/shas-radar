@@ -1844,7 +1844,7 @@
   }
 
   function prefetchAheadPages() {
-    if (navigator.connection && navigator.connection.saveData) return;
+    if (navigator.connection && navigator.connection.saveData) return Promise.resolve();
     var today = new Date();
     var dates = [];
     for (var offset = 0; offset < AHEAD_DAYS; offset++) {
@@ -1859,7 +1859,7 @@
         fetches.push(fetchCalendarMonth(book, month).then(function (data) { return { book: book, data: data }; }));
       });
     });
-    Promise.all(fetches.concat([savedAll()])).then(function (loaded) {
+    return savedDb().then(function () { return Promise.all(fetches.concat([savedAll()])); }).then(function (loaded) {
       var held = {};
       loaded[loaded.length - 1].forEach(function (item) { held[item.id] = true; });
       var wanted = [];
@@ -1882,7 +1882,19 @@
           return done.then(function () { return aheadRequest(position).then(keepAhead); });
         }, Promise.resolve()).then(function () { if (missing.length) askPersistentStorage(); });
       });
-    }).catch(function () { /* the next launch tries again; nothing here is needed to read */ });
+    });
+  }
+
+  // A server that is still waking answers after the page's own patience has run out, so the keep-ready
+  // run is tried again, a few times, while the page stays open.
+  var AHEAD_RETRY_MS = [15000, 30000, 60000, 60000, 120000, 120000];
+
+  function keepAheadReady(attempt) {
+    prefetchAheadPages().catch(function (error) {
+      if (error && error.message === "no indexedDB") return; // nothing can be kept here: do not try again
+      var wait = AHEAD_RETRY_MS[attempt];
+      if (wait !== undefined) setTimeout(function () { keepAheadReady(attempt + 1); }, wait);
+    });
   }
 
   // --- Progress: pages marked as finished ------------------------------------
@@ -4115,7 +4127,7 @@
     .then(disarmHealthWaking);
 
   // Once the page has settled, keep the coming days' pages ready on the device.
-  setTimeout(prefetchAheadPages, 3000);
+  setTimeout(function () { keepAheadReady(0); }, 3000);
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();
