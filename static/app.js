@@ -1541,6 +1541,9 @@
   // The mishnayot of a day (Mishna Yomi) within the chapter shown: {tractate, from, to, showAll},
   // each end {chapter, mishnah}; null when the whole chapter is what was asked for.
   var readerRange = null;
+  // The dafim of a study session (a link from Az Kavanu naming several): {tractate, from, to}. It is
+  // kept while the visitor steps within them, and dropped once they leave.
+  var readerDafRange = null;
   var readerRequest = 0; // a slower, older response never replaces a newer one
   var readerCommentaryCache = {};
   var readerShowingSaved = false; // the page on screen is a copy kept on the device
@@ -2412,21 +2415,37 @@
       if (!position.mishnah) return base;
       return base + "/" + position.mishnah + (position.to ? "-" + position.to.chapter + ":" + position.to.mishnah : "");
     }
-    return "#/daf/" + encodeURIComponent(position.tractate) + "/" + position.daf + "/" + position.amud;
+    return "#/daf/" + encodeURIComponent(position.tractate) + "/" + position.daf + "/" + position.amud +
+      (position.toDaf ? "-" + position.toDaf : "");
   }
 
   function readerPositionFromHash() {
     var mishnah = /^#\/mishnah\/([^/]+)\/(\d+)(?:\/(\d+)(?:-(\d+):(\d+))?)?$/.exec(location.hash);
-    var match = mishnah || /^#\/daf\/([^/]+)\/(\d+)\/([ab])$/.exec(location.hash);
+    var match = mishnah || /^#\/daf\/([^/]+)\/(\d+)\/([ab])(?:-(\d+))?$/.exec(location.hash);
     if (!match) return null;
     try {
-      if (!mishnah) return { tractate: decodeURIComponent(match[1]), daf: Number(match[2]), amud: match[3] };
+      if (!mishnah) {
+        var page = { tractate: decodeURIComponent(match[1]), daf: Number(match[2]), amud: match[3] };
+        if (match[4] && Number(match[4]) > page.daf) page.toDaf = Number(match[4]);
+        return page;
+      }
       var position = { tractate: decodeURIComponent(match[1]), chapter: Number(match[2]) };
       if (match[3]) position.mishnah = Number(match[3]);
       if (match[4]) position.to = { chapter: Number(match[4]), mishnah: Number(match[5]) };
       return position;
     } catch (err) {
       return null; // a malformed %-escape
+    }
+  }
+
+  function updateDafRange(position) {
+    if (isMishnahPosition(position)) {
+      readerDafRange = null;
+    } else if (position.toDaf) {
+      readerDafRange = { tractate: position.tractate, from: position.daf, to: position.toDaf };
+    } else if (readerDafRange && !(position.tractate === readerDafRange.tractate &&
+        position.daf >= readerDafRange.from && position.daf <= readerDafRange.to)) {
+      readerDafRange = null;
     }
   }
 
@@ -2917,6 +2936,14 @@
     syncReaderPrintLink(data);
     readerCitationEl.textContent = data.citation;
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
+    var session = readerDafRange;
+    if (session && session.tractate === data.tractate.he && data.daf >= session.from && data.daf <= session.to) {
+      readerPageEl.appendChild(el("p", "reader-range-note", t(locale, "reader.dafRange", {
+        tractate: locale === "he" ? data.tractate.he : data.tractate.en,
+        from: dafLabel(session.from),
+        to: dafLabel(session.to),
+      })));
+    }
     // A server that predates plainSegments gets the vocalized view, not a blank page.
     if (effectiveReaderView() === "page" && Array.isArray(data.plainSegments)) {
       readerPageEl.appendChild(renderPrintLayout(data, readerRequest));
@@ -3050,6 +3077,7 @@
     readerShowingSaved = false;
     readerPosition = position;
     readerRange = mishnahRangeOf(position);
+    updateDafRange(position);
     readerData = null;
     if (readerToolsEl) syncSaveButton();
     syncReaderPickers();
@@ -3202,6 +3230,7 @@
         if (kept) {
           showView("read");
           readerRange = mishnahRangeOf(wanted); // a day's mishnayot are marked in the copy as in the live page
+          if (wanted) updateDafRange(wanted);
           openSaved(kept, true);
           deviceCopyKey = key;
           // The address is set now, not once the server answers, so back and reload work without it.
