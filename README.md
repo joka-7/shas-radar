@@ -140,8 +140,8 @@ cannot be placed under a mishna. The Mishnah's ticks are kept apart from the Bav
 
 The **Read** tab opens one page of the Bavli (a daf side) to read straight
 through: pick a tractate, daf and side, or step with the previous/next page
-buttons, the left and right arrow keys, or a swipe (in the buttons' direction: with Hebrew, left is
-next; not while typing, choosing, with a dialog open, or selecting text). A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
+buttons, the left and right arrow keys (toward the button: with Hebrew, left is next), or a swipe (as a
+book turns: with Hebrew, swiping right is next; not while typing, choosing, with a dialog open, or selecting text). A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
 default), Steinsaltz and Tosafot, each when enabled. While the server is waking, the
 pickers read "Loading…" and the page shows a placeholder instead of empty boxes. The page is in the URL hash (`#/daf/<tractate>/<daf>/<a|b>`),
 so it can be linked to and the back button steps between pages. The last page
