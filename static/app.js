@@ -1538,6 +1538,9 @@
   var readerMishnah = null; // /api/tractates for the Mishnah; none where the server has no Mishnah
   var readerPosition = null; // {tractate, daf, amud} being shown
   var readerData = null; // the last /api/daf response, kept to redraw on a language switch
+  // The mishnayot of a day (Mishna Yomi) within the chapter shown: {tractate, from, to, showAll},
+  // each end {chapter, mishnah}; null when the whole chapter is what was asked for.
+  var readerRange = null;
   var readerRequest = 0; // a slower, older response never replaces a newer one
   var readerCommentaryCache = {};
   var readerShowingSaved = false; // the page on screen is a copy kept on the device
@@ -2405,22 +2408,37 @@
 
   function readerHash(position) {
     if (isMishnahPosition(position)) {
-      return "#/mishnah/" + encodeURIComponent(position.tractate) + "/" + position.chapter;
+      var base = "#/mishnah/" + encodeURIComponent(position.tractate) + "/" + position.chapter;
+      if (!position.mishnah) return base;
+      return base + "/" + position.mishnah + (position.to ? "-" + position.to.chapter + ":" + position.to.mishnah : "");
     }
     return "#/daf/" + encodeURIComponent(position.tractate) + "/" + position.daf + "/" + position.amud;
   }
 
   function readerPositionFromHash() {
-    var mishnah = /^#\/mishnah\/([^/]+)\/(\d+)$/.exec(location.hash);
+    var mishnah = /^#\/mishnah\/([^/]+)\/(\d+)(?:\/(\d+)(?:-(\d+):(\d+))?)?$/.exec(location.hash);
     var match = mishnah || /^#\/daf\/([^/]+)\/(\d+)\/([ab])$/.exec(location.hash);
     if (!match) return null;
     try {
-      return mishnah
-        ? { tractate: decodeURIComponent(match[1]), chapter: Number(match[2]) }
-        : { tractate: decodeURIComponent(match[1]), daf: Number(match[2]), amud: match[3] };
+      if (!mishnah) return { tractate: decodeURIComponent(match[1]), daf: Number(match[2]), amud: match[3] };
+      var position = { tractate: decodeURIComponent(match[1]), chapter: Number(match[2]) };
+      if (match[3]) position.mishnah = Number(match[3]);
+      if (match[4]) position.to = { chapter: Number(match[4]), mishnah: Number(match[5]) };
+      return position;
     } catch (err) {
       return null; // a malformed %-escape
     }
+  }
+
+  // The day's mishnayot a position names: from its mishna to `to`, or to that mishna alone.
+  function mishnahRangeOf(position) {
+    if (!isMishnahPosition(position) || !position.mishnah) return null;
+    return {
+      tractate: position.tractate,
+      from: { chapter: position.chapter, mishnah: position.mishnah },
+      to: position.to || { chapter: position.chapter, mishnah: position.mishnah },
+      showAll: false,
+    };
   }
 
   function readerMishnahInfo(he) {
@@ -2932,6 +2950,40 @@
     }
   }
 
+  // A day's mishnayot are shown alone, with a button for the whole chapter; the others are hidden,
+  // not removed, so their commentaries still load and the whole chapter is one tap away.
+  function markMishnahRange(data, text) {
+    readerPageEl.classList.remove("show-whole-chapter");
+    var range = readerRange;
+    if (!range || range.tractate !== data.tractate.he) return;
+    var from = range.from.chapter * 1000 + range.from.mishnah;
+    var to = range.to.chapter * 1000 + range.to.mishnah;
+    var inside = 0;
+    text.querySelectorAll("[data-mishnah]").forEach(function (row) {
+      var here = data.chapter * 1000 + Number(row.dataset.mishnah);
+      var within = here >= from && here <= to;
+      row.classList.add(within ? "reader-range-target" : "reader-range-outside");
+      if (within && row.classList.contains("reader-segment")) inside += 1;
+    });
+    if (!inside) return;
+    var note = el("p", "reader-range-note");
+    var toggle = el("button", "copy");
+    toggle.type = "button";
+    note.appendChild(document.createTextNode(""));
+    note.appendChild(toggle);
+    function sync() {
+      readerPageEl.classList.toggle("show-whole-chapter", !!range.showAll);
+      note.firstChild.textContent = t(locale, range.showAll ? "reader.rangeMarked" : "reader.rangeOnly") + " ";
+      toggle.textContent = t(locale, range.showAll ? "reader.rangeOnlyButton" : "reader.rangeWholeButton");
+    }
+    toggle.addEventListener("click", function () {
+      range.showAll = !range.showAll;
+      sync();
+    });
+    sync();
+    readerPageEl.insertBefore(note, text);
+  }
+
   // One chapter of the Mishnah: its mishnayot, numbered, in the page's usual layout.
   function renderMishnahPage(data) {
     readerPageEl.textContent = "";
@@ -2942,15 +2994,18 @@
     var notes = {}; // mishna number -> where its commentaries' notes go
     data.mishnayot.forEach(function (mishnah) {
       var paragraph = hebrewSpan("p", "reader-segment", null);
+      paragraph.dataset.mishnah = String(mishnah.section);
       paragraph.appendChild(el("b", "mishnah-number", (locale === "he" ? mishnah.sectionHe : mishnah.section) + " "));
       paragraph.appendChild(document.createTextNode(mishnah.text));
       text.appendChild(paragraph);
       notes[mishnah.section] = el("div", "reader-notes");
+      notes[mishnah.section].dataset.mishnah = String(mishnah.section);
       text.appendChild(notes[mishnah.section]);
     });
     var credits = el("div", "reader-credits");
     text.appendChild(credits);
     readerPageEl.appendChild(text);
+    markMishnahRange(data, text);
     showMishnahCommentaries(data, notes, credits);
     appendCreditAndSefaria(data);
     syncReaderNav(data);
@@ -2994,6 +3049,7 @@
     deviceCopyKey = null;
     readerShowingSaved = false;
     readerPosition = position;
+    readerRange = mishnahRangeOf(position);
     readerData = null;
     if (readerToolsEl) syncSaveButton();
     syncReaderPickers();
@@ -3145,6 +3201,7 @@
       .then(function (kept) {
         if (kept) {
           showView("read");
+          readerRange = mishnahRangeOf(wanted); // a day's mishnayot are marked in the copy as in the live page
           openSaved(kept, true);
           deviceCopyKey = key;
           // The address is set now, not once the server answers, so back and reload work without it.
@@ -3533,7 +3590,8 @@
       (date.getDate() === 1 ? " " + date.toLocaleDateString(dafyomiLocale(), { month: "short" }) : "");
     var hebrewLeads = calendarKind === "hebrew";
     var number = el("span", "dafyomi-num", hebrewLeads ? hebrewText : String(date.getDate()));
-    number.appendChild(el("span", "dafyomi-hebrew", " · " + (hebrewLeads ? gregorianText : hebrewText)));
+    // The two dates sit on separate lines on a phone and side by side on a wide screen (see the CSS).
+    number.appendChild(el("span", "dafyomi-hebrew", hebrewLeads ? gregorianText : hebrewText));
     return number;
   }
 
@@ -3613,6 +3671,20 @@
       ? [from + "–" + numeral(last.mishnah)]
       : [from + "–", numeral(last.chapter) + ":" + numeral(last.mishnah)];
     return { name: name, lines: lines };
+  }
+
+  // Where a Mishna Yomi day opens: its first mishna, marked through its last. A day that runs into the
+  // next tractate is marked to the end of the first one.
+  function mishnahDayPosition(day) {
+    var first = day.mishnayot[0];
+    var last = day.mishnayot[day.mishnayot.length - 1];
+    var sameTractate = last.tractate.he === first.tractate.he;
+    return {
+      tractate: first.tractate.he,
+      chapter: first.chapter,
+      mishnah: first.mishnah,
+      to: sameTractate ? { chapter: last.chapter, mishnah: last.mishnah } : { chapter: 999, mishnah: 999 },
+    };
   }
 
   function mishnayotLabel(day) {
@@ -3783,9 +3855,7 @@
     var day = dafyomiData.days.filter(function (candidate) { return candidate.date === calendarSelected; })[0];
     if (!day) return;
     openLastRead(
-      calendarBook === "mishnah"
-        ? { tractate: day.mishnayot[0].tractate.he, chapter: day.mishnayot[0].chapter }
-        : { tractate: day.tractate.he, daf: day.daf, amud: "a" },
+      calendarBook === "mishnah" ? mishnahDayPosition(day) : { tractate: day.tractate.he, daf: day.daf, amud: "a" },
       true
     );
   });
