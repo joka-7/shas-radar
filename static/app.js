@@ -1774,6 +1774,21 @@
     }).then(pruneRecent).then(renderSavedList).catch(function () { /* nothing is remembered; reading is unaffected */ });
   }
 
+  // Ask the browser once not to clear this site's stored pages when it is short of space. It may
+  // refuse, or ask the visitor; asked once so a prompt is not repeated on every visit.
+  var PERSIST_ASKED_KEY = "shas-radar:storage-persist-asked";
+
+  function askPersistentStorage() {
+    if (!(navigator.storage && navigator.storage.persist)) return;
+    try {
+      if (localStorage.getItem(PERSIST_ASKED_KEY)) return;
+      localStorage.setItem(PERSIST_ASKED_KEY, "1");
+    } catch (err) {
+      return; // no localStorage: nothing to remember the ask by, so none is made
+    }
+    navigator.storage.persist().catch(function () { /* the browser decides; reading is unaffected */ });
+  }
+
   // The pages of the coming days' Daf Yomi and Mishna Yomi, fetched in the background and kept as
   // `ahead` items, so a day opens at once even when the server is asleep. A page the visitor has
   // read or saved is never replaced, and reading an ahead page makes it an ordinary recent one.
@@ -1854,7 +1869,7 @@
         // One at a time: the server may be waking, and the reader's own request should not queue behind many.
         return missing.reduce(function (done, position) {
           return done.then(function () { return aheadRequest(position).then(keepAhead); });
-        }, Promise.resolve());
+        }, Promise.resolve()).then(function () { if (missing.length) askPersistentStorage(); });
       });
     }).catch(function () { /* the next launch tries again; nothing here is needed to read */ });
   }
