@@ -1879,6 +1879,7 @@
   // marking a page done never touches what is saved or recently read.
   var DONE_STORAGE_KEY = "shas-radar:done";
   var readerDoneBtn = document.getElementById("reader-done");
+  var readerDoneLabel = document.getElementById("reader-done-label");
 
   function readDone() {
     try {
@@ -1893,8 +1894,7 @@
     readerDoneBtn.disabled = !readerData;
     var done = !!readerData && !!readDone()[savedKey(readerData)];
     readerDoneBtn.setAttribute("aria-pressed", done ? "true" : "false");
-    readerDoneBtn.setAttribute("aria-label", t(locale, "reader.done"));
-    readerDoneBtn.title = t(locale, done ? "reader.doneMarked" : "reader.done");
+    readerDoneLabel.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
     readerKavanuBtn.hidden = !readKavanuContext() || !readerData;
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
   }
