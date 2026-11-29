@@ -215,7 +215,7 @@ while the server is asleep or unreachable. Only a month outside them asks `/api/
 `/api/mishnayomi`, and those answers are kept in `localStorage` as before. Rebuild them with
 `python -m scripts.build_calendar` (`tests/test_build_calendar.py` checks they equal the API).
 
-**Ready on the device.** Three seconds after the page loads, the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the 20 recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it). A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps.
+**Ready on the device.** Three seconds after the page loads, the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the 20 recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it). A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse.
 
 Tapping a day selects it (today is selected at first) and a bar above the grid says what it asks for, with two
 buttons: **open in the reader**, and **I finished learning**, which puts a ✓ on the day (kept per cycle in
