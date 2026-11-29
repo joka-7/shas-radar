@@ -2964,6 +2964,38 @@
     syncReaderNav(data);
   }
 
+  // Apps and sites that go further with the same text, shown folded under the page. External
+  // addresses, fixed here: nothing in a link or a response chooses where these go.
+  var STUDY_LINKS = {
+    mishnah: [
+      ["kehati", "https://play.google.com/store/apps/details?id=com.nocker.kehati"],
+      ["steinsaltzStudy", "https://play.google.com/store/apps/details?id=app.steinsaltz.study"],
+    ],
+    bavli: [
+      ["dafYomiApp", "https://play.google.com/store/apps/details?id=com.mogy.dafyomi"],
+      ["dafYomiSite", "https://daf-yomi.com/dafYomi.aspx"],
+    ],
+  };
+
+  function appendStudyLinks(kind) {
+    var links = STUDY_LINKS[kind];
+    var fold = el("details", "study-links");
+    fold.appendChild(el("summary", null, t(locale, "reader.moreStudy")));
+    var list = el("ul", "settings-apps");
+    links.forEach(function (link) {
+      var item = el("li");
+      var anchor = el("a");
+      anchor.href = link[1];
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.appendChild(el("span", "settings-app-name", t(locale, "studyLink." + link[0])));
+      item.appendChild(anchor);
+      list.appendChild(item);
+    });
+    fold.appendChild(list);
+    readerPageEl.appendChild(fold);
+  }
+
   function appendCreditAndSefaria(data) {
     if (data.license) {
       readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.credit", { license: data.license })));
@@ -2975,6 +3007,7 @@
       link.rel = "noopener noreferrer";
       readerPageEl.appendChild(link);
     }
+    appendStudyLinks(isMishnahData(data) ? "mishnah" : "bavli");
   }
 
   // A day's mishnayot are shown alone, with a button for the whole chapter; the others are hidden,
