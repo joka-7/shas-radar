@@ -186,7 +186,7 @@ Az Kavanu's link to a day's daf carries `?kavanu=<track>&day=<date>`. The page k
 tab only (`sessionStorage`) and drops it from the address; while it is kept the reader shows a
 "Done · back to Az Kavanu" button. It marks both sides of the daf done, then opens
 `window.KAVANU_BASE` (`static/config.js`, a fixed address, never one taken from a link) with
-`#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored.
+`#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored. The settings dialog also lists the author's other apps (Ot va-Ot and Az Kavanu) as links that open in a new tab; their addresses are in `static/index.html`.
 
 ### The calendar: Daf Yomi and Mishna Yomi
 
