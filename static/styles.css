@@ -1288,8 +1288,11 @@ body {
 .daf-hint { margin: 0 0 .6rem; font-size: .85rem; color: var(--text-faint); }
 
 /* --- Daf Yomi calendar ----------------------------------------------------- */
-.cal-top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .6rem; }
-.cal-top .cal-today { margin-inline-start: auto; }
+.cal-top { display: flex; align-items: center; gap: .4rem; margin-bottom: .6rem; }
+.cal-top .cal-today { margin-inline-start: auto; flex: none; padding: .4rem .7rem; }
+/* Tighter than the shared control, so the two pickers and "today" stay on one row on a phone. */
+.cal-top .seg { flex: 0 1 auto; min-width: 0; }
+.cal-top .seg button { padding: 0 .55rem; font-size: .85rem; min-height: 40px; white-space: nowrap; }
 .cal-today {
   padding: .4rem .9rem; font: inherit; font-weight: 600; color: var(--accent);
   background: var(--surface); border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
