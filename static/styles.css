@@ -1321,10 +1321,22 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .dafyomi-day:disabled { opacity: .55; }
 .dafyomi-day.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .dafyomi-day.done { background: var(--accent-soft); }
-.dafyomi-num { font-size: .75rem; color: var(--text-faint); }
+.dafyomi-day { position: relative; }
+.dafyomi-num { display: flex; flex-direction: column; font-size: .8rem; line-height: 1.25; font-weight: 600; color: var(--text); }
 .dafyomi-daf { font-size: .8rem; line-height: 1.25; overflow-wrap: anywhere; }
-.dafyomi-done { color: var(--accent); font-weight: 700; }
-.dafyomi-hebrew { color: var(--text-faint); font-size: .72rem; }
+.dafyomi-done { position: absolute; top: .2rem; inset-inline-end: .25rem; color: var(--accent); font-weight: 700; }
+.dafyomi-hebrew { color: var(--text-faint); font-size: .66rem; font-weight: 400; }
+@media (min-width: 560px) {
+  .dafyomi-num { flex-direction: row; gap: .3rem; align-items: baseline; font-size: .75rem; font-weight: 400; color: var(--text-faint); }
+  .dafyomi-hebrew::before { content: "· "; }
+}
+/* On a phone seven columns leave about 36 px a day: smaller type, a little less padding. */
+@media (max-width: 559px) {
+  .dafyomi-grid { gap: .2rem; }
+  .dafyomi-day { padding: .3rem .2rem; min-height: 4.6rem; }
+  .dafyomi-daf { font-size: .68rem; }
+  .dafyomi-ref { font-size: .66rem; }
+}
 
 /* --- Mishnah in the reader: no sides, no page layout or print scan ---- */
 #reader.reader-mishnah .reader-amud,
@@ -1366,3 +1378,9 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .settings-apps a:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 .settings-app-name { display: block; font-weight: 700; }
 .settings-app-desc { display: block; font-size: .85rem; color: var(--text-soft); }
+
+/* A Mishna Yomi day: its mishnayot are marked, the rest of the chapter hidden until asked for. */
+.reader-range-target.reader-segment { background: var(--accent-soft); border-radius: var(--radius-sm); }
+.reader-range-note { margin: 0 0 .75rem; color: var(--text-soft); font-size: .9rem; }
+.reader-range-note .copy { margin-inline-start: .4rem; }
+#reader-page:not(.show-whole-chapter) .reader-range-outside { display: none; }
