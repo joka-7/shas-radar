@@ -207,7 +207,7 @@ month names come from the browser's own calendar data, so they need no server.
   (`data/mishnayomi.json`) is the cycle's own: it counts some chapters' mishnayot differently from the
   Mishnah text here (4,192 against 4,187), so a day's refs are the cycle's, and a tap opens that
   chapter in the reader. Rebuild the table with `npm install --no-save @hebcal/learning` and
-  `node scripts/build_mishnayomi.mjs`. A Mishna Yomi day is two mishnayot, not a whole chapter, so it is marked only in the calendar (below). Opening one in the reader (from the calendar, or a link such as `#/mishnah/<tractate>/<chapter>/<mishna>-<chapter>:<mishna>`) marks those mishnayot and hides the rest of the chapter behind a "show the whole chapter" button; a day that runs into the next tractate is marked to the end of the first.
+  `node scripts/build_mishnayomi.mjs`. A Mishna Yomi day is two mishnayot, not a whole chapter, so it is marked only in the calendar (below). Opening one in the reader (from the calendar, or a link such as `#/mishnah/<tractate>/<chapter>/<mishna>-<chapter>:<mishna>`) marks those mishnayot and hides the rest of the chapter behind a "show the whole chapter" button; a day that runs into the next tractate is marked to the end of the first. A link that names several dafim (`#/daf/<tractate>/<daf>/<a|b>-<last daf>`, from an Az Kavanu session of more than one daf) opens the first and says at the top which dafim today covers, for as long as the visitor steps within them.
 
 **Shipped with the page.** Both calendars' months for 2021 to 2031 are files served with the page,
 `static/calendar-bavli.json` and `static/calendar-mishnah.json` (about 28 and 47 KB gzipped), each
