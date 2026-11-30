@@ -1384,3 +1384,8 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .reader-range-note { margin: 0 0 .75rem; color: var(--text-soft); font-size: .9rem; }
 .reader-range-note .copy { margin-inline-start: .4rem; }
 #reader-page:not(.show-whole-chapter) .reader-range-outside { display: none; }
+
+/* External apps for studying the same text further, folded under the page. */
+.study-links { margin-top: 1rem; }
+.study-links > summary { cursor: pointer; color: var(--text-soft); font-size: .9rem; }
+.study-links .settings-apps { margin-top: .6rem; }

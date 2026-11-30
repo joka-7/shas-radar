@@ -140,8 +140,8 @@ cannot be placed under a mishna. The Mishnah's ticks are kept apart from the Bav
 
 The **Read** tab opens one page of the Bavli (a daf side) to read straight
 through: pick a tractate, daf and side, or step with the previous/next page
-buttons, the left and right arrow keys, or a swipe (in the buttons' direction: with Hebrew, left is
-next; not while typing, choosing, with a dialog open, or selecting text). A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
+buttons, the left and right arrow keys (toward the button: with Hebrew, left is next), or a swipe (as a
+book turns: with Hebrew, swiping right is next; not while typing, choosing, with a dialog open, or selecting text). A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
 default), Steinsaltz and Tosafot, each when enabled. While the server is waking, the
 pickers read "Loading…" and the page shows a placeholder instead of empty boxes. The page is in the URL hash (`#/daf/<tractate>/<daf>/<a|b>`),
 so it can be linked to and the back button steps between pages. The last page
@@ -187,7 +187,7 @@ Az Kavanu's link to a day's daf carries `?kavanu=<track>&day=<date>`. The page k
 tab only (`sessionStorage`) and drops it from the address; while it is kept the reader shows a
 "Done · back to Az Kavanu" button. It marks both sides of the daf done, then opens
 `window.KAVANU_BASE` (`static/config.js`, a fixed address, never one taken from a link) with
-`#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored. The settings dialog also lists the author's other apps (Ot va-Ot and Az Kavanu) as links that open in a new tab; their addresses are in `static/index.html`.
+`#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored. Under every page, a folded "עוד ללימוד באפליקציות ובאתרים" lists apps and sites that go further with the same text, as external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): for a Mishnah chapter the Kehati and Steinsaltz Mishnah/Tanakh apps, for a daf the two Daf Yomi app and site links. The settings dialog also lists the author's other apps (Ot va-Ot and Az Kavanu) as links that open in a new tab; their addresses are in `static/index.html`.
 
 ### The calendar: Daf Yomi and Mishna Yomi
 
@@ -216,7 +216,7 @@ while the server is asleep or unreachable. Only a month outside them asks `/api/
 `/api/mishnayomi`, and those answers are kept in `localStorage` as before. Rebuild them with
 `python -m scripts.build_calendar` (`tests/test_build_calendar.py` checks they equal the API).
 
-**Ready on the device.** Three seconds after the page loads, the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the 20 recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it). A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse.
+**Ready on the device.** Three seconds after the page loads, the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the 20 recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it) If the server is still waking and the requests fail, the run is tried again after 15 s, 30 s, 1 min, 1 min, 2 min and 2 min while the page stays open.. A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse.
 
 Tapping a day selects it (today is selected at first) and a bar above the grid says what it asks for, with two
 buttons: **open in the reader**, and **I finished learning**, which puts a ✓ on the day (kept per cycle in
