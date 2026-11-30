@@ -1844,7 +1844,7 @@
   }
 
   function prefetchAheadPages() {
-    if (navigator.connection && navigator.connection.saveData) return;
+    if (navigator.connection && navigator.connection.saveData) return Promise.resolve();
     var today = new Date();
     var dates = [];
     for (var offset = 0; offset < AHEAD_DAYS; offset++) {
@@ -1859,7 +1859,7 @@
         fetches.push(fetchCalendarMonth(book, month).then(function (data) { return { book: book, data: data }; }));
       });
     });
-    Promise.all(fetches.concat([savedAll()])).then(function (loaded) {
+    return savedDb().then(function () { return Promise.all(fetches.concat([savedAll()])); }).then(function (loaded) {
       var held = {};
       loaded[loaded.length - 1].forEach(function (item) { held[item.id] = true; });
       var wanted = [];
@@ -1882,7 +1882,19 @@
           return done.then(function () { return aheadRequest(position).then(keepAhead); });
         }, Promise.resolve()).then(function () { if (missing.length) askPersistentStorage(); });
       });
-    }).catch(function () { /* the next launch tries again; nothing here is needed to read */ });
+    });
+  }
+
+  // A server that is still waking answers after the page's own patience has run out, so the keep-ready
+  // run is tried again, a few times, while the page stays open.
+  var AHEAD_RETRY_MS = [15000, 30000, 60000, 60000, 120000, 120000];
+
+  function keepAheadReady(attempt) {
+    prefetchAheadPages().catch(function (error) {
+      if (error && error.message === "no indexedDB") return; // nothing can be kept here: do not try again
+      var wait = AHEAD_RETRY_MS[attempt];
+      if (wait !== undefined) setTimeout(function () { keepAheadReady(attempt + 1); }, wait);
+    });
   }
 
   // --- Progress: pages marked as finished ------------------------------------
@@ -2964,6 +2976,38 @@
     syncReaderNav(data);
   }
 
+  // Apps and sites that go further with the same text, shown folded under the page. External
+  // addresses, fixed here: nothing in a link or a response chooses where these go.
+  var STUDY_LINKS = {
+    mishnah: [
+      ["kehati", "https://play.google.com/store/apps/details?id=com.nocker.kehati"],
+      ["steinsaltzStudy", "https://play.google.com/store/apps/details?id=app.steinsaltz.study"],
+    ],
+    bavli: [
+      ["dafYomiApp", "https://play.google.com/store/apps/details?id=com.mogy.dafyomi"],
+      ["dafYomiSite", "https://daf-yomi.com/dafYomi.aspx"],
+    ],
+  };
+
+  function appendStudyLinks(kind) {
+    var links = STUDY_LINKS[kind];
+    var fold = el("details", "study-links");
+    fold.appendChild(el("summary", null, t(locale, "reader.moreStudy")));
+    var list = el("ul", "settings-apps");
+    links.forEach(function (link) {
+      var item = el("li");
+      var anchor = el("a");
+      anchor.href = link[1];
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.appendChild(el("span", "settings-app-name", t(locale, "studyLink." + link[0])));
+      item.appendChild(anchor);
+      list.appendChild(item);
+    });
+    fold.appendChild(list);
+    readerPageEl.appendChild(fold);
+  }
+
   function appendCreditAndSefaria(data) {
     if (data.license) {
       readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.credit", { license: data.license })));
@@ -2975,6 +3019,7 @@
       link.rel = "noopener noreferrer";
       readerPageEl.appendChild(link);
     }
+    appendStudyLinks(isMishnahData(data) ? "mishnah" : "bavli");
   }
 
   // A day's mishnayot are shown alone, with a button for the whole chapter; the others are hidden,
@@ -3290,8 +3335,8 @@
     showReaderPage({ tractate: readerPosition.tractate, daf: readerPosition.daf, amud: button.dataset.amud }, true);
   });
 
-  // Left and right arrows, or a swipe, turn the page, in the direction of the buttons: with a
-  // right-to-left layout "next" is the one on the left. Not while typing, choosing, with a dialog
+  // Left and right arrows turn the page toward the button they point at: with a right-to-left layout
+  // "next" is the one on the left. A swipe goes the other way, as pages turn in a book. Not while typing, choosing, with a dialog
   // open, or when text is being selected.
   function turnReaderPage(forward) {
     if (!readerData || readerEl.hidden) return;
@@ -3330,7 +3375,8 @@
     var mostlySideways = Math.abs(dx) >= 70 && Math.abs(dx) >= Math.abs(dy) * 1.8;
     if (!quick || !mostlySideways) return;
     if (window.getSelection && String(window.getSelection())) return; // selecting text, not turning
-    turnReaderPage((dx < 0) === !readerPagesLeftToRight());
+    // A swipe turns the page as a book does: with a right-to-left layout, dragging to the right goes on.
+    turnReaderPage((dx < 0) === readerPagesLeftToRight());
   }, { passive: true });
 
   readerEl.addEventListener("click", function (event) {
@@ -4081,7 +4127,7 @@
     .then(disarmHealthWaking);
 
   // Once the page has settled, keep the coming days' pages ready on the device.
-  setTimeout(prefetchAheadPages, 3000);
+  setTimeout(function () { keepAheadReady(0); }, 3000);
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();
