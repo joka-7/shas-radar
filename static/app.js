@@ -1262,6 +1262,11 @@
     var ariaNodes = document.querySelectorAll("[data-i18n-aria-label]");
     for (var j = 0; j < ariaNodes.length; j++) {
       ariaNodes[j].setAttribute("aria-label", t(locale, ariaNodes[j].getAttribute("data-i18n-aria-label")));
+      // An icon with no text of its own says what it is when the pointer rests on it.
+      if (!ariaNodes[j].textContent.trim() && (!ariaNodes[j].title || ariaNodes[j].dataset.autoTitle)) {
+        ariaNodes[j].title = ariaNodes[j].getAttribute("aria-label");
+        ariaNodes[j].dataset.autoTitle = "1";
+      }
     }
 
     input.placeholder = t(locale, "search.placeholder", { example: I18N.PLACEHOLDER_EXAMPLE });
@@ -1554,6 +1559,12 @@
   var readerMishnah = null; // /api/tractates for the Mishnah; none where the server has no Mishnah
   var readerPosition = null; // {tractate, daf, amud} being shown
   var readerData = null; // the last /api/daf response, kept to redraw on a language switch
+  // The mishnayot of a day (Mishna Yomi) within the chapter shown: {tractate, from, to, showAll},
+  // each end {chapter, mishnah}; null when the whole chapter is what was asked for.
+  var readerRange = null;
+  // The dafim of a study session (a link from Az Kavanu naming several): {tractate, from, to}. It is
+  // kept while the visitor steps within them, and dropped once they leave.
+  var readerDafRange = null;
   var readerRequest = 0; // a slower, older response never replaces a newer one
   var readerCommentaryCache = {};
   var readerShowingSaved = false; // the page on screen is a copy kept on the device
@@ -1844,7 +1855,37 @@
     return ["a", "b"].map(function (amud) { return { tractate: day.tractate.he, daf: day.daf, amud: amud }; });
   }
 
-  function aheadRequest(position) {
+  // The Mishnah and the coming months' dafim are also files served with the page (scripts/build_pages.py):
+  // an index of page key -> bundle, and the bundles. The keep-ready run reads them first, so it needs no
+  // server, and asks the API only for a page they lack.
+  var shippedPageIndex = null;
+  var shippedBundles = {};
+
+  function loadShippedPageIndex() {
+    if (!shippedPageIndex) {
+      shippedPageIndex = fetch("pages/index.json")
+        .then(function (response) {
+          if (!response.ok) throw new Error("page index " + response.status);
+          return response.json();
+        })
+        .then(function (index) { return index.pages || {}; })
+        .catch(function () { return {}; }); // not shipped or not reachable: the API answers instead
+    }
+    return shippedPageIndex;
+  }
+
+  function loadShippedBundle(name) {
+    if (!shippedBundles[name]) {
+      shippedBundles[name] = fetch("pages/" + name).then(function (response) {
+        if (!response.ok) throw new Error("page bundle " + response.status);
+        return response.json();
+      });
+      shippedBundles[name].catch(function () { delete shippedBundles[name]; }); // tried again next time
+    }
+    return shippedBundles[name];
+  }
+
+  function aheadRequestFromApi(position) {
     var mishnah = isMishnahPosition(position);
     var params = mishnah
       ? new URLSearchParams({ book: "mishnah", tractate: position.tractate, chapter: String(position.chapter) })
@@ -1853,8 +1894,22 @@
       .then(function (response) { if (!response.ok) throw new Error("page " + response.status); return response.json(); });
   }
 
+  function aheadRequest(position) {
+    var key = positionKey(position);
+    return loadShippedPageIndex()
+      .then(function (index) {
+        if (!index[key]) throw new Error("not shipped");
+        return loadShippedBundle(index[key]);
+      })
+      .then(function (bundle) {
+        if (!bundle[key]) throw new Error("not in its bundle");
+        return bundle[key];
+      })
+      .catch(function () { return aheadRequestFromApi(position); });
+  }
+
   function prefetchAheadPages() {
-    if (navigator.connection && navigator.connection.saveData) return;
+    if (navigator.connection && navigator.connection.saveData) return Promise.resolve();
     var today = new Date();
     var dates = [];
     for (var offset = 0; offset < AHEAD_DAYS; offset++) {
@@ -1869,7 +1924,7 @@
         fetches.push(fetchCalendarMonth(book, month).then(function (data) { return { book: book, data: data }; }));
       });
     });
-    Promise.all(fetches.concat([savedAll()])).then(function (loaded) {
+    return savedDb().then(function () { return Promise.all(fetches.concat([savedAll()])); }).then(function (loaded) {
       var held = {};
       loaded[loaded.length - 1].forEach(function (item) { held[item.id] = true; });
       var wanted = [];
@@ -1892,7 +1947,19 @@
           return done.then(function () { return aheadRequest(position).then(keepAhead); });
         }, Promise.resolve()).then(function () { if (missing.length) askPersistentStorage(); });
       });
-    }).catch(function () { /* the next launch tries again; nothing here is needed to read */ });
+    });
+  }
+
+  // A server that is still waking answers after the page's own patience has run out, so the keep-ready
+  // run is tried again, a few times, while the page stays open.
+  var AHEAD_RETRY_MS = [15000, 30000, 60000, 60000, 120000, 120000];
+
+  function keepAheadReady(attempt) {
+    prefetchAheadPages().catch(function (error) {
+      if (error && error.message === "no indexedDB") return; // nothing can be kept here: do not try again
+      var wait = AHEAD_RETRY_MS[attempt];
+      if (wait !== undefined) setTimeout(function () { keepAheadReady(attempt + 1); }, wait);
+    });
   }
 
   // --- Progress: pages marked as finished ------------------------------------
@@ -1900,6 +1967,7 @@
   // marking a page done never touches what is saved or recently read.
   var DONE_STORAGE_KEY = "shas-radar:done";
   var readerDoneBtn = document.getElementById("reader-done");
+  var readerDoneLabel = document.getElementById("reader-done-label");
 
   function readDone() {
     try {
@@ -1914,8 +1982,7 @@
     readerDoneBtn.disabled = !readerData;
     var done = !!readerData && !!readDone()[savedKey(readerData)];
     readerDoneBtn.setAttribute("aria-pressed", done ? "true" : "false");
-    readerDoneBtn.setAttribute("aria-label", t(locale, "reader.done"));
-    readerDoneBtn.title = t(locale, done ? "reader.doneMarked" : "reader.done");
+    readerDoneLabel.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
     readerKavanuBtn.hidden = !readKavanuContext() || !readerData;
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
   }
@@ -2421,22 +2488,53 @@
 
   function readerHash(position) {
     if (isMishnahPosition(position)) {
-      return "#/mishnah/" + encodeURIComponent(position.tractate) + "/" + position.chapter;
+      var base = "#/mishnah/" + encodeURIComponent(position.tractate) + "/" + position.chapter;
+      if (!position.mishnah) return base;
+      return base + "/" + position.mishnah + (position.to ? "-" + position.to.chapter + ":" + position.to.mishnah : "");
     }
-    return "#/daf/" + encodeURIComponent(position.tractate) + "/" + position.daf + "/" + position.amud;
+    return "#/daf/" + encodeURIComponent(position.tractate) + "/" + position.daf + "/" + position.amud +
+      (position.toDaf ? "-" + position.toDaf : "");
   }
 
   function readerPositionFromHash() {
-    var mishnah = /^#\/mishnah\/([^/]+)\/(\d+)$/.exec(location.hash);
-    var match = mishnah || /^#\/daf\/([^/]+)\/(\d+)\/([ab])$/.exec(location.hash);
+    var mishnah = /^#\/mishnah\/([^/]+)\/(\d+)(?:\/(\d+)(?:-(\d+):(\d+))?)?$/.exec(location.hash);
+    var match = mishnah || /^#\/daf\/([^/]+)\/(\d+)\/([ab])(?:-(\d+))?$/.exec(location.hash);
     if (!match) return null;
     try {
-      return mishnah
-        ? { tractate: decodeURIComponent(match[1]), chapter: Number(match[2]) }
-        : { tractate: decodeURIComponent(match[1]), daf: Number(match[2]), amud: match[3] };
+      if (!mishnah) {
+        var page = { tractate: decodeURIComponent(match[1]), daf: Number(match[2]), amud: match[3] };
+        if (match[4] && Number(match[4]) > page.daf) page.toDaf = Number(match[4]);
+        return page;
+      }
+      var position = { tractate: decodeURIComponent(match[1]), chapter: Number(match[2]) };
+      if (match[3]) position.mishnah = Number(match[3]);
+      if (match[4]) position.to = { chapter: Number(match[4]), mishnah: Number(match[5]) };
+      return position;
     } catch (err) {
       return null; // a malformed %-escape
     }
+  }
+
+  function updateDafRange(position) {
+    if (isMishnahPosition(position)) {
+      readerDafRange = null;
+    } else if (position.toDaf) {
+      readerDafRange = { tractate: position.tractate, from: position.daf, to: position.toDaf };
+    } else if (readerDafRange && !(position.tractate === readerDafRange.tractate &&
+        position.daf >= readerDafRange.from && position.daf <= readerDafRange.to)) {
+      readerDafRange = null;
+    }
+  }
+
+  // The day's mishnayot a position names: from its mishna to `to`, or to that mishna alone.
+  function mishnahRangeOf(position) {
+    if (!isMishnahPosition(position) || !position.mishnah) return null;
+    return {
+      tractate: position.tractate,
+      from: { chapter: position.chapter, mishnah: position.mishnah },
+      to: position.to || { chapter: position.chapter, mishnah: position.mishnah },
+      showAll: false,
+    };
   }
 
   function readerMishnahInfo(he) {
@@ -2915,6 +3013,14 @@
     syncReaderPrintLink(data);
     readerCitationEl.textContent = data.citation;
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
+    var session = readerDafRange;
+    if (session && session.tractate === data.tractate.he && data.daf >= session.from && data.daf <= session.to) {
+      readerPageEl.appendChild(el("p", "reader-range-note", t(locale, "reader.dafRange", {
+        tractate: locale === "he" ? data.tractate.he : data.tractate.en,
+        from: dafLabel(session.from),
+        to: dafLabel(session.to),
+      })));
+    }
     // A server that predates plainSegments gets the vocalized view, not a blank page.
     if (effectiveReaderView() === "page" && Array.isArray(data.plainSegments)) {
       readerPageEl.appendChild(renderPrintLayout(data, readerRequest));
@@ -2935,6 +3041,38 @@
     syncReaderNav(data);
   }
 
+  // Apps and sites that go further with the same text, shown folded under the page. External
+  // addresses, fixed here: nothing in a link or a response chooses where these go.
+  var STUDY_LINKS = {
+    mishnah: [
+      ["kehati", "https://play.google.com/store/apps/details?id=com.nocker.kehati"],
+      ["steinsaltzStudy", "https://play.google.com/store/apps/details?id=app.steinsaltz.study"],
+    ],
+    bavli: [
+      ["dafYomiApp", "https://play.google.com/store/apps/details?id=com.mogy.dafyomi"],
+      ["dafYomiSite", "https://daf-yomi.com/dafYomi.aspx"],
+    ],
+  };
+
+  function appendStudyLinks(kind) {
+    var links = STUDY_LINKS[kind];
+    var fold = el("details", "study-links");
+    fold.appendChild(el("summary", null, t(locale, "reader.moreStudy")));
+    var list = el("ul", "settings-apps");
+    links.forEach(function (link) {
+      var item = el("li");
+      var anchor = el("a");
+      anchor.href = link[1];
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.appendChild(el("span", "settings-app-name", t(locale, "studyLink." + link[0])));
+      item.appendChild(anchor);
+      list.appendChild(item);
+    });
+    fold.appendChild(list);
+    readerPageEl.appendChild(fold);
+  }
+
   function appendCreditAndSefaria(data) {
     if (data.license) {
       readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.credit", { license: data.license })));
@@ -2946,6 +3084,41 @@
       link.rel = "noopener noreferrer";
       readerPageEl.appendChild(link);
     }
+    appendStudyLinks(isMishnahData(data) ? "mishnah" : "bavli");
+  }
+
+  // A day's mishnayot are shown alone, with a button for the whole chapter; the others are hidden,
+  // not removed, so their commentaries still load and the whole chapter is one tap away.
+  function markMishnahRange(data, text) {
+    readerPageEl.classList.remove("show-whole-chapter");
+    var range = readerRange;
+    if (!range || range.tractate !== data.tractate.he) return;
+    var from = range.from.chapter * 1000 + range.from.mishnah;
+    var to = range.to.chapter * 1000 + range.to.mishnah;
+    var inside = 0;
+    text.querySelectorAll("[data-mishnah]").forEach(function (row) {
+      var here = data.chapter * 1000 + Number(row.dataset.mishnah);
+      var within = here >= from && here <= to;
+      row.classList.add(within ? "reader-range-target" : "reader-range-outside");
+      if (within && row.classList.contains("reader-segment")) inside += 1;
+    });
+    if (!inside) return;
+    var note = el("p", "reader-range-note");
+    var toggle = el("button", "copy");
+    toggle.type = "button";
+    note.appendChild(document.createTextNode(""));
+    note.appendChild(toggle);
+    function sync() {
+      readerPageEl.classList.toggle("show-whole-chapter", !!range.showAll);
+      note.firstChild.textContent = t(locale, range.showAll ? "reader.rangeMarked" : "reader.rangeOnly") + " ";
+      toggle.textContent = t(locale, range.showAll ? "reader.rangeOnlyButton" : "reader.rangeWholeButton");
+    }
+    toggle.addEventListener("click", function () {
+      range.showAll = !range.showAll;
+      sync();
+    });
+    sync();
+    readerPageEl.insertBefore(note, text);
   }
 
   // One chapter of the Mishnah: its mishnayot, numbered, in the page's usual layout.
@@ -2958,15 +3131,18 @@
     var notes = {}; // mishna number -> where its commentaries' notes go
     data.mishnayot.forEach(function (mishnah) {
       var paragraph = hebrewSpan("p", "reader-segment", null);
+      paragraph.dataset.mishnah = String(mishnah.section);
       paragraph.appendChild(el("b", "mishnah-number", (locale === "he" ? mishnah.sectionHe : mishnah.section) + " "));
       paragraph.appendChild(document.createTextNode(mishnah.text));
       text.appendChild(paragraph);
       notes[mishnah.section] = el("div", "reader-notes");
+      notes[mishnah.section].dataset.mishnah = String(mishnah.section);
       text.appendChild(notes[mishnah.section]);
     });
     var credits = el("div", "reader-credits");
     text.appendChild(credits);
     readerPageEl.appendChild(text);
+    markMishnahRange(data, text);
     showMishnahCommentaries(data, notes, credits);
     appendCreditAndSefaria(data);
     syncReaderNav(data);
@@ -3010,6 +3186,8 @@
     deviceCopyKey = null;
     readerShowingSaved = false;
     readerPosition = position;
+    readerRange = mishnahRangeOf(position);
+    updateDafRange(position);
     readerData = null;
     if (readerToolsEl) syncSaveButton();
     syncReaderPickers();
@@ -3161,6 +3339,8 @@
       .then(function (kept) {
         if (kept) {
           showView("read");
+          readerRange = mishnahRangeOf(wanted); // a day's mishnayot are marked in the copy as in the live page
+          if (wanted) updateDafRange(wanted);
           openSaved(kept, true);
           deviceCopyKey = key;
           // The address is set now, not once the server answers, so back and reload work without it.
@@ -3219,6 +3399,50 @@
     if (!button || button.disabled) return;
     showReaderPage({ tractate: readerPosition.tractate, daf: readerPosition.daf, amud: button.dataset.amud }, true);
   });
+
+  // Left and right arrows turn the page toward the button they point at: with a right-to-left layout
+  // "next" is the one on the left. A swipe goes the other way, as pages turn in a book. Not while typing, choosing, with a dialog
+  // open, or when text is being selected.
+  function turnReaderPage(forward) {
+    if (!readerData || readerEl.hidden) return;
+    var target = forward ? readerData.next : readerData.previous;
+    if (target) goToReaderPage(target);
+  }
+
+  function readerPagesLeftToRight() {
+    return document.documentElement.dir !== "rtl";
+  }
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    if (document.querySelector("dialog[open]")) return;
+    if (event.target.closest && event.target.closest("input, select, textarea, [contenteditable]")) return;
+    // Arrow left is "next" when the layout runs right to left, "previous" when it runs left to right.
+    turnReaderPage((event.key === "ArrowLeft") === !readerPagesLeftToRight());
+  });
+
+  var readerSwipe = null;
+  readerEl.addEventListener("touchstart", function (event) {
+    var touch = event.touches[0];
+    var single = event.touches.length === 1;
+    var plain = !event.target.closest("select, input, textarea, button, summary, a, details[open] .reader-saved-panel");
+    readerSwipe = single && touch && plain ? { x: touch.clientX, y: touch.clientY, at: Date.now() } : null;
+  }, { passive: true });
+  readerEl.addEventListener("touchend", function (event) {
+    var start = readerSwipe;
+    readerSwipe = null;
+    var touch = event.changedTouches[0];
+    if (!start || !touch) return;
+    var dx = touch.clientX - start.x;
+    var dy = touch.clientY - start.y;
+    var quick = Date.now() - start.at < 600;
+    var mostlySideways = Math.abs(dx) >= 70 && Math.abs(dx) >= Math.abs(dy) * 1.8;
+    if (!quick || !mostlySideways) return;
+    if (window.getSelection && String(window.getSelection())) return; // selecting text, not turning
+    // A swipe turns the page as a book does: with a right-to-left layout, dragging to the right goes on.
+    turnReaderPage((dx < 0) === readerPagesLeftToRight());
+  }, { passive: true });
 
   readerEl.addEventListener("click", function (event) {
     if (!readerData) return;
@@ -3506,7 +3730,8 @@
       (date.getDate() === 1 ? " " + date.toLocaleDateString(dafyomiLocale(), { month: "short" }) : "");
     var hebrewLeads = calendarKind === "hebrew";
     var number = el("span", "dafyomi-num", hebrewLeads ? hebrewText : String(date.getDate()));
-    number.appendChild(el("span", "dafyomi-hebrew", " · " + (hebrewLeads ? gregorianText : hebrewText)));
+    // The two dates sit on separate lines on a phone and side by side on a wide screen (see the CSS).
+    number.appendChild(el("span", "dafyomi-hebrew", hebrewLeads ? gregorianText : hebrewText));
     return number;
   }
 
@@ -3586,6 +3811,20 @@
       ? [from + "–" + numeral(last.mishnah)]
       : [from + "–", numeral(last.chapter) + ":" + numeral(last.mishnah)];
     return { name: name, lines: lines };
+  }
+
+  // Where a Mishna Yomi day opens: its first mishna, marked through its last. A day that runs into the
+  // next tractate is marked to the end of the first one.
+  function mishnahDayPosition(day) {
+    var first = day.mishnayot[0];
+    var last = day.mishnayot[day.mishnayot.length - 1];
+    var sameTractate = last.tractate.he === first.tractate.he;
+    return {
+      tractate: first.tractate.he,
+      chapter: first.chapter,
+      mishnah: first.mishnah,
+      to: sameTractate ? { chapter: last.chapter, mishnah: last.mishnah } : { chapter: 999, mishnah: 999 },
+    };
   }
 
   function mishnayotLabel(day) {
@@ -3756,9 +3995,7 @@
     var day = dafyomiData.days.filter(function (candidate) { return candidate.date === calendarSelected; })[0];
     if (!day) return;
     openLastRead(
-      calendarBook === "mishnah"
-        ? { tractate: day.mishnayot[0].tractate.he, chapter: day.mishnayot[0].chapter }
-        : { tractate: day.tractate.he, daf: day.daf, amud: "a" },
+      calendarBook === "mishnah" ? mishnahDayPosition(day) : { tractate: day.tractate.he, daf: day.daf, amud: "a" },
       true
     );
   });
@@ -3955,7 +4192,7 @@
     .then(disarmHealthWaking);
 
   // Once the page has settled, keep the coming days' pages ready on the device.
-  setTimeout(prefetchAheadPages, 3000);
+  setTimeout(function () { keepAheadReady(0); }, 3000);
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();

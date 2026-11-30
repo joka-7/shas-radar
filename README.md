@@ -140,7 +140,8 @@ cannot be placed under a mishna. The Mishnah's ticks are kept apart from the Bav
 
 The **Read** tab opens one page of the Bavli (a daf side) to read straight
 through: pick a tractate, daf and side, or step with the previous/next page
-buttons. A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
+buttons, the left and right arrow keys (toward the button: with Hebrew, left is next), or a swipe (as a
+book turns: with Hebrew, swiping right is next; not while typing, choosing, with a dialog open, or selecting text). A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
 default), Steinsaltz and Tosafot, each when enabled. While the server is waking, the
 pickers read "Loading…" and the page shows a placeholder instead of empty boxes. The page is in the URL hash (`#/daf/<tractate>/<daf>/<a|b>`),
 so it can be linked to and the back button steps between pages. The last page
@@ -186,7 +187,7 @@ Az Kavanu's link to a day's daf carries `?kavanu=<track>&day=<date>`. The page k
 tab only (`sessionStorage`) and drops it from the address; while it is kept the reader shows a
 "Done · back to Az Kavanu" button. It marks both sides of the daf done, then opens
 `window.KAVANU_BASE` (`static/config.js`, a fixed address, never one taken from a link) with
-`#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored.
+`#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored. Under every page, a folded "עוד ללימוד באפליקציות ובאתרים" lists apps and sites that go further with the same text, as external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): for a Mishnah chapter the Kehati and Steinsaltz Mishnah/Tanakh apps, for a daf the two Daf Yomi app and site links. The settings dialog also lists the author's other apps (Ot va-Ot and Az Kavanu) as links that open in a new tab; their addresses are in `static/index.html`.
 
 ### The calendar: Daf Yomi and Mishna Yomi
 
@@ -206,7 +207,7 @@ month names come from the browser's own calendar data, so they need no server.
   (`data/mishnayomi.json`) is the cycle's own: it counts some chapters' mishnayot differently from the
   Mishnah text here (4,192 against 4,187), so a day's refs are the cycle's, and a tap opens that
   chapter in the reader. Rebuild the table with `npm install --no-save @hebcal/learning` and
-  `node scripts/build_mishnayomi.mjs`. A Mishna Yomi day is two mishnayot, not a whole chapter, so it is marked only in the calendar (below).
+  `node scripts/build_mishnayomi.mjs`. A Mishna Yomi day is two mishnayot, not a whole chapter, so it is marked only in the calendar (below). Opening one in the reader (from the calendar, or a link such as `#/mishnah/<tractate>/<chapter>/<mishna>-<chapter>:<mishna>`) marks those mishnayot and hides the rest of the chapter behind a "show the whole chapter" button; a day that runs into the next tractate is marked to the end of the first. A link that names several dafim (`#/daf/<tractate>/<daf>/<a|b>-<last daf>`, from an Az Kavanu session of more than one daf) opens the first and says at the top which dafim today covers, for as long as the visitor steps within them.
 
 **Shipped with the page.** Both calendars' months for 2021 to 2031 are files served with the page,
 `static/calendar-bavli.json` and `static/calendar-mishnah.json` (about 28 and 47 KB gzipped), each
@@ -215,7 +216,7 @@ while the server is asleep or unreachable. Only a month outside them asks `/api/
 `/api/mishnayomi`, and those answers are kept in `localStorage` as before. Rebuild them with
 `python -m scripts.build_calendar` (`tests/test_build_calendar.py` checks they equal the API).
 
-**Ready on the device.** Three seconds after the page loads, the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the 20 recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it). A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse.
+**Ready on the device.** Three seconds after the page loads, the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the 20 recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it) The pages themselves are also files served with the page, `static/pages/` (`index.json` and 13 bundles, about 8 MB, 2.5 MB gzipped), each page the same as `/api/mishnah` or `/api/daf` answers: every chapter of the Mishnah, one bundle a seder, and the dafim the Daf Yomi cycle reaches in the 240 days after the build, one bundle a tractate. The run reads them first and asks the API only for a page they lack, so after one visit the coming days are on the device even if the server never wakes. The Bavli is too big to ship whole, so build again to move the window on: `python -m scripts.build_pages` (`tests/test_build_pages.py` checks the files equal the API). If the server is still waking and the requests fail, the run is tried again after 15 s, 30 s, 1 min, 1 min, 2 min and 2 min while the page stays open.. A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse.
 
 Tapping a day selects it (today is selected at first) and a bar above the grid says what it asks for, with two
 buttons: **open in the reader**, and **I finished learning**, which puts a ✓ on the day (kept per cycle in
