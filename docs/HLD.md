@@ -21,7 +21,6 @@ what links a set of results the visitor has selected.
 
 **Non-functional.**
 
-- The settings dialog lists the author's other apps (Shas Radar, Ot va-Ot, Helech va-Ruach, Az Kavanu) as links, this one left out (`OTHER_APPS` in `static/app.js`, names and descriptions in `static/i18n.js`).
 - *No runtime network access for search.* The corpus (~1.86M words, all 37
   tractates) ships in the repository, so search itself has no upstream to be
   slow, rate-limited, or down. The one exception is the optional AI
