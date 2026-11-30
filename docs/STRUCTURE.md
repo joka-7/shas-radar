@@ -63,6 +63,7 @@ shas-radar/
 │   ├── build_dataset.py               # Build the local datasets used by the app.
 │   ├── build_mishnah_commentaries.py  # Build the commentaries the reader shows under each mishna but never searches.
 │   ├── build_mishnayomi.mjs
+│   ├── build_pages.py                 # Write the pages the page keeps ready, as files served with it, so they need no server.
 │   └── gen_tree.py                    # Generate or check the annotated repository tree used in the docs.
 ├── static/
 │   ├── icons/
@@ -71,6 +72,21 @@ shas-radar/
 │   │   ├── apple-touch-icon.png
 │   │   ├── icon-192.png
 │   │   └── icon-512.png
+│   ├── pages/
+│   │   ├── Arakhin.json
+│   │   ├── Berakhot.json
+│   │   ├── Keritot.json
+│   │   ├── Meilah.json
+│   │   ├── Niddah.json
+│   │   ├── Seder_Kodashim.json
+│   │   ├── Seder_Moed.json
+│   │   ├── Seder_Nashim.json
+│   │   ├── Seder_Nezikin.json
+│   │   ├── Seder_Tahorot.json
+│   │   ├── Seder_Zeraim.json
+│   │   ├── Tamid.json
+│   │   ├── Temurah.json
+│   │   └── index.json
 │   ├── vendor/
 │   │   └── model-picker/
 │   │       ├── browser-ai.js
@@ -93,6 +109,7 @@ shas-radar/
 │   ├── test_books.py               # Tests for app/books.py: the book registry, configuration, and lazy loading.
 │   ├── test_build_calendar.py      # Tests for scripts/build_calendar.py: the calendar months shipped with the page.
 │   ├── test_build_dataset.py       # Tests for scripts/build_dataset.py: the pure helpers, not the network fetches.
+│   ├── test_build_pages.py         # Tests for scripts/build_pages.py: the Mishnah and the coming dafim shipped with the page.
 │   ├── test_citation.py            # Tests for app/citation.py: ref packing and the folio citation scheme.
 │   ├── test_commentary.py          # Tests for app/commentary.py: a commentary's comments on one page, on the real data.
 │   ├── test_commentary_store.py    # Tests for app/commentary_store.py: display-only commentaries, read a tractate at a time.
