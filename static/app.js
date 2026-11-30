@@ -1834,13 +1834,57 @@
     return ["a", "b"].map(function (amud) { return { tractate: day.tractate.he, daf: day.daf, amud: amud }; });
   }
 
-  function aheadRequest(position) {
+  // The Mishnah and the coming months' dafim are also files served with the page (scripts/build_pages.py):
+  // an index of page key -> bundle, and the bundles. The keep-ready run reads them first, so it needs no
+  // server, and asks the API only for a page they lack.
+  var shippedPageIndex = null;
+  var shippedBundles = {};
+
+  function loadShippedPageIndex() {
+    if (!shippedPageIndex) {
+      shippedPageIndex = fetch("pages/index.json")
+        .then(function (response) {
+          if (!response.ok) throw new Error("page index " + response.status);
+          return response.json();
+        })
+        .then(function (index) { return index.pages || {}; })
+        .catch(function () { return {}; }); // not shipped or not reachable: the API answers instead
+    }
+    return shippedPageIndex;
+  }
+
+  function loadShippedBundle(name) {
+    if (!shippedBundles[name]) {
+      shippedBundles[name] = fetch("pages/" + name).then(function (response) {
+        if (!response.ok) throw new Error("page bundle " + response.status);
+        return response.json();
+      });
+      shippedBundles[name].catch(function () { delete shippedBundles[name]; }); // tried again next time
+    }
+    return shippedBundles[name];
+  }
+
+  function aheadRequestFromApi(position) {
     var mishnah = isMishnahPosition(position);
     var params = mishnah
       ? new URLSearchParams({ book: "mishnah", tractate: position.tractate, chapter: String(position.chapter) })
       : new URLSearchParams({ book: READER_BOOK, tractate: position.tractate, daf: String(position.daf), amud: position.amud });
     return apiFetch((mishnah ? "/api/mishnah?" : "/api/daf?") + params.toString())
       .then(function (response) { if (!response.ok) throw new Error("page " + response.status); return response.json(); });
+  }
+
+  function aheadRequest(position) {
+    var key = positionKey(position);
+    return loadShippedPageIndex()
+      .then(function (index) {
+        if (!index[key]) throw new Error("not shipped");
+        return loadShippedBundle(index[key]);
+      })
+      .then(function (bundle) {
+        if (!bundle[key]) throw new Error("not in its bundle");
+        return bundle[key];
+      })
+      .catch(function () { return aheadRequestFromApi(position); });
   }
 
   function prefetchAheadPages() {
