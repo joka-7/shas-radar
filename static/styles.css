@@ -1335,3 +1335,12 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .cal-day-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .cal-day-actions .copy[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .dafyomi-day.selected { box-shadow: 0 0 0 2px var(--accent); }
+
+.settings-apps { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.settings-apps a {
+  display: grid; gap: .1rem; padding: .55rem .7rem; color: inherit; text-decoration: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
+}
+.settings-apps a:hover, .settings-apps a:focus-visible { border-color: var(--accent); }
+.settings-app-name { font-weight: 700; color: var(--accent-text); }
+.settings-app-desc { font-size: .85rem; color: var(--text-soft); }
