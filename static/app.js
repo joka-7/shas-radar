@@ -2431,9 +2431,9 @@
   function loadReaderView() {
     try {
       var saved = localStorage.getItem(READER_VIEW_KEY);
-      return saved === "page" || saved === "steinsaltz" ? saved : "vocalized";
+      return saved === "vocalized" || saved === "steinsaltz" ? saved : "page";
     } catch (err) {
-      return "vocalized";
+      return "page";
     }
   }
 
@@ -2971,9 +2971,16 @@
     });
     var wrapper = el("div", "daf-wrapper");
     var scroller = el("div", "daf-scroll");
-    // On amud b Rashi is the column on the right, so the widest track is the Gemara's, second.
-    var rashiFirst = data.amud === "b" && columns.some(function (commentary) { return commentary.id === "rashi"; });
-    var daf = el("div", "daf daf-columns-" + columns.length + (rashiFirst ? " daf-rashi-first" : ""));
+    // Rashi sits on the inner margin and Tosafot on the outer one, so they swap sides between amud a
+    // and amud b: on amud a Rashi is to the right of the Gemara and Tosafot to its left, on amud b
+    // the other way round. Sides are read right to left, the way the page runs.
+    var before = [];
+    var after = [];
+    columns.forEach(function (commentary) {
+      var toTheRight = (commentary.id === "rashi") === (data.amud === "a");
+      (toTheRight ? before : after).push(commentary);
+    });
+    var daf = el("div", "daf daf-before-" + before.length + " daf-after-" + after.length);
     daf.appendChild(hebrewSpan("p", "daf-gemara", data.plainSegments.join(" ")));
     scroller.appendChild(daf);
     if (columns.length) {
@@ -2982,7 +2989,16 @@
       wrapper.appendChild(hint);
     }
     wrapper.appendChild(scroller);
-    columns.forEach(function (commentary) { daf.appendChild(printColumn(commentary, data, request)); });
+    before.forEach(function (commentary) {
+      var column = printColumn(commentary, data, request);
+      column.classList.add("daf-side-before");
+      daf.appendChild(column);
+    });
+    after.forEach(function (commentary) {
+      var column = printColumn(commentary, data, request);
+      column.classList.add("daf-side-after");
+      daf.appendChild(column);
+    });
     return wrapper;
   }
 
@@ -3003,11 +3019,11 @@
     // A server that predates plainSegments gets the vocalized view, not a blank page.
     if (effectiveReaderView() === "page" && Array.isArray(data.plainSegments)) {
       readerPageEl.appendChild(renderPrintLayout(data, readerRequest));
-      // On amud b Rashi is the column on the right, which is where a right-to-left
-      // scroller starts; scroll over to the Gemara so it is what you see first.
+      // A column to the right of the Gemara is where a right-to-left scroller starts; scroll over to
+      // the Gemara so it is what you see first.
       var scroller = readerPageEl.querySelector(".daf-scroll");
       var gemara = scroller.querySelector(".daf-gemara");
-      if (data.amud === "b") {
+      if (scroller.querySelector(".daf-side-before")) {
         scroller.scrollLeft += gemara.getBoundingClientRect().right - scroller.getBoundingClientRect().right;
       }
       syncDafHint();
@@ -3388,6 +3404,10 @@
     if (target) goToReaderPage(target);
   }
 
+  function pageLayoutShown() {
+    return !!readerData && !isMishnahData(readerData) && !!readerPageEl.querySelector(".daf-scroll");
+  }
+
   function readerPagesLeftToRight() {
     return document.documentElement.dir !== "rtl";
   }
@@ -3405,7 +3425,9 @@
   readerEl.addEventListener("touchstart", function (event) {
     var touch = event.touches[0];
     var single = event.touches.length === 1;
-    var plain = !event.target.closest("select, input, textarea, button, summary, a, details[open] .reader-saved-panel");
+    // Not over the page layout: there a sideways drag scrolls to the commentary columns.
+    var plain = !pageLayoutShown() &&
+      !event.target.closest("select, input, textarea, button, summary, a, details[open] .reader-saved-panel");
     readerSwipe = single && touch && plain ? { x: touch.clientX, y: touch.clientY, at: Date.now() } : null;
   }, { passive: true });
   readerEl.addEventListener("touchend", function (event) {
