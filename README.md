@@ -168,7 +168,7 @@ Three views, chosen with the buttons above the page (the choice is remembered):
   Gemara words he quotes in bold; the Gemara text itself is not repeated, and the
   dropdown is hidden. It is the third button, beside the other two and the PDF link, and appears only where
   the server has Steinsaltz.
-- **צורת הדף** (page layout), the view a visitor who has not chosen another starts in: the Gemara
+- **ללא ניקוד** (the page layout, צורת הדף): the Gemara
   without niqqud as one running text in the middle, with Rashi and, if ticked, Tosafot on its two
   sides, as in the printed page.
   On a narrow phone the columns are wider than the screen, so the page scrolls
