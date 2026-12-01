@@ -1264,22 +1264,16 @@ body {
    them, side by side at every width. On a narrow phone the two columns are
    wider than the screen, so the page scrolls sideways to reach Rashi (and the
    hint, shown only then, suggests turning the phone). Rashi sits on the inner margin, which is the
-   side of the Gemara toward the spine, so it swaps sides between amud a and
-   amud b. */
+   side of the Gemara toward the spine, and Tosafot on the outer one, so they swap sides between amud a
+   and amud b. */
 .daf-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; direction: rtl; } /* the page is Hebrew whatever the UI language, and the scroll code relies on it */
 .daf { display: grid; gap: 1.25rem; direction: rtl; }
-.daf-columns-1, .daf-columns-2 { align-items: start; }
-.daf-columns-1 {
-  grid-template-columns: minmax(16rem, 1.25fr) minmax(14rem, 1fr);
-  min-width: 32rem;
-}
-.daf-columns-2 {
-  grid-template-columns: minmax(16rem, 1.25fr) minmax(14rem, 1fr) minmax(14rem, 1fr);
-  min-width: 46rem;
-}
-.daf-rashi-first .daf-commentary-rashi { order: -1; }
-.daf-rashi-first.daf-columns-1 { grid-template-columns: minmax(14rem, 1fr) minmax(16rem, 1.25fr); }
-.daf-rashi-first.daf-columns-2 { grid-template-columns: minmax(14rem, 1fr) minmax(16rem, 1.25fr) minmax(14rem, 1fr); }
+.daf { align-items: start; }
+.daf-side-before { order: -1; }
+.daf-side-after { order: 1; }
+.daf-before-0.daf-after-1 { grid-template-columns: minmax(16rem, 1.25fr) minmax(14rem, 1fr); min-width: 32rem; }
+.daf-before-1.daf-after-0 { grid-template-columns: minmax(14rem, 1fr) minmax(16rem, 1.25fr); min-width: 32rem; }
+.daf-before-1.daf-after-1 { grid-template-columns: minmax(14rem, 1fr) minmax(16rem, 1.25fr) minmax(14rem, 1fr); min-width: 46rem; }
 .daf-gemara, .daf-commentary-text {
   margin: 0;
   font-family: var(--font-verse);
