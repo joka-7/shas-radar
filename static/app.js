@@ -2431,9 +2431,9 @@
   function loadReaderView() {
     try {
       var saved = localStorage.getItem(READER_VIEW_KEY);
-      return saved === "vocalized" || saved === "steinsaltz" ? saved : "page";
+      return saved === "page" || saved === "steinsaltz" ? saved : "vocalized";
     } catch (err) {
-      return "page";
+      return "vocalized";
     }
   }
 
