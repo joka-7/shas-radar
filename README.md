@@ -217,7 +217,7 @@ while the server is asleep or unreachable. Only a month outside them asks `/api/
 `/api/mishnayomi`, and those answers are kept in `localStorage` as before. Rebuild them with
 `python -m scripts.build_calendar` (`tests/test_build_calendar.py` checks they equal the API).
 
-**Ready on the device.** Three seconds after the page loads, the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the 20 recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it) The pages themselves are also files served with the page, `static/pages/` (`index.json` and 13 bundles, about 8 MB, 2.5 MB gzipped), each page the same as `/api/mishnah` or `/api/daf` answers: every chapter of the Mishnah, one bundle a seder, and the dafim the Daf Yomi cycle reaches in the 240 days after the build, one bundle a tractate. The run reads them first and asks the API only for a page they lack, so after one visit the coming days are on the device even if the server never wakes. The Bavli is too big to ship whole, so build again to move the window on: `python -m scripts.build_pages` (`tests/test_build_pages.py` checks the files equal the API). If the server is still waking and the requests fail, the run is tried again after 15 s, 30 s, 1 min, 1 min, 2 min and 2 min while the page stays open.. A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse.
+**Ready on the device.** Three seconds after the page loads, the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it) The pages themselves are also files served with the page, `static/pages/` (`index.json` and 13 bundles, about 8 MB, 2.5 MB gzipped), each page the same as `/api/mishnah` or `/api/daf` answers: every chapter of the Mishnah, one bundle a seder, and the dafim the Daf Yomi cycle reaches in the 240 days after the build, one bundle a tractate. The run reads them first and asks the API only for a page they lack, so after one visit the coming days are on the device even if the server never wakes. The Bavli is too big to ship whole, so build again to move the window on: `python -m scripts.build_pages` (`tests/test_build_pages.py` checks the files equal the API). If the server is still waking and the requests fail, the run is tried again after 15 s, 30 s, 1 min, 1 min, 2 min and 2 min while the page stays open.. A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse.
 
 Tapping a day selects it (today is selected at first) and a bar above the grid says what it asks for, with two
 buttons: **open in the reader**, and **I finished learning**, which puts a ✓ on the day (kept per cycle in
@@ -243,7 +243,7 @@ minute); a page opened that way is not replaced when the server answers.
   store `saved`), with the commentaries ticked for it that loaded. Nothing is sent anywhere.
   A saved page opens from the list with no connection, with a note that it is a copy kept on
   the device; saving again un-saves it. It opens in whichever view is chosen at the time.
-- **Recent**: each page read is also remembered, the last 20, listed under "נקראו לאחרונה",
+- **Recent**: each page read is also remembered, the last 10 by default (5, 10, 20 or 50, chosen in the settings), listed under "נקראו לאחרונה",
   unless it was saved. The read and the write of one record are a single transaction, so a
   save made while a recent copy is being updated is never undone.
 - **Download** writes the page as it is shown, every note open, into one self-contained
@@ -259,7 +259,7 @@ The **Search** tab has the same three icons above the results, beside the query
 (`search-head`). A search
 is kept as the response it got, with the AI answer if one was asked for, so it shows again
 with no connection (the "show more" buttons still need one); recent searches are kept as well
-(the last 20 searches and the last 20 pages are counted apart), and the file is
+(the same number of searches and of pages are counted apart), and the file is
 `search_<date><time>.html`. The two tabs have separate lists. A saved search's answer opens
 with its "continue chatting" button, which needs a connection and the visitor's own key.
 
