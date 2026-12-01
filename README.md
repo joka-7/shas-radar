@@ -243,6 +243,7 @@ minute); a page opened that way is not replaced when the server answers.
   store `saved`), with the commentaries ticked for it that loaded. Nothing is sent anywhere.
   A saved page opens from the list with no connection, with a note that it is a copy kept on
   the device; saving again un-saves it. It opens in whichever view is chosen at the time.
+- **Notes**: under the actions of every page a closed "הערה" box takes a few words (up to 2,000 characters) on it, open and marked once it has one. Notes are kept in this browser's `localStorage` (`shas-radar:notes`), apart from the saved and recent pages, so they outlive the recent list's limit and need no save. The saved list ends with a "הערות" group of the pages that have one, each with the start of its note, to open or to delete. Notes are not synced between devices.
 - **Recent**: each page read is also remembered, the last 10 by default (5, 10, 20 or 50, chosen in the settings), listed under "נקראו לאחרונה",
   unless it was saved. The read and the write of one record are a single transaction, so a
   save made while a recent copy is being updated is never undone.
