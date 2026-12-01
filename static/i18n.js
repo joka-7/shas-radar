@@ -55,6 +55,8 @@ var I18N = (function () {
       "settings.app.hubDesc": "מה כל אפליקציה עושה, עם לינק לכולן",
       "settings.close": "סגירה",
       "settings.languageHeading": "שפה",
+      "settings.recentHeading": "דפים אחרונים לשמירה",
+      "settings.recentHint": "כמה מהדפים (והחיפושים) שקראת לאחרונה נשמרים בדפדפן כדי שייפתחו גם בלי חיבור. מה ששמרת בעצמך נשאר תמיד.",
       "settings.linksHeading": "קישורים",
 
       "search.label": "מילה בודדת, מילים ברצף או מופרדות בפסיק",
@@ -273,6 +275,8 @@ var I18N = (function () {
       "settings.app.hubDesc": "What each app does, with a link to every one",
       "settings.close": "Close",
       "settings.languageHeading": "Language",
+      "settings.recentHeading": "Recent pages to keep",
+      "settings.recentHint": "How many of the pages (and searches) you read last are kept in the browser so they open without a connection. What you saved yourself always stays.",
       "settings.linksHeading": "Links",
 
       "search.label": "Word, name, phrase, or several separated by a comma",
@@ -491,6 +495,8 @@ var I18N = (function () {
       "settings.app.hubDesc": "Ce que fait chaque application, avec un lien vers chacune",
       "settings.close": "Fermer",
       "settings.languageHeading": "Langue",
+      "settings.recentHeading": "Pages récentes à garder",
+      "settings.recentHint": "Combien des dernières pages (et recherches) lues sont gardées dans le navigateur pour s'ouvrir sans connexion. Ce que vous avez enregistré reste toujours.",
       "settings.linksHeading": "Liens",
 
       "search.label": "Mot, nom, expression, ou plusieurs séparés par une virgule",
