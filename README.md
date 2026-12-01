@@ -141,7 +141,7 @@ cannot be placed under a mishna. The Mishnah's ticks are kept apart from the Bav
 The **Read** tab opens one page of the Bavli (a daf side) to read straight
 through: pick a tractate, daf and side, or step with the previous/next page
 buttons, the left and right arrow keys (toward the button: with Hebrew, left is next), or a swipe (as a
-book turns: with Hebrew, swiping right is next; not while typing, choosing, with a dialog open, or selecting text). A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
+book turns: with Hebrew, swiping right is next; not while typing, choosing, with a dialog open, or selecting text, and not over the page layout, where a sideways drag scrolls to the commentary columns). A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
 default), Steinsaltz and Tosafot, each when enabled. While the server is waking, the
 pickers read "Loading…" and the page shows a placeholder instead of empty boxes. The page is in the URL hash (`#/daf/<tractate>/<daf>/<a|b>`),
 so it can be linked to and the back button steps between pages. The last page
@@ -168,11 +168,12 @@ Three views, chosen with the buttons above the page (the choice is remembered):
   Gemara words he quotes in bold; the Gemara text itself is not repeated, and the
   dropdown is hidden. It is the third button, beside the other two and the PDF link, and appears only where
   the server has Steinsaltz.
-- **צורת הדף** (page layout): the Gemara without niqqud as one running text, with
-  Rashi beside it and, if ticked, Tosafot in an outer column, as in the printed page.
+- **ללא ניקוד** (the page layout, צורת הדף): the Gemara
+  without niqqud as one running text in the middle, with Rashi and, if ticked, Tosafot on its two
+  sides, as in the printed page.
   On a narrow phone the columns are wider than the screen, so the page scrolls
-  sideways, starting at the Gemara, and a hint suggests turning the phone. Rashi
-  sits on the inner margin, so it changes sides between amud a and amud b.
+  sideways, starting at the Gemara, and a hint suggests turning the phone. On amud a Rashi is
+  to the right of the Gemara and Tosafot to its left; on amud b the other way round.
   The Gemara and Rashi columns have no niqqud and none of the modern punctuation of
   the William Davidson edition (comma, period, semicolon, `?`, `!` and dashes); the
   colon, geresh and gershayim stay, because the print uses them. The Tosafot column
