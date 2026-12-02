@@ -3267,10 +3267,12 @@
   // addresses, fixed here: nothing in a link or a response chooses where these go.
   var STUDY_LINKS = {
     mishnah: [
+      ["sefariaApp", "https://www.sefaria.org/app"],
       ["kehati", "https://play.google.com/store/apps/details?id=com.nocker.kehati"],
       ["steinsaltzStudy", "https://play.google.com/store/apps/details?id=app.steinsaltz.study"],
     ],
     bavli: [
+      ["sefariaApp", "https://www.sefaria.org/app"],
       ["dafYomiApp", "https://play.google.com/store/apps/details?id=com.mogy.dafyomi"],
       ["dafYomiSite", "https://daf-yomi.com/dafYomi.aspx"],
     ],
