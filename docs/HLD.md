@@ -38,6 +38,7 @@ what links a set of results the visitor has selected.
   Steinsaltz is held differently, since it is never searched: a tractate at a
   time from a zip, with no index, which measured about 26MB more (418MB); Tosafot
   is held the same way, and with both the process reached about 425MB.
+- *A tour on the first visit.* Four screenshots (`static/tour/`, a line each in `static/i18n.js`) show what the app has, once on the first visit (not to someone who arrives by a link) and again from a button in the settings.
 - *Installable, not offline.* The PWA shell lets a phone add the app to its
   home screen and paints instantly from the cached shell, but every search
   is still a live API call — there is no offline corpus on the client.
