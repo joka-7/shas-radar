@@ -87,6 +87,11 @@ shas-radar/
 │   │   ├── Tamid.json
 │   │   ├── Temurah.json
 │   │   └── index.json
+│   ├── tour/
+│   │   ├── 1.webp
+│   │   ├── 2.webp
+│   │   ├── 3.webp
+│   │   └── 4.webp
 │   ├── vendor/
 │   │   └── model-picker/
 │   │       ├── browser-ai.js
