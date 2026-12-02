@@ -502,21 +502,16 @@ body {
   direction: rtl;
 }
 
-/* Row of per-result actions (copy/share/Sefaria/select-for-AI). Sized to
-   fit one row without scrolling on an ordinary phone width; overflow-x
-   stays as a safety net for a genuinely narrow viewport rather than the
-   normal path. */
+/* Row of per-result actions (copy/share/Sefaria/open in the reader/select-for-AI). It wraps onto a
+   second line on a narrow phone: a row that scrolled sideways hid the last action, and nothing
+   showed that it was there. */
 .card-foot {
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
+  flex-wrap: wrap;
   justify-content: flex-start;
   gap: .35rem;
   margin-top: .6rem;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
 }
-.card-foot::-webkit-scrollbar { display: none; }
 .copy {
   flex: 0 0 auto;
   display: inline-flex;
@@ -671,8 +666,8 @@ body {
 .connections-ask-favorite-btn:hover { opacity: .9; }
 
 /* One line rather than wrapping: nowrap + horizontal scroll, same treatment
-   as .card-foot above -- with Groq/Google AI Mode added, five labeled links
-   don't reliably fit a narrow phone's width otherwise. */
+   (the per-result row above wraps instead) -- with Groq/Google AI Mode added, five
+   labeled links don't reliably fit a narrow phone's width otherwise. */
 .external-links {
   display: flex;
   flex-wrap: nowrap;
