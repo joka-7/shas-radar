@@ -14,6 +14,7 @@ Pure functions over `str`. No knowledge of the corpus, tractates, or HTTP.
 | `strip_marks(text)` | Niqqud and cantillation marks (`MARKS`) removed; letters, maqaf, spacing and ordinary punctuation stay |
 | `printed_text(text)` | `strip_marks`, plus comma, period, semicolon, `?`, `!` and dashes removed and spacing tidied; colon, geresh, gershayim, maqaf, brackets, parentheses and a hyphen between two letters (a range such as ו-ט) stay |
 | `words(text)` | Text split into normalized words on any non-letter run |
+| `pointed_form(raw)` / `has_marks(text)` | A word with its niqqud in canonical (NFC) order and finals folded, for comparing pointed words; whether a text has any mark |
 | `tokenize(text)` | `(raw, normalized)` pairs in reading order, off runs of letters plus attached niqqud |
 | `he_number(value)` | Integer → Hebrew numeral (`15 → ט״ו`, not יה) |
 | `daf_citation(daf, amud)` | The printed page suffix: `ב.` for 2a, `ל:` for 30b |
@@ -190,7 +191,7 @@ explicit `path` is how tests load a fixture instead of the real corpus.
 
 `Query.parse(raw)` strips, rejects input with no Hebrew (`ValueError`), and
 stores `raw` plus `words_norm` (a tuple — one entry for a single word, more
-for a phrase). `is_phrase` is `len(words_norm) > 1`.
+for a phrase). `is_phrase` is `len(words_norm) > 1`. `pointed` has one entry per word: the word's niqqud in `pointed_form` when the user typed any, else `None`.
 
 ### `Match`
 
@@ -206,6 +207,8 @@ One place a query matched: `tractate`, `start` (token position), `length`
 | `find_phrase(corpus, words)` | Consecutive-position matches for a multi-word query | `by_word` lookup of the first word, then a positional check |
 | `find_phrase_with_prefix(corpus, words)` | Same, but the phrase's first word also gets attached-prefix treatment | Vocabulary scan + positional check |
 | `find_proximity(corpus, a, b, within)` | `{tractate, posA, posB}` pairs within `within` tokens, either order | `by_word` hits on both, then a bounded double loop |
+
+The four `find_*` functions take an optional `pointed` tuple (a `Query`'s `pointed`). `_pointing_agrees` then keeps a candidate only if each pointed word equals the printed word's `pointed_form` (the first word of a with-prefix match: ends with it); unpointed words match any vocalization.
 
 **Why "prefix" search is really a suffix scan.** Hebrew/Aramaic clitics
 (ו/ה/ב/כ/ל/מ/ש, and combinations) attach to the *front* of a word, so a

@@ -332,6 +332,40 @@ body {
   text-align: center;
 }
 
+/* --- Niqqud keys --- */
+
+.niqqud-pad[hidden] { display: none; }
+.niqqud { margin-top: .6rem; }
+.niqqud-toggle {
+  font: 500 .9rem var(--font);
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: .35rem 0;
+  min-height: 36px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.niqqud-pad { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+.niqqud-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  padding: .3rem .4rem;
+  min-width: 64px;
+  min-height: 64px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.niqqud-glyph { font: 2.1rem/1 var(--font-verse); }
+.niqqud-name { font: 500 .7rem/1.1 var(--font); color: var(--text-soft); text-align: center; }
+.niqqud-key:active { transform: scale(.96); }
+
 /* --- How it works / hint --- */
 
 .how-it-works {

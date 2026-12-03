@@ -13,6 +13,7 @@ Tanakh app uses, for the same reason.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 # The 22 Hebrew consonants, including the five final forms.
 HEBREW_LETTERS = r"א-ת"
@@ -87,6 +88,26 @@ def printed_text(text: str) -> str:
         ``text`` on one line, with single spaces between words.
     """
     return " ".join(_MODERN_PUNCTUATION.sub(" ", strip_marks(text)).split())
+
+
+def pointed_form(raw: str) -> str:
+    """A word with its niqqud in one canonical form, for comparing pointed words.
+
+    Unicode normalization puts the marks on a letter in a fixed order, so a dagesh
+    typed before or after a vowel is the same word, and final letters are folded.
+
+    Args:
+        raw: A word as printed or as typed, with its niqqud.
+
+    Returns:
+        The word with its marks in canonical order and its final letters folded.
+    """
+    return normalize_finals(unicodedata.normalize("NFC", raw))
+
+
+def has_marks(text: str) -> bool:
+    """True if the text carries at least one niqqud or cantillation mark."""
+    return MARKS.search(text) is not None
 
 
 def has_hebrew(text: str) -> bool:
