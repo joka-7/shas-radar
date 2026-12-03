@@ -13,7 +13,7 @@ Context): a configurable window of words before and after the match, plus
 the full surrounding paragraph on demand. A query matches three ways —
 exact, with a Hebrew/Aramaic clitic prefix attached to the matched word, and
 exact phrase (with the same prefix allowance on the phrase's first word
-only). Every result carries an authoritative citation (tractate, daf, amud)
+only). A word typed with niqqud finds only that vocalization (the other words of the query still match any). Every result carries an authoritative citation (tractate, daf, amud)
 and a Sefaria deep link. A bonus proximity search finds two words within N
 tokens of each other. The Bavli can also be read a page (daf side) at a time,
 with Rashi and Steinsaltz beside it on demand and the neighbouring pages one step away. An optional AI feature ("find connections") looks for
