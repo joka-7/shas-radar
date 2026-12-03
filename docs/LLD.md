@@ -284,7 +284,8 @@ the allowlist stay a plain list rather than a stricter per-request check.
 
 | Route | Query / body | Response |
 | --- | --- | --- |
-| `GET /api/health` | — | `status`, `words`, `tractates`, `source`, `license`, `books`, `loadedBooks`, `commit` (the counts describe the default book) |
+| `GET /api/health/memory` | — | `rssMb`, `softLimitMb`, `hardLimitMb`, `forcedEvictions`, `refusedLoads`, `loadedBooks`, `loadedTractates`, `caches` (`entries`, `maxEntries`, `hits`, `misses`, `evictions` for books, commentaries, Mishnah commentaries); loads nothing |
+| `GET /api/health` | — | `status`, `words`, `tractates`, `source`, `license`, `books`, `loadedBooks`, `commit`, `memory` (the report of `/api/health/memory`) (the counts describe the default book) |
 | `GET /api/books` | — | `default`, `books[]` of `id`, `he`, `en`, `citationScheme`, `tractates`, `source`, `textSource`, `license`, `loaded`, `commentary` (the id of the enabled book that comments on it, or `null`), `commentaries[]` of `id`, `he`, `en` (every enabled commentary on its pages, Rashi first); read from each dataset's header, so listing never loads a book |
 | `GET /api/tractates` | `book` | That book's tractate list, grouped by seder; each has `pageRange` (`{first, last}` as `{daf, amud}`, or `null` for a book not numbered by daf) and `chapters` (how many, or `null` for a book not numbered by chapter) |
 | `GET /api/dafyomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2012-08) | `month`, `days[]` of `date`, `tractate` (`he`, `en`), `daf`, `inBavli` (false for Shekalim, Kinnim and Middot, which the cycle reads but the app has no Bavli page for) — see `app/dafyomi.py` |

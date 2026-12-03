@@ -30,6 +30,8 @@ from .commentary import NoCommentaryError, UnknownTractateError, commentary_for_
 from .commentary_store import CommentaryStores, UnknownCommentaryError
 from .corpus import Corpus
 from .dafyomi import FIRST_SUPPORTED_DAY, month_days
+from .health import memory_report
+from .memory_guard import MemoryGuard, MemoryPressureError
 from .mishnah_commentary import (
     MishnahCommentaryStores,
     UnknownMishnahCommentaryError,
@@ -69,9 +71,12 @@ MAX_QUERIES = 5
 
 # Built at import, so a bad ENABLED_BOOKS or a missing data file stops the
 # server at startup rather than failing a visitor's request.
-library = BookLibrary.from_environ(os.environ)
-commentary_stores = CommentaryStores.from_environ(os.environ)
-mishnah_commentary_stores = MishnahCommentaryStores.from_environ(os.environ)
+# The guard's evictors run in registration order: the commentary tractates (a few MB, quick to
+# read again) go before a whole book (tens of MB, seconds to load).
+memory_guard = MemoryGuard.from_environ(os.environ)
+commentary_stores = CommentaryStores.from_environ(os.environ, memory_guard)
+mishnah_commentary_stores = MishnahCommentaryStores.from_environ(os.environ, memory_guard)
+library = BookLibrary.from_environ(os.environ, memory_guard)
 
 
 @asynccontextmanager
@@ -204,7 +209,19 @@ def health() -> dict[str, Any]:
         "books": [book.id for book in library.books()],
         "loadedBooks": [book.id for book in library.books() if library.is_loaded(book.id)],
         "commit": os.environ.get("RENDER_GIT_COMMIT", "dev")[:7],
+        "memory": memory_report(
+            memory_guard, library, commentary_stores, mishnah_commentary_stores
+        ),
     }
+
+
+@app.get("/api/health/memory")
+def health_memory() -> dict[str, Any]:
+    """Process memory against its limits, what is loaded, and cache hit and eviction counts.
+
+    Unlike ``/api/health`` this loads nothing, so it is safe to poll on a small container.
+    """
+    return memory_report(memory_guard, library, commentary_stores, mishnah_commentary_stores)
 
 
 def commentaries_on(book_id: str) -> list[dict[str, str]]:
@@ -619,6 +636,16 @@ def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse
     else:
         content = {"error": detail, "code": None}
     return JSONResponse(status_code=exc.status_code, content=content)
+
+
+@app.exception_handler(MemoryPressureError)
+def memory_pressure_handler(request: Request, exc: MemoryPressureError) -> JSONResponse:
+    """Refuse the one request whose data cannot fit, rather than let the container be killed."""
+    return JSONResponse(
+        status_code=503,
+        headers={"Retry-After": "30"},
+        content={"error": "The server is short of memory; try again shortly.", "code": "memory"},
+    )
 
 
 # Mounted last so that /api/* routes win; html=True serves index.html at "/".

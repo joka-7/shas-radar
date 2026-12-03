@@ -687,6 +687,7 @@ shas-radar/
 ├── static/
 ├── tests/
 ├── .ai
+├── .env.example
 ├── .gitignore
 ├── .gitmodules
 ├── AGENTS.md

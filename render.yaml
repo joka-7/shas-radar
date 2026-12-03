@@ -30,3 +30,19 @@ services:
       # too, touching every tractate of both reached about 425MB.
       - key: ENABLED_COMMENTARIES
         value: steinsaltz,tosafot
+      # Memory budget for the 512MB plan (app/memory_guard.py). Before a book or a
+      # commentary tractate is loaded, the guard reads the process's resident memory
+      # and, if the load would pass the soft limit, drops the least recently used
+      # cached data (and returns the freed pages to the OS). A load that would still
+      # pass the hard limit is refused with a 503 instead of letting Render kill the
+      # container. /api/health/memory reports the live figures.
+      - key: MEMORY_SOFT_LIMIT_MB
+        value: "420"
+      - key: MEMORY_HARD_LIMIT_MB
+        value: "480"
+      # Most books kept in memory at once; the default (the Bavli) is never dropped.
+      - key: MAX_CACHED_BOOKS
+        value: "5"
+      # Most tractates each display-only commentary keeps in memory.
+      - key: MAX_CACHED_TRACTATES
+        value: "4"

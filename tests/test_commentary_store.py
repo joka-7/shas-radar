@@ -11,6 +11,7 @@ from app.commentary_store import (
     UnknownCommentaryError,
     parse_tractate,
 )
+from app.memory_guard import MemoryConfig, MemoryGuard, MemoryPressureError
 
 STEINSALTZ, TOSAFOT = KNOWN_COMMENTARIES
 
@@ -78,6 +79,41 @@ class TestCommentaryStore:
         first = store.tractate("Berakhot")
         store.tractate("Shabbat")
         assert (store.tractate("Berakhot") is first) is second_read_is_the_first
+
+
+class TestCommentaryStoreMemory:
+    def test_counts_hits_and_evictions_and_lists_what_is_loaded(self):
+        store = CommentaryStore(STEINSALTZ, cache_size=1)
+        store.tractate("Berakhot")
+        store.tractate("Berakhot")
+        store.tractate("Shabbat")
+        stats = store.cache_stats()
+        assert (stats.hits, stats.misses, stats.evictions) == (1, 2, 1)
+        assert store.loaded_tractates() == ["Steinsaltz on Shabbat"]
+
+    def test_evict_oldest_drops_the_least_recently_used_tractate(self):
+        store = CommentaryStore(STEINSALTZ)
+        store.tractate("Berakhot")
+        store.tractate("Shabbat")
+        assert store.evict_oldest() is True
+        assert store.loaded_tractates() == ["Steinsaltz on Shabbat"]
+
+    def test_a_read_with_no_room_is_refused(self):
+        guard = MemoryGuard(MemoryConfig(300, 400), lambda: 399.0, lambda: None)
+        store = CommentaryStore(STEINSALTZ, guard=guard)
+        with pytest.raises(MemoryPressureError):
+            store.tractate("Berakhot")
+        assert store.loaded_tractates() == []
+
+    def test_the_registry_reads_max_cached_tractates_and_registers_its_stores_with_the_guard(self):
+        guard = MemoryGuard(MemoryConfig(300, 400), lambda: 100.0, lambda: None)
+        stores = CommentaryStores.from_environ(
+            {"ENABLED_COMMENTARIES": "steinsaltz", "MAX_CACHED_TRACTATES": "1"}, guard
+        )
+        stores.store("steinsaltz").tractate("Berakhot")
+        stores.store("steinsaltz").tractate("Shabbat")
+        assert stores.cache_stats().evictions == 1
+        assert stores.loaded_tractates() == {"steinsaltz": ["Steinsaltz on Shabbat"]}
 
 
 class TestCommentaryStores:

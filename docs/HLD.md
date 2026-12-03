@@ -38,6 +38,20 @@ what links a set of results the visitor has selected.
   Steinsaltz is held differently, since it is never searched: a tractate at a
   time from a zip, with no index, which measured about 26MB more (418MB); Tosafot
   is held the same way, and with both the process reached about 425MB.
+- *Bounded, not just small.* The measurements above are a steady state; nothing used
+  to stop the process growing past it. `app/memory_guard.py` now reads the resident
+  size (`/proc/self/statm`) before each load of a book (`Book.expected_mb`) or a
+  commentary tractate, and above `MEMORY_SOFT_LIMIT_MB` (420) drops the least recently
+  used cached data first, commentary tractates before books and never the default
+  book. Dropping an object only frees it to the allocator, so the guard follows each
+  drop with `gc.collect()` and `malloc_trim(0)` (on the real data, deleting the Bavli left
+  276MB resident until the trim brought it to 125MB). A load that would still pass
+  `MEMORY_HARD_LIMIT_MB` (480) with nothing left to drop is refused with a 503 and
+  `Retry-After`, so one request fails instead of Render killing the process. Loads run one at a
+  time under the guard's lock, so two cannot both see room that only one of them has.
+  `MAX_CACHED_BOOKS` and `MAX_CACHED_TRACTATES` bound the caches by count as well
+  (`app/lru.py`); `/api/health/memory` reports RSS, what is loaded and hit and
+  eviction counts.
 - *A tour on the first visit.* Four screenshots (`static/tour/`, a line each in `static/i18n.js`) show what the app has, once on the first visit (not to someone who arrives by a link) and again from a button in the settings.
 - *Installable, not offline.* The PWA shell lets a phone add the app to its
   home screen and paints instantly from the cached shell, but every search
@@ -171,11 +185,13 @@ under `data/`: `shas.json.gz` (the Bavli, ~5.3 MB, all 37 tractates) and one
 per other book (`yerushalmi`, `mishnah`, `tosefta`, `rashi`; ~8.8 MB together), each decompressed and indexed
 into process memory at startup by `BookLibrary.corpus()`, which keeps one
 instance so every request shares it. Other enabled books are read the first
-time a request asks for one and then stay resident.
+time a request asks for one and then stay resident until `MAX_CACHED_BOOKS` or the
+memory guard drops the least recently used (the default book is pinned); a book
+dropped is read again on its next request, which costs 0.5 to 5 seconds.
 
 `steinsaltz.zip` (~12 MB) and `tosafot.zip` (~5 MB) are the stores that are not loaded that way: each is a
 zip with a member per tractate, `CommentaryStore` opens it and reads one member
-when a page of that tractate is asked for, and keeps the last four in memory.
+when a page of that tractate is asked for, and keeps the last `MAX_CACHED_TRACTATES` (four) in memory.
 
 In memory, `Tractate` trades the naive representation (four plain Python
 lists per tractate) for two things, both keyed off the fact that a token
