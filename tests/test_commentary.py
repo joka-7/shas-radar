@@ -97,7 +97,7 @@ class TestCommentaryRelationship:
     def test_every_covered_bavli_tractate_has_one_rashi_tractate_and_the_rest_are_known(self):
         bavli = {t.en for t in library.corpus("bavli").tractates}
         rashi = library.book("rashi")
-        covered = {t.en.removeprefix(rashi.title_prefix) for t in library.corpus("rashi").tractates}
+        covered = {e.en.removeprefix(rashi.title_prefix) for e in library.corpus("rashi").entries}
         assert covered <= bavli
         assert bavli - covered == {"Tamid"}
 

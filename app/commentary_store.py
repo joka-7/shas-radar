@@ -10,17 +10,23 @@ when a page of that tractate is first asked for. Only the last few stay in memor
 from __future__ import annotations
 
 import json
-import threading
 import zipfile
-from collections import OrderedDict
 from collections.abc import Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .books import DATA_DIR, BookConfigError, BookError
+from .lru import BoundedLRU, CacheStats, combine_stats
+from .memory_guard import (
+    DEFAULT_MAX_CACHED_TRACTATES,
+    TRACTATE_EXPECTED_MB,
+    MemoryGuard,
+    read_int_env,
+)
 
-DEFAULT_CACHE_SIZE = 4
+DEFAULT_CACHE_SIZE = DEFAULT_MAX_CACHED_TRACTATES
 
 
 class UnknownCommentaryError(BookError, LookupError):
@@ -93,7 +99,11 @@ class CommentaryStore:
     """One commentary's archive, read a tractate at a time."""
 
     def __init__(
-        self, info: StoredCommentary, path: Path | None = None, cache_size: int = DEFAULT_CACHE_SIZE
+        self,
+        info: StoredCommentary,
+        path: Path | None = None,
+        cache_size: int = DEFAULT_CACHE_SIZE,
+        guard: MemoryGuard | None = None,
     ):
         """Open a commentary's archive and read its header.
 
@@ -101,12 +111,12 @@ class CommentaryStore:
             info: The commentary this archive holds.
             path: The archive; ``info.data_path`` unless a test supplies another.
             cache_size: How many tractates to keep in memory.
+            guard: Makes room before a tractate is read; none means no memory check.
         """
         self.info = info
         self._path = path or info.data_path
-        self._cache_size = cache_size
-        self._lock = threading.Lock()
-        self._cache: OrderedDict[str, StoredTractate] = OrderedDict()
+        self._guard = guard
+        self._cache: BoundedLRU[str, StoredTractate] = BoundedLRU(cache_size)
         with zipfile.ZipFile(self._path) as archive:
             self.header: dict[str, Any] = json.loads(archive.read("header.json"))
         self._members = {t["en"] for t in self.header["tractates"]}
@@ -120,33 +130,46 @@ class CommentaryStore:
         name = self.info.title_prefix + base_en
         if name not in self._members:
             return None
-        with self._lock:
-            if name in self._cache:
-                self._cache.move_to_end(name)
-                return self._cache[name]
-        # Read outside the lock, so a request for a cached tractate never waits on this
-        # read. Two first requests for one tractate may each read it; the second keeps
-        # the first's copy.
-        with zipfile.ZipFile(self._path) as archive:
-            member = json.loads(archive.read(f"{name}.json"))
-        tractate = parse_tractate(member, self.header.get("license"))
-        with self._lock:
-            tractate = self._cache.setdefault(name, tractate)
-            self._cache.move_to_end(name)
-            while len(self._cache) > self._cache_size:
-                self._cache.popitem(last=False)
-        return tractate
+        cached = self._cache.get(name)
+        if cached is not None:
+            return cached
+        # Only a read waits on the guard, so a request for a cached tractate never does.
+        # Two first requests for one tractate may each read it; the second keeps the
+        # first's copy.
+        with self._guard.loading(TRACTATE_EXPECTED_MB) if self._guard else nullcontext():
+            with zipfile.ZipFile(self._path) as archive:
+                member = json.loads(archive.read(f"{name}.json"))
+            tractate = parse_tractate(member, self.header.get("license"))
+            return self._cache.put(name, tractate)
+
+    def evict_oldest(self) -> bool:
+        """Drop the least recently used tractate; whether one was dropped."""
+        return self._cache.evict_oldest() is not None
+
+    def loaded_tractates(self) -> list[str]:
+        """The tractates in memory, least recently used first."""
+        return self._cache.keys()
+
+    def cache_stats(self) -> CacheStats:
+        """Hits, misses and evictions of this store's tractate cache."""
+        return self._cache.stats()
 
 
 class CommentaryStores:
     """The enabled display-only commentaries."""
 
-    def __init__(self, enabled: Sequence[StoredCommentary], cache_size: int = DEFAULT_CACHE_SIZE):
+    def __init__(
+        self,
+        enabled: Sequence[StoredCommentary],
+        cache_size: int = DEFAULT_CACHE_SIZE,
+        guard: MemoryGuard | None = None,
+    ):
         """Open each enabled commentary's archive.
 
         Args:
             enabled: The commentaries to serve, in the order they should be listed.
             cache_size: How many tractates each keeps in memory.
+            guard: Makes room before a tractate is read; none means no memory check.
 
         Raises:
             BookConfigError: If one is listed twice or its data file is missing.
@@ -157,13 +180,20 @@ class CommentaryStores:
         for info in enabled:
             if not info.data_path.is_file():
                 raise BookConfigError(f"data file for {info.id!r} is missing: {info.data_path}")
-        self._stores = {info.id: CommentaryStore(info, cache_size=cache_size) for info in enabled}
+        self._stores = {
+            info.id: CommentaryStore(info, cache_size=cache_size, guard=guard) for info in enabled
+        }
+        if guard is not None:
+            for store in self._stores.values():
+                guard.register_evictor(store.evict_oldest)
 
     @classmethod
-    def from_environ(cls, environ: Mapping[str, str]) -> CommentaryStores:
+    def from_environ(
+        cls, environ: Mapping[str, str], guard: MemoryGuard | None = None
+    ) -> CommentaryStores:
         """Build the registry from ``ENABLED_COMMENTARIES`` (comma-separated ids).
 
-        Unset or empty means none.
+        Unset or empty means none. ``MAX_CACHED_TRACTATES`` bounds each one's cache.
 
         Raises:
             BookConfigError: If a listed id is not a known commentary, or the
@@ -177,7 +207,16 @@ class CommentaryStores:
             raise BookConfigError(
                 f"ENABLED_COMMENTARIES names unknown commentaries {unknown}; known: {sorted(known)}"
             )
-        return cls([known[commentary_id] for commentary_id in ids])
+        cache_size = read_int_env(environ, "MAX_CACHED_TRACTATES", DEFAULT_CACHE_SIZE)
+        return cls([known[commentary_id] for commentary_id in ids], cache_size, guard)
+
+    def loaded_tractates(self) -> dict[str, list[str]]:
+        """The tractates in memory, by commentary id."""
+        return {cid: store.loaded_tractates() for cid, store in self._stores.items()}
+
+    def cache_stats(self) -> CacheStats:
+        """Hits, misses and evictions summed over every store."""
+        return combine_stats(store.cache_stats() for store in self._stores.values())
 
     def ids(self) -> list[str]:
         """The enabled commentaries' ids, in configured order."""

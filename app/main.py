@@ -25,11 +25,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import ai
+from .archive_corpus import ArchiveCorpus, CorpusView, TractateScopeRequiredError
 from .books import DEFAULT_BOOK, BookLibrary, UnknownBookError
 from .commentary import NoCommentaryError, UnknownTractateError, commentary_for_page
 from .commentary_store import CommentaryStores, UnknownCommentaryError
 from .corpus import Corpus
 from .dafyomi import FIRST_SUPPORTED_DAY, month_days
+from .health import memory_report
+from .memory_guard import MemoryGuard, MemoryPressureError
 from .mishnah_commentary import (
     MishnahCommentaryStores,
     UnknownMishnahCommentaryError,
@@ -69,9 +72,12 @@ MAX_QUERIES = 5
 
 # Built at import, so a bad ENABLED_BOOKS or a missing data file stops the
 # server at startup rather than failing a visitor's request.
-library = BookLibrary.from_environ(os.environ)
-commentary_stores = CommentaryStores.from_environ(os.environ)
-mishnah_commentary_stores = MishnahCommentaryStores.from_environ(os.environ)
+# The guard's evictors run in registration order: the commentary tractates (a few MB, quick to
+# read again) go before a whole book (tens of MB, seconds to load).
+memory_guard = MemoryGuard.from_environ(os.environ)
+commentary_stores = CommentaryStores.from_environ(os.environ, memory_guard)
+mishnah_commentary_stores = MishnahCommentaryStores.from_environ(os.environ, memory_guard)
+library = BookLibrary.from_environ(os.environ, memory_guard)
 
 
 @asynccontextmanager
@@ -162,6 +168,30 @@ def corpus_for(book: str) -> Corpus:
         ) from None
 
 
+def searchable(book: str, tractate: str | None) -> Corpus | CorpusView:
+    """What a search of ``book`` runs over: the book, or the one tractate for a book that is
+    read a tractate at a time (Rashi). A 400 for an unknown book or tractate, or for a book
+    that needs a tractate and was given none.
+    """
+    corpus = corpus_for(book)
+    if not isinstance(corpus, ArchiveCorpus):
+        return corpus
+    try:
+        return corpus.scoped(tractate)
+    except TractateScopeRequiredError:
+        raise HTTPException(
+            status_code=400,
+            detail=error(
+                "tractate_required",
+                "החיפוש בספר זה נעשה בתוך מסכת אחת; יש לבחור מסכת",
+            ),
+        ) from None
+    except LookupError:
+        raise HTTPException(
+            status_code=400, detail=error("unknown_tractate", "המסכת המבוקשת אינה קיימת בספר")
+        ) from None
+
+
 def parse_queries(raw: str) -> list[SearchQuery]:
     for separator in SEPARATORS[1:]:
         raw = raw.replace(separator, SEPARATORS[0])
@@ -204,7 +234,19 @@ def health() -> dict[str, Any]:
         "books": [book.id for book in library.books()],
         "loadedBooks": [book.id for book in library.books() if library.is_loaded(book.id)],
         "commit": os.environ.get("RENDER_GIT_COMMIT", "dev")[:7],
+        "memory": memory_report(
+            memory_guard, library, commentary_stores, mishnah_commentary_stores
+        ),
     }
+
+
+@app.get("/api/health/memory")
+def health_memory() -> dict[str, Any]:
+    """Process memory against its limits, what is loaded, and cache hit and eviction counts.
+
+    Unlike ``/api/health`` this loads nothing, so it is safe to poll on a small container.
+    """
+    return memory_report(memory_guard, library, commentary_stores, mishnah_commentary_stores)
 
 
 def commentaries_on(book_id: str) -> list[dict[str, str]]:
@@ -380,6 +422,22 @@ def tractates_endpoint(
 ) -> dict[str, Any]:
     """A book's tractate list, grouped by seder, for the UI's filter picker."""
     corpus = corpus_for(book)
+    if isinstance(corpus, ArchiveCorpus):
+        return {
+            "tractates": [
+                {
+                    "he": e.he,
+                    "en": e.en,
+                    "sederHe": e.seder_he,
+                    "sederEn": e.seder_en,
+                    "words": None,
+                    "chapters": None,
+                    "pageRange": None,
+                }
+                for e in corpus.entries
+            ],
+            "searchBy": "tractate",
+        }
     return {
         "tractates": [
             {
@@ -494,7 +552,7 @@ def search_endpoint(
         ),
     ),
 ) -> dict[str, Any]:
-    corpus = corpus_for(book)
+    corpus = searchable(book, tractate)
     queries = parse_queries(q)
     return search(
         corpus,
@@ -514,9 +572,12 @@ def proximity_endpoint(
     within: int = Query(6, ge=1, le=50, description="Maximum distance in words"),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     book: str = Query(DEFAULT_BOOK, description="Book id to search; see /api/books"),
+    tractate: str | None = Query(
+        None, description="Tractate by Hebrew name; required for a book searched by tractate"
+    ),
 ) -> dict[str, Any]:
     """Bonus: find A and B occurring within `within` words of each other."""
-    corpus = corpus_for(book)
+    corpus = searchable(book, tractate)
     try:
         word_a = SearchQuery.parse(a).words_norm[0]
         word_b = SearchQuery.parse(b).words_norm[0]
@@ -619,6 +680,16 @@ def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse
     else:
         content = {"error": detail, "code": None}
     return JSONResponse(status_code=exc.status_code, content=content)
+
+
+@app.exception_handler(MemoryPressureError)
+def memory_pressure_handler(request: Request, exc: MemoryPressureError) -> JSONResponse:
+    """Refuse the one request whose data cannot fit, rather than let the container be killed."""
+    return JSONResponse(
+        status_code=503,
+        headers={"Retry-After": "30"},
+        content={"error": "The server is short of memory; try again shortly.", "code": "memory"},
+    )
 
 
 # Mounted last so that /api/* routes win; html=True serves index.html at "/".

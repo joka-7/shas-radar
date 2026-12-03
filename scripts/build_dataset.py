@@ -345,7 +345,7 @@ SPECS: dict[str, BookSpec] = {
         ),
         BookSpec(
             id="rashi",
-            output="rashi.json.gz",
+            output="rashi.zip",
             scheme="daf-comment",
             arity=4,
             toc_path=("Talmud", "Bavli", "Rishonim on Talmud", "Rashi"),
@@ -587,8 +587,10 @@ def write_archive(target: Path | BinaryIO, dataset: dict[str, Any]) -> None:
     if len(set(names)) != len(names):
         raise ValueError("tractate English names are not unique")
     header = {key: value for key, value in dataset.items() if key != "tractates"}
+    # What a reader needs to list a tractate without reading it.
+    optional = ("license", "seder", "sederHe", "sefariaTitle")
     header["tractates"] = [
-        {"en": t["en"], "he": t["he"], **({"license": t["license"]} if "license" in t else {})}
+        {"en": t["en"], "he": t["he"], **{key: t[key] for key in optional if key in t}}
         for t in dataset["tractates"]
     ]
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:

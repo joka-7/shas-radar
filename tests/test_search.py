@@ -439,9 +439,45 @@ class TestOtherBooks:
         assert body["results"][0]["citation"].startswith("משנה ")
 
 
+class TestRashiSearchByTractate:
+    def test_searching_rashi_without_a_tractate_is_a_400_that_asks_for_one(self, client):
+        response = client.get("/api/search", params={"q": "שמע", "book": "rashi"})
+        assert response.status_code == 400
+        assert response.json()["code"] == "tractate_required"
+
+    def test_searching_rashi_in_a_tractate_that_does_not_exist_is_a_400(self, client):
+        params = {"q": "שמע", "book": "rashi", "tractate": "אין כזו"}
+        response = client.get("/api/search", params=params)
+        assert (response.status_code, response.json()["code"]) == (400, "unknown_tractate")
+
+    def test_proximity_in_rashi_needs_a_tractate_and_finds_matches_inside_it(self, client):
+        base = {"a": "מאימתי", "b": "קורין", "book": "rashi"}
+        assert client.get("/api/proximity", params=base).status_code == 400
+        scoped = client.get("/api/proximity", params={**base, "tractate": 'רש"י על ברכות'})
+        assert scoped.status_code == 200
+        assert scoped.json()["total"] > 0
+
+    def test_the_tractate_list_of_rashi_comes_from_the_header_and_says_search_is_by_tractate(
+        self, client
+    ):
+        body = client.get("/api/tractates", params={"book": "rashi"}).json()
+        assert body["searchBy"] == "tractate"
+        assert len(body["tractates"]) == 36
+        assert {t["he"] for t in body["tractates"]} >= {'רש"י על ברכות'}
+
+    def test_other_books_are_still_searched_whole_and_list_no_search_by(self, client):
+        body = client.get("/api/tractates", params={"book": "bavli"}).json()
+        assert "searchBy" not in body
+
+
 class TestRashiApi:
     def test_a_comment_is_cited_by_folio_and_linked_to_the_comment(self, client):
-        params = {"q": "מאימתי קורין את שמע", "book": "rashi", "limit": 1}
+        params = {
+            "q": "מאימתי קורין את שמע",
+            "book": "rashi",
+            "tractate": 'רש"י על ברכות',
+            "limit": 1,
+        }
         first = client.get("/api/search", params=params).json()["groups"][0]["results"][0]
         assert first["book"] == "rashi"
         assert first["citation"] == 'רש"י על ברכות ב.'
