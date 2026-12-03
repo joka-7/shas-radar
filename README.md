@@ -247,6 +247,7 @@ minute); a page opened that way is not replaced when the server answers.
 - **Recent**: each page read is also remembered, the last 10 by default (5, 10, 20 or 50, chosen in the settings), listed under "נקראו לאחרונה",
   unless it was saved. The read and the write of one record are a single transaction, so a
   save made while a recent copy is being updated is never undone.
+- **Long lists**: each list (saved, recent, notes) shows its newest 10; the rest wait behind a "הצג עוד N" button that opens them, and "הצג פחות" folds them again.
 - **Download** writes the page as it is shown, every note open, into one self-contained
   `.html` file (`Berakhot_2a.html`), styled with the app's stylesheet.
 - With no connection `apiFetch` fails at once instead of retrying as if for a sleeping
