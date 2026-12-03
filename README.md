@@ -247,6 +247,7 @@ minute); a page opened that way is not replaced when the server answers.
 - **Recent**: each page read is also remembered, the last 10 by default (5, 10, 20 or 50, chosen in the settings), listed under "נקראו לאחרונה",
   unless it was saved. The read and the write of one record are a single transaction, so a
   save made while a recent copy is being updated is never undone.
+- **Load test**: `python scripts/load_test.py --base-url http://localhost:8000 --users 20 --duration 60` drives a running server with concurrent visitors (page reads with commentary, searches and proximity searches across the enabled books; `--default-share` sets how much of the search goes to the Bavli) and prints status counts, latency percentiles and the peak memory from `/api/health/memory`. It exits 1 if the peak passes `--max-rss-mb` or any response is a 5xx other than the guard's 503.
 - **Long lists**: each list (saved, recent, notes) shows its newest 10; the rest wait behind a "הצג עוד N" button that opens them, and "הצג פחות" folds them again.
 - **Download** writes the page as it is shown, every note open, into one self-contained
   `.html` file (`Berakhot_2a.html`), styled with the app's stylesheet.
@@ -300,9 +301,10 @@ still left out and listed under `omitted`. Share-alike applies to that
 tractate's text, not to the rest of the code or data.
 
 **Memory, measured on the real server.** The Bavli alone: about 168 MB. Plus
-Yerushalmi, Mishnah and Tosefta: about 247 MB. Rashi adds about 137 MB more (Sanhedrin, added later, was not re-measured),
-so all five reach about **384 MB** of a 512 MB limit. `render.yaml` enables all
-five, which the Read tab's Rashi needs.
+Yerushalmi, Mishnah and Tosefta: about 247 MB. Rashi used to add about 137 MB more
+(all five reached about **384 MB** of a 512 MB limit); it is now read a tractate at a
+time from `data/rashi.zip` and searched within one tractate, which removes that (see
+`docs/HLD.md`). `render.yaml` enables all five books, which the Read tab's Rashi needs.
 
 ### The text turned out to be vocalized, not plain print
 
@@ -687,6 +689,7 @@ shas-radar/
 ├── static/
 ├── tests/
 ├── .ai
+├── .env.example
 ├── .gitignore
 ├── .gitmodules
 ├── AGENTS.md

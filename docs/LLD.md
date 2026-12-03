@@ -284,7 +284,8 @@ the allowlist stay a plain list rather than a stricter per-request check.
 
 | Route | Query / body | Response |
 | --- | --- | --- |
-| `GET /api/health` | — | `status`, `words`, `tractates`, `source`, `license`, `books`, `loadedBooks`, `commit` (the counts describe the default book) |
+| `GET /api/health/memory` | — | `rssMb`, `softLimitMb`, `hardLimitMb`, `forcedEvictions`, `refusedLoads`, `loadedBooks`, `loadedTractates`, `caches` (`entries`, `maxEntries`, `hits`, `misses`, `evictions` for books, commentaries, Mishnah commentaries); loads nothing |
+| `GET /api/health` | — | `status`, `words`, `tractates`, `source`, `license`, `books`, `loadedBooks`, `commit`, `memory` (the report of `/api/health/memory`) (the counts describe the default book) |
 | `GET /api/books` | — | `default`, `books[]` of `id`, `he`, `en`, `citationScheme`, `tractates`, `source`, `textSource`, `license`, `loaded`, `commentary` (the id of the enabled book that comments on it, or `null`), `commentaries[]` of `id`, `he`, `en` (every enabled commentary on its pages, Rashi first); read from each dataset's header, so listing never loads a book |
 | `GET /api/tractates` | `book` | That book's tractate list, grouped by seder; each has `pageRange` (`{first, last}` as `{daf, amud}`, or `null` for a book not numbered by daf) and `chapters` (how many, or `null` for a book not numbered by chapter) |
 | `GET /api/dafyomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2012-08) | `month`, `days[]` of `date`, `tractate` (`he`, `en`), `daf`, `inBavli` (false for Shekalim, Kinnim and Middot, which the cycle reads but the app has no Bavli page for) — see `app/dafyomi.py` |
@@ -293,8 +294,8 @@ the allowlist stay a plain list rather than a stricter per-request check.
 | `GET /api/mishnayomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2017-01) | `month`, `days[]` of `date`, `mishnayot[]` of `tractate` (`he`, `en`, as the Mishnah book names it), `chapter`, `mishnah` — the day's two mishnayot as the cycle counts them; see `app/mishnayomi.py` |
 | `GET /api/daf` | `tractate` (Hebrew name), `daf`, `amud` (`a`/`b`), `book` | `book`, `tractate`, `daf`, `amud`, `citation`, `sefariaUrl`, `license`, `segments[]` (vocalized paragraphs), `plainSegments[]` (the same as the print has it: no niqqud, no modern punctuation, via `printed_text`, for the page layout), `printUrl` (HebrewBooks' PDF address for the page, or `null` for Tamid; see the note in `app/reader.py` on which numbers are confirmed), `previous` and `next` (`{daf, amud}` or `null`) |
 | `GET /api/commentary` | `tractate` (Hebrew name), `daf`, `amud` (`a`/`b`), `book`, `commentary` (optional: `rashi`, the default, or an enabled display-only id) | `book`, `tractate`, `citation`, `sefariaUrl`, `license` (the commentary tractate's own), `comments[]` of `ref`, `text`, `plain` (`text` as the print has it, via `printed_text`), `sefariaUrl`; a page with no Rashi gives `comments: []`. For a display-only commentary: no `plain`, `sefariaUrl` is `null`, `text` may carry `<b>`, `<small>` and `<big>`, and `aligned` says whether its paragraph numbers can be trusted |
-| `GET /api/search` | `q`, `before`, `after`, `limit`, `tractate`, `offset`, `book` | `before`, `after`, `groups[]`; each result carries `book` and `ref` |
-| `GET /api/proximity` | `a`, `b`, `within`, `limit`, `book` | `total`, `results[]` |
+| `GET /api/search` | `q`, `before`, `after`, `limit`, `tractate`, `offset`, `book` (`tractate` is required for a book searched by tractate, Rashi: 400 `tractate_required`; 400 `unknown_tractate` for one it lacks) | `before`, `after`, `groups[]`; each result carries `book` and `ref` |
+| `GET /api/proximity` | `a`, `b`, `within`, `limit`, `book`, `tractate` (required for Rashi, as for search) | `total`, `results[]` |
 | `POST /api/analyze/prompt` | `AnalyzeBody` (`groups`, `locale`, `history`; unknown fields → 422) | `{system, messages}` — no model call; the browser sends it with the visitor's own key |
 | `GET /` + `/static/*` | — | The frontend, same origin |
 

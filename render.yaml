@@ -20,8 +20,9 @@ services:
       # Which books are searchable (comma-separated ids, app/books.py). Unset
       # means just the Bavli. Every book adds to resident memory once someone
       # selects it -- see docs/HLD.md -- so this is the switch for the 512MB
-      # free plan. Rashi adds about 137MB once used, so all five books reach
-      # about 384MB. The Read tab and the "Rashi on this page" sections need it.
+      # free plan. Rashi is read a tractate at a time (app/archive_corpus.py), so it
+      # adds only a few MB (held whole it added 137MB), and Rashi is searched
+      # within one tractate. The Read tab and the "Rashi on this page" sections need it.
       - key: ENABLED_BOOKS
         value: bavli,yerushalmi,mishnah,tosefta,rashi
       # Commentaries shown beside a page but not searched (app/commentary_store.py).
@@ -30,3 +31,22 @@ services:
       # too, touching every tractate of both reached about 425MB.
       - key: ENABLED_COMMENTARIES
         value: steinsaltz,tosafot
+      # Memory budget for the 512MB plan (app/memory_guard.py). Before a book or a
+      # commentary tractate is loaded, the guard reads the process's resident memory
+      # and, if the load would pass the soft limit, drops the least recently used
+      # cached data (and returns the freed pages to the OS). A load that would still
+      # pass the hard limit is refused with a 503 instead of letting Render kill the
+      # container. /api/health/memory reports the live figures.
+      - key: MEMORY_SOFT_LIMIT_MB
+        value: "420"
+      - key: MEMORY_HARD_LIMIT_MB
+        value: "480"
+      # Seconds a load that does not fit waits for running requests to release memory.
+      - key: MEMORY_WAIT_SECONDS
+        value: "5"
+      # Most books kept in memory at once; the default (the Bavli) is never dropped.
+      - key: MAX_CACHED_BOOKS
+        value: "5"
+      # Most tractates each display-only commentary keeps in memory.
+      - key: MAX_CACHED_TRACTATES
+        value: "4"

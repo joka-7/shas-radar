@@ -33,11 +33,44 @@ what links a set of results the visitor has selected.
   `array.array` columns — see **Data storage**. Measured on the real server:
   the Bavli alone is about 168MB, and the four enabled books (Bavli,
   Yerushalmi, Mishnah, Tosefta) about 247MB once each has been used.
-  `ENABLED_BOOKS` is the switch: Rashi adds about 137MB (all five books reach
-  about 384MB, re-measured at 392MB), which fits, so `render.yaml` enables it.
+  `ENABLED_BOOKS` is the switch: Rashi added about 137MB when it was held whole (all five books
+  reached about 384MB, re-measured at 392MB); it is now read a tractate at a time (below), which
+  removes that.
   Steinsaltz is held differently, since it is never searched: a tractate at a
   time from a zip, with no index, which measured about 26MB more (418MB); Tosafot
   is held the same way, and with both the process reached about 425MB.
+- *Rashi is read a tractate at a time.* Indexing all 36 tractates cost about 140MB for the life
+  of the process, and only Rashi's own search needs the index. `data/rashi.zip` holds a member
+  per tractate (`write_archive`, as for Steinsaltz) and `app/archive_corpus.py` reads and indexes
+  one when asked for it, which took a median 0.08s and at most 0.43s (Rashi on Shabbat) when
+  measured, and keeps the last `MAX_CACHED_TRACTATES`. The price: Rashi is searched within one
+  tractate (`GET /api/search` and `/api/proximity` need `tractate` for it and answer 400
+  `tractate_required` without), and `/api/tractates` lists it from the archive header with
+  `searchBy: "tractate"`. On the load test (10 visitors, 90% of searches on the Bavli) page reads
+  went from 197 to 972 a minute, p95 from 2.4s to 0.3s, and nothing was refused.
+- *Bounded, not just small.* The measurements above are a steady state; nothing used
+  to stop the process growing past it. `app/memory_guard.py` now reads the resident
+  size (`/proc/self/statm`) before each load of a book (`Book.expected_mb`) or a
+  commentary tractate, and above `MEMORY_SOFT_LIMIT_MB` (420) drops the least recently
+  used cached data first, commentary tractates before books and never the default
+  book. Dropping an object only frees it to the allocator, so the guard follows each
+  drop with `gc.collect()` and `malloc_trim(0)` (on the real data, deleting the Bavli left
+  276MB resident until the trim brought it to 125MB). A load that would still pass
+  `MEMORY_HARD_LIMIT_MB` (480) is first made to wait up to `MEMORY_WAIT_SECONDS` (5) for running
+  requests to finish, because dropping a book from the cache frees nothing while a request still
+  holds it, and then refused with a 503 and `Retry-After`, so one request fails instead of Render
+  killing the process. The front end (`apiFetch` in `static/app.js`) tells this 503 (`code: "memory"`) apart from a sleeping server: it retries a GET twice (3 s, 6 s) under a "server is busy" notice, then shows `error.code.memory`. Each load in flight is counted as memory not yet resident, so
+  simultaneous loads cannot all see the same room. `scripts/load_test.py` checks this under
+  concurrent visitors (a 4-core machine, all five books and both commentaries enabled): with 10
+  visitors, 90% of searches on the Bavli, peak 453MB, p95 2.5s and 2% of requests refused; with 20
+  visitors the guard refuses many requests (up to most of them when books are chosen evenly) and
+  RSS reached 479 to 486MB, past the 480MB hard limit, which a load already running can overshoot.
+  The guard bounds memory but does not make five books fit 512MB for a crowd: a book dropped
+  from the cache is not always returned to the OS (RSS stayed at 450MB with only the Bavli loaded),
+  so the sure ways to serve more at once are fewer enabled books or a larger instance.
+  `MAX_CACHED_BOOKS` and `MAX_CACHED_TRACTATES` bound the caches by count as well
+  (`app/lru.py`); `/api/health/memory` reports RSS, what is loaded and hit and
+  eviction counts.
 - *A tour on the first visit.* Four screenshots (`static/tour/`, a line each in `static/i18n.js`) show what the app has, once on the first visit (not to someone who arrives by a link) and again from a button in the settings.
 - *Installable, not offline.* The PWA shell lets a phone add the app to its
   home screen and paints instantly from the cached shell, but every search
@@ -168,14 +201,16 @@ own first API call starts Render waking in the background.
 
 There is no database, cache, or blob store. The stores are the dataset files
 under `data/`: `shas.json.gz` (the Bavli, ~5.3 MB, all 37 tractates) and one
-per other book (`yerushalmi`, `mishnah`, `tosefta`, `rashi`; ~8.8 MB together), each decompressed and indexed
+per other book (`yerushalmi`, `mishnah`, `tosefta`; ~3 MB together), each decompressed and indexed
 into process memory at startup by `BookLibrary.corpus()`, which keeps one
 instance so every request shares it. Other enabled books are read the first
-time a request asks for one and then stay resident.
+time a request asks for one and then stay resident until `MAX_CACHED_BOOKS` or the
+memory guard drops the least recently used (the default book is pinned); a book
+dropped is read again on its next request, which costs 0.5 to 5 seconds.
 
 `steinsaltz.zip` (~12 MB) and `tosafot.zip` (~5 MB) are the stores that are not loaded that way: each is a
 zip with a member per tractate, `CommentaryStore` opens it and reads one member
-when a page of that tractate is asked for, and keeps the last four in memory.
+when a page of that tractate is asked for, and keeps the last `MAX_CACHED_TRACTATES` (four) in memory.
 
 In memory, `Tractate` trades the naive representation (four plain Python
 lists per tractate) for two things, both keyed off the fact that a token
