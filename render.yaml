@@ -40,6 +40,9 @@ services:
         value: "420"
       - key: MEMORY_HARD_LIMIT_MB
         value: "480"
+      # Seconds a load that does not fit waits for running requests to release memory.
+      - key: MEMORY_WAIT_SECONDS
+        value: "5"
       # Most books kept in memory at once; the default (the Bavli) is never dropped.
       - key: MAX_CACHED_BOOKS
         value: "5"

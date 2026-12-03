@@ -46,9 +46,15 @@ what links a set of results the visitor has selected.
   book. Dropping an object only frees it to the allocator, so the guard follows each
   drop with `gc.collect()` and `malloc_trim(0)` (on the real data, deleting the Bavli left
   276MB resident until the trim brought it to 125MB). A load that would still pass
-  `MEMORY_HARD_LIMIT_MB` (480) with nothing left to drop is refused with a 503 and
-  `Retry-After`, so one request fails instead of Render killing the process. Loads run one at a
-  time under the guard's lock, so two cannot both see room that only one of them has.
+  `MEMORY_HARD_LIMIT_MB` (480) is first made to wait up to `MEMORY_WAIT_SECONDS` (5) for running
+  requests to finish, because dropping a book from the cache frees nothing while a request still
+  holds it, and then refused with a 503 and `Retry-After`, so one request fails instead of Render
+  killing the process. Each load in flight is counted as memory not yet resident, so
+  simultaneous loads cannot all see the same room. `scripts/load_test.py` checks this under
+  concurrent visitors (20 visitors, books chosen evenly: peak 433MB of the 480MB limit, and
+  many 503s and tail latencies of 50s on a 4-core machine; 5 visitors, 90% on the Bavli: peak
+  413MB, p95 1.3s) -- memory is safe, but five books on 512MB are slow when many visitors
+  use different ones at once.
   `MAX_CACHED_BOOKS` and `MAX_CACHED_TRACTATES` bound the caches by count as well
   (`app/lru.py`); `/api/health/memory` reports RSS, what is loaded and hit and
   eviction counts.

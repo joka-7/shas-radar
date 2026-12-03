@@ -63,7 +63,7 @@ class TestReadIntEnv:
 class TestMemoryConfig:
     def test_defaults_suit_a_512mb_container(self):
         config = MemoryConfig.from_environ({})
-        assert (config.soft_limit_mb, config.hard_limit_mb) == (420, 480)
+        assert (config.soft_limit_mb, config.hard_limit_mb, config.wait_seconds) == (420, 480, 5)
 
     def test_reads_both_limits_from_the_environment(self):
         config = MemoryConfig.from_environ(
@@ -146,34 +146,65 @@ class TestEnsureHeadroom:
 class TestLoading:
     def test_makes_room_before_the_body_and_skips_the_body_when_refused(self):
         process = FakeProcess(470, {})
-        guard = guard_for(process)
+        guard = MemoryGuard(MemoryConfig(400, 480, wait_seconds=0), process.rss, process.release)
         ran = []
         with pytest.raises(MemoryPressureError), guard.loading(50):
             ran.append(True)
         assert ran == []
 
-    def test_simultaneous_loads_run_one_at_a_time(self):
-        guard = MemoryGuard(MemoryConfig(400, 480), lambda: 100.0, lambda: None)
+    def test_loads_in_flight_count_against_the_room_of_the_next(self):
+        guard = MemoryGuard(MemoryConfig(400, 480, wait_seconds=0), lambda: 250.0, lambda: None)
+        with (
+            guard.loading(100),
+            guard.loading(100),  # 250 + 200 fits under 480
+            pytest.raises(MemoryPressureError),
+            guard.loading(100),  # 250 + 300 does not
+        ):
+            pass
+        with guard.loading(100):  # both finished: their reservations are released
+            pass
+
+    def test_a_load_that_does_not_fit_waits_for_memory_to_be_released_then_goes_ahead(self):
+        resident = [470.0]
+        guard = MemoryGuard(
+            MemoryConfig(400, 480, wait_seconds=5), lambda: resident[0], lambda: None
+        )
+        threading.Timer(0.4, lambda: resident.__setitem__(0, 200.0)).start()
+        started = time.monotonic()
+        with guard.loading(50):
+            waited = time.monotonic() - started
+        assert 0.3 < waited < 4
+        assert guard.snapshot()["refusedLoads"] == 0
+
+    def test_a_reservation_is_released_even_when_the_body_fails(self):
+        guard = MemoryGuard(MemoryConfig(400, 480, wait_seconds=0), lambda: 300.0, lambda: None)
+        with pytest.raises(RuntimeError), guard.loading(150):
+            raise RuntimeError("read failed")
+        with guard.loading(150):  # 300 + 150 fits only if the failed load gave its 150 back
+            pass
+
+    def test_simultaneous_loads_never_run_more_than_the_room_allows(self):
+        guard = MemoryGuard(MemoryConfig(400, 480, wait_seconds=10), lambda: 100.0, lambda: None)
         inside = 0
-        overlaps = 0
+        peak = 0
         lock = threading.Lock()
 
         def load() -> None:
-            nonlocal inside, overlaps
-            with guard.loading(10):
+            nonlocal inside, peak
+            with guard.loading(100):  # 100 resident + 100 each: at most 3 fit under 400
                 with lock:
                     inside += 1
-                    overlaps += inside > 1
-                time.sleep(0.01)
+                    peak = max(peak, inside)
+                time.sleep(0.05)
                 with lock:
                     inside -= 1
 
-        threads = [threading.Thread(target=load) for _ in range(6)]
+        threads = [threading.Thread(target=load) for _ in range(8)]
         for thread in threads:
             thread.start()
         for thread in threads:
             thread.join()
-        assert overlaps == 0
+        assert 1 <= peak <= 3
 
 
 class TestSnapshot:
@@ -183,6 +214,7 @@ class TestSnapshot:
             "rssMb": 123.5,
             "softLimitMb": 300,
             "hardLimitMb": 350,
+            "waitSeconds": 5,
             "forcedEvictions": 0,
             "refusedLoads": 0,
         }

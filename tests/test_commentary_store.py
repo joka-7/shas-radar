@@ -99,7 +99,7 @@ class TestCommentaryStoreMemory:
         assert store.loaded_tractates() == ["Steinsaltz on Shabbat"]
 
     def test_a_read_with_no_room_is_refused(self):
-        guard = MemoryGuard(MemoryConfig(300, 400), lambda: 399.0, lambda: None)
+        guard = MemoryGuard(MemoryConfig(300, 400, wait_seconds=0), lambda: 399.0, lambda: None)
         store = CommentaryStore(STEINSALTZ, guard=guard)
         with pytest.raises(MemoryPressureError):
             store.tractate("Berakhot")

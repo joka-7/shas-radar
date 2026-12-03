@@ -227,7 +227,7 @@ class TestBookLibraryMemory:
         monkeypatch.setattr(
             books_module, "load_corpus", lambda path: loads.append(path) or object()
         )
-        guard = MemoryGuard(MemoryConfig(300, 400), lambda: 390.0, lambda: None)
+        guard = MemoryGuard(MemoryConfig(300, 400, wait_seconds=0), lambda: 390.0, lambda: None)
         library = BookLibrary(KNOWN_BOOKS[:3], guard=guard)
         with pytest.raises(MemoryPressureError):
             library.corpus("bavli")

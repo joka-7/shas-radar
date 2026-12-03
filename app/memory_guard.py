@@ -18,6 +18,7 @@ import logging
 import os
 import resource
 import threading
+import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -27,6 +28,8 @@ log = logging.getLogger(__name__)
 
 DEFAULT_SOFT_LIMIT_MB = 420
 DEFAULT_HARD_LIMIT_MB = 480
+DEFAULT_WAIT_SECONDS = 5
+_ADMIT_POLL_SECONDS = 0.25
 DEFAULT_MAX_CACHED_TRACTATES = 4
 # The most one commentary tractate adds once parsed (Steinsaltz, all tractates: about 26MB).
 TRACTATE_EXPECTED_MB = 4
@@ -105,6 +108,9 @@ class MemoryConfig:
 
     soft_limit_mb: int = DEFAULT_SOFT_LIMIT_MB
     hard_limit_mb: int = DEFAULT_HARD_LIMIT_MB
+    # How long a load that does not fit waits for running requests to release memory before
+    # it is refused. Evicting a book frees nothing while a request still holds it.
+    wait_seconds: float = DEFAULT_WAIT_SECONDS
 
     def __post_init__(self) -> None:
         if self.soft_limit_mb >= self.hard_limit_mb:
@@ -123,6 +129,7 @@ class MemoryConfig:
         return cls(
             read_int_env(environ, "MEMORY_SOFT_LIMIT_MB", DEFAULT_SOFT_LIMIT_MB),
             read_int_env(environ, "MEMORY_HARD_LIMIT_MB", DEFAULT_HARD_LIMIT_MB),
+            read_int_env(environ, "MEMORY_WAIT_SECONDS", DEFAULT_WAIT_SECONDS, minimum=0),
         )
 
 
@@ -148,6 +155,7 @@ class MemoryGuard:
         self._lock = threading.RLock()
         self._forced_evictions = 0
         self._refusals = 0
+        self._reserved_mb = 0.0
 
     @classmethod
     def from_environ(cls, environ: Mapping[str, str]) -> MemoryGuard:
@@ -166,7 +174,7 @@ class MemoryGuard:
         return self._rss_reader()
 
     def ensure_headroom(self, expected_mb: float) -> None:
-        """Make room for a load of about ``expected_mb`` before it happens.
+        """Make room for a load of about ``expected_mb`` now, or refuse it.
 
         Frees memory the allocator is holding, and if the load would still pass the soft limit,
         drops cached values one at a time until it would not or none are left.
@@ -176,35 +184,64 @@ class MemoryGuard:
                 left to drop.
         """
         with self._lock:
-            rss = self._rss_reader()
-            if rss + expected_mb <= self.config.soft_limit_mb:
-                return
-            self._releaser()
-            rss = self._rss_reader()
-            while rss + expected_mb > self.config.soft_limit_mb and self._evict_one():
-                self._releaser()
-                rss = self._rss_reader()
-            if rss + expected_mb > self.config.hard_limit_mb:
+            if not self._make_room(expected_mb):
                 self._refusals += 1
-                raise MemoryPressureError(
-                    f"loading about {expected_mb:.0f}MB at {rss:.0f}MB resident would pass "
-                    f"the {self.config.hard_limit_mb}MB limit"
-                )
+                raise MemoryPressureError(self._refusal_message(expected_mb))
 
     @contextmanager
     def loading(self, expected_mb: float) -> Iterator[None]:
-        """Hold the guard's lock while a load of about ``expected_mb`` happens.
+        """Admit a load of about ``expected_mb`` for the duration of the body.
 
-        Makes room first (see ``ensure_headroom``). Loads then run one at a time, so two
-        simultaneous ones cannot both judge the same RSS to have room and together pass the
-        limit, and the transient peak of a load is never doubled.
+        Loads run concurrently, but each admitted one counts as ``expected_mb`` of memory not
+        yet resident, so simultaneous loads cannot all judge the same RSS to have room. A load
+        that does not fit waits up to ``wait_seconds`` for running requests to finish and
+        release memory (an evicted book stays resident until they do) before it is refused.
 
         Raises:
-            MemoryPressureError: As ``ensure_headroom``; the body does not run.
+            MemoryPressureError: If the load still does not fit when the wait ends; the body
+                does not run.
         """
-        with self._lock:
-            self.ensure_headroom(expected_mb)
+        self._admit(expected_mb)
+        try:
             yield
+        finally:
+            with self._lock:
+                self._reserved_mb -= expected_mb
+
+    def _admit(self, expected_mb: float) -> None:
+        deadline = time.monotonic() + self.config.wait_seconds
+        while True:
+            with self._lock:
+                if self._make_room(expected_mb):
+                    self._reserved_mb += expected_mb
+                    return
+                if time.monotonic() >= deadline:
+                    self._refusals += 1
+                    raise MemoryPressureError(self._refusal_message(expected_mb))
+            time.sleep(_ADMIT_POLL_SECONDS)  # outside the lock: other loads and checks go on
+
+    def _make_room(self, expected_mb: float) -> bool:
+        """Evict until the load and those in flight fit; whether they fit the hard limit.
+
+        The caller holds the lock.
+        """
+        needed = expected_mb + self._reserved_mb
+        rss = self._rss_reader()
+        if rss + needed <= self.config.soft_limit_mb:
+            return True
+        self._releaser()
+        rss = self._rss_reader()
+        while rss + needed > self.config.soft_limit_mb and self._evict_one():
+            self._releaser()
+            rss = self._rss_reader()
+        return rss + needed <= self.config.hard_limit_mb
+
+    def _refusal_message(self, expected_mb: float) -> str:
+        return (
+            f"loading about {expected_mb:.0f}MB at {self._rss_reader():.0f}MB resident "
+            f"(plus {self._reserved_mb:.0f}MB already being loaded) would pass the "
+            f"{self.config.hard_limit_mb}MB limit"
+        )
 
     def snapshot(self) -> dict[str, Any]:
         """The guard's limits, current RSS and counters, for the health report."""
@@ -212,6 +249,7 @@ class MemoryGuard:
             "rssMb": round(self._rss_reader(), 1),
             "softLimitMb": self.config.soft_limit_mb,
             "hardLimitMb": self.config.hard_limit_mb,
+            "waitSeconds": self.config.wait_seconds,
             "forcedEvictions": self._forced_evictions,
             "refusedLoads": self._refusals,
         }

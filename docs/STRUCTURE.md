@@ -67,7 +67,8 @@ shas-radar/
 │   ├── build_mishnah_commentaries.py  # Build the commentaries the reader shows under each mishna but never searches.
 │   ├── build_mishnayomi.mjs
 │   ├── build_pages.py                 # Write the pages the page keeps ready, as files served with it, so they need no server.
-│   └── gen_tree.py                    # Generate or check the annotated repository tree used in the docs.
+│   ├── gen_tree.py                    # Generate or check the annotated repository tree used in the docs.
+│   └── load_test.py                   # Drive a running server with concurrent visitors and report whether memory and latency hold.
 ├── static/
 │   ├── icons/
 │   │   ├── app-icon.png
