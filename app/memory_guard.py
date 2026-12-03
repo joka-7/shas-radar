@@ -7,13 +7,15 @@ drops the least recently used cached data first. If even that cannot make room, 
 load with ``MemoryPressureError`` so one request fails instead of the whole process.
 
 Dropping a Python object frees memory to the allocator, not to the operating system, so RSS
-stays high until ``malloc_trim`` hands it back; ``release_memory`` does both.
+stays high until ``malloc_trim`` hands it back; ``release_memory`` does that. It does not run
+``gc.collect()``: the data is arrays and strings freed by reference counting, and a full
+collection of this heap costs about 100ms with the interpreter paused, which, run on every
+admission, stalled every request.
 """
 
 from __future__ import annotations
 
 import ctypes
-import gc
 import logging
 import os
 import resource
@@ -96,8 +98,7 @@ _MALLOC_TRIM = _load_malloc_trim()
 
 
 def release_memory() -> None:
-    """Collect garbage and return freed heap pages to the operating system."""
-    gc.collect()
+    """Return freed heap pages to the operating system (about a millisecond)."""
     if _MALLOC_TRIM is not None:
         _MALLOC_TRIM(0)
 

@@ -51,10 +51,13 @@ what links a set of results the visitor has selected.
   holds it, and then refused with a 503 and `Retry-After`, so one request fails instead of Render
   killing the process. Each load in flight is counted as memory not yet resident, so
   simultaneous loads cannot all see the same room. `scripts/load_test.py` checks this under
-  concurrent visitors (20 visitors, books chosen evenly: peak 433MB of the 480MB limit, and
-  many 503s and tail latencies of 50s on a 4-core machine; 5 visitors, 90% on the Bavli: peak
-  413MB, p95 1.3s) -- memory is safe, but five books on 512MB are slow when many visitors
-  use different ones at once.
+  concurrent visitors (a 4-core machine, all five books and both commentaries enabled): with 10
+  visitors, 90% of searches on the Bavli, peak 453MB, p95 2.5s and 2% of requests refused; with 20
+  visitors the guard refuses many requests (up to most of them when books are chosen evenly) and
+  RSS reached 479 to 486MB, past the 480MB hard limit, which a load already running can overshoot.
+  The guard bounds memory but does not make five books fit 512MB for a crowd: a book dropped
+  from the cache is not always returned to the OS (RSS stayed at 450MB with only the Bavli loaded),
+  so the sure ways to serve more at once are fewer enabled books or a larger instance.
   `MAX_CACHED_BOOKS` and `MAX_CACHED_TRACTATES` bound the caches by count as well
   (`app/lru.py`); `/api/health/memory` reports RSS, what is loaded and hit and
   eviction counts.
