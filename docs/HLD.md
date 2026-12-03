@@ -59,7 +59,7 @@ what links a set of results the visitor has selected.
   `MEMORY_HARD_LIMIT_MB` (480) is first made to wait up to `MEMORY_WAIT_SECONDS` (5) for running
   requests to finish, because dropping a book from the cache frees nothing while a request still
   holds it, and then refused with a 503 and `Retry-After`, so one request fails instead of Render
-  killing the process. Each load in flight is counted as memory not yet resident, so
+  killing the process. The front end (`apiFetch` in `static/app.js`) tells this 503 (`code: "memory"`) apart from a sleeping server: it retries a GET twice (3 s, 6 s) under a "server is busy" notice, then shows `error.code.memory`. Each load in flight is counted as memory not yet resident, so
   simultaneous loads cannot all see the same room. `scripts/load_test.py` checks this under
   concurrent visitors (a 4-core machine, all five books and both commentaries enabled): with 10
   visitors, 90% of searches on the Bavli, peak 453MB, p95 2.5s and 2% of requests refused; with 20
