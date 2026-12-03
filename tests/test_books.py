@@ -7,6 +7,7 @@ import threading
 import pytest
 
 import app.books as books_module
+from app.archive_corpus import ArchiveCorpus
 from app.books import (
     DEFAULT_BOOK,
     KNOWN_BOOKS,
@@ -265,6 +266,14 @@ class TestBookLibraryMemory:
         assert len(library.loaded_ids()) <= 2
 
 
+def tractates_of(book_id):
+    """Every tractate of a book, reading them one by one for a book kept as an archive."""
+    corpus = library.corpus(book_id)
+    if isinstance(corpus, ArchiveCorpus):
+        return [corpus.tractate_by_en(entry.en) for entry in corpus.entries]
+    return corpus.tractates
+
+
 class TestDatasets:
     """Every shipped dataset, as loaded by the app, holds up its end of the contract."""
 
@@ -273,12 +282,12 @@ class TestDatasets:
         header = library.header(book_id)
         corpus = library.corpus(book_id)
         assert corpus.book == book_id == header["book"]
-        assert len(corpus.tractates) == header["tractateCount"]
+        assert len(tractates_of(book_id)) == header["tractateCount"]
         assert corpus.license == header["license"]
 
     @pytest.mark.parametrize("book_id", [book.id for book in KNOWN_BOOKS])
     def test_tractate_names_are_unique_within_the_book(self, book_id):
-        names = [t.he for t in library.corpus(book_id).tractates]
+        names = [t.he for t in tractates_of(book_id)]
         assert len(set(names)) == len(names)
 
     @pytest.mark.parametrize("book_id", [book.id for book in KNOWN_BOOKS])
@@ -286,7 +295,7 @@ class TestDatasets:
         leftovers = re.compile(r"<[A-Za-z/]|&[A-Za-z#0-9]+;")
         dirty = [
             (t.he, segment.text[:40])
-            for t in library.corpus(book_id).tractates
+            for t in tractates_of(book_id)
             for segment in t.segments
             if leftovers.search(segment.text)
         ]
@@ -296,7 +305,8 @@ class TestDatasets:
 class TestRashi:
     def test_the_one_tractate_under_another_license_carries_it_and_the_rest_do_not(self):
         corpus = library.corpus("rashi")
-        assert len(corpus.tractates) == 36
+        tractates = tractates_of("rashi")
+        assert len(tractates) == 36
         assert "omitted" not in library.header("rashi")
-        by_license = {t.en: t.license for t in corpus.tractates if t.license != corpus.license}
+        by_license = {t.en: t.license for t in tractates if t.license != corpus.license}
         assert by_license == {"Rashi on Sanhedrin": "CC-BY-SA"}

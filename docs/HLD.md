@@ -33,11 +33,21 @@ what links a set of results the visitor has selected.
   `array.array` columns — see **Data storage**. Measured on the real server:
   the Bavli alone is about 168MB, and the four enabled books (Bavli,
   Yerushalmi, Mishnah, Tosefta) about 247MB once each has been used.
-  `ENABLED_BOOKS` is the switch: Rashi adds about 137MB (all five books reach
-  about 384MB, re-measured at 392MB), which fits, so `render.yaml` enables it.
+  `ENABLED_BOOKS` is the switch: Rashi added about 137MB when it was held whole (all five books
+  reached about 384MB, re-measured at 392MB); it is now read a tractate at a time (below), which
+  removes that.
   Steinsaltz is held differently, since it is never searched: a tractate at a
   time from a zip, with no index, which measured about 26MB more (418MB); Tosafot
   is held the same way, and with both the process reached about 425MB.
+- *Rashi is read a tractate at a time.* Indexing all 36 tractates cost about 140MB for the life
+  of the process, and only Rashi's own search needs the index. `data/rashi.zip` holds a member
+  per tractate (`write_archive`, as for Steinsaltz) and `app/archive_corpus.py` reads and indexes
+  one when asked for it, which took a median 0.08s and at most 0.43s (Rashi on Shabbat) when
+  measured, and keeps the last `MAX_CACHED_TRACTATES`. The price: Rashi is searched within one
+  tractate (`GET /api/search` and `/api/proximity` need `tractate` for it and answer 400
+  `tractate_required` without), and `/api/tractates` lists it from the archive header with
+  `searchBy: "tractate"`. On the load test (10 visitors, 90% of searches on the Bavli) page reads
+  went from 197 to 972 a minute, p95 from 2.4s to 0.3s, and nothing was refused.
 - *Bounded, not just small.* The measurements above are a steady state; nothing used
   to stop the process growing past it. `app/memory_guard.py` now reads the resident
   size (`/proc/self/statm`) before each load of a book (`Book.expected_mb`) or a
@@ -191,7 +201,7 @@ own first API call starts Render waking in the background.
 
 There is no database, cache, or blob store. The stores are the dataset files
 under `data/`: `shas.json.gz` (the Bavli, ~5.3 MB, all 37 tractates) and one
-per other book (`yerushalmi`, `mishnah`, `tosefta`, `rashi`; ~8.8 MB together), each decompressed and indexed
+per other book (`yerushalmi`, `mishnah`, `tosefta`; ~3 MB together), each decompressed and indexed
 into process memory at startup by `BookLibrary.corpus()`, which keeps one
 instance so every request shares it. Other enabled books are read the first
 time a request asks for one and then stay resident until `MAX_CACHED_BOOKS` or the

@@ -67,8 +67,9 @@ def fetch(base: str, path: str, params: dict[str, str | int]) -> tuple[int, byte
         return 0, b""
 
 
-def discover(base: str) -> tuple[list[str], list[str]]:
-    """The enabled book ids and the Bavli's tractate names, from the server itself."""
+def discover(base: str) -> tuple[list[str], list[str], dict[str, list[str]]]:
+    """The enabled book ids, the Bavli's tractate names, and the tractates of each book that
+    is searched one tractate at a time, from the server itself."""
     status, body = fetch(base, "/api/books", {})
     if status != 200:
         raise SystemExit(f"/api/books answered {status}; is the server up at {base}?")
@@ -76,7 +77,12 @@ def discover(base: str) -> tuple[list[str], list[str]]:
     status, body = fetch(base, "/api/tractates", {"book": "bavli"})
     if status != 200:
         raise SystemExit(f"/api/tractates answered {status}")
-    return books, [t["he"] for t in json.loads(body)["tractates"]]
+    scoped: dict[str, list[str]] = {}
+    for book in books:
+        status, listing = fetch(base, "/api/tractates", {"book": book})
+        if status == 200 and json.loads(listing).get("searchBy") == "tractate":
+            scoped[book] = [t["he"] for t in json.loads(listing)["tractates"]]
+    return books, [t["he"] for t in json.loads(body)["tractates"]], scoped
 
 
 def pick_book(books: list[str], rng: random.Random, default_share: float) -> str:
@@ -84,7 +90,12 @@ def pick_book(books: list[str], rng: random.Random, default_share: float) -> str
     return books[0] if rng.random() < default_share else rng.choice(books)
 
 
-def one_visit(base, books, tractates, rng, tally, default_share):
+def scope_params(book: str, scoped: dict[str, list[str]], rng: random.Random) -> dict[str, str]:
+    """A random tractate for a book that is searched by tractate, else nothing."""
+    return {"tractate": rng.choice(scoped[book])} if book in scoped else {}
+
+
+def one_visit(base, books, tractates, scoped, rng, tally, default_share):
     """One visitor action, chosen at random, timed and recorded."""
     roll = rng.random()
     if roll < 0.45:
@@ -109,30 +120,33 @@ def one_visit(base, books, tractates, rng, tally, default_share):
     elif roll < 0.85:
         name = "search"
         started = time.monotonic()
+        book = pick_book(books, rng, default_share)
         status, _ = fetch(
             base,
             "/api/search",
-            {"q": rng.choice(TERMS), "book": pick_book(books, rng, default_share)},
+            {"q": rng.choice(TERMS), "book": book, **scope_params(book, scoped, rng)},
         )
     else:
         name = "proximity"
         started = time.monotonic()
+        book = pick_book(books, rng, default_share)
         status, _ = fetch(
             base,
             "/api/proximity",
             {
                 "a": rng.choice(TERMS),
                 "b": rng.choice(TERMS),
-                "book": pick_book(books, rng, default_share),
+                "book": book,
+                **scope_params(book, scoped, rng),
             },
         )
     tally.add(Result(name, status, time.monotonic() - started))
 
 
-def visitor(base, books, tractates, deadline, seed, tally, default_share) -> None:
+def visitor(base, books, tractates, scoped, deadline, seed, tally, default_share) -> None:
     rng = random.Random(seed)
     while time.monotonic() < deadline:
-        one_visit(base, books, tractates, rng, tally, default_share)
+        one_visit(base, books, tractates, scoped, rng, tally, default_share)
         time.sleep(rng.uniform(0.05, 0.3))  # a person reads a moment between actions
 
 
@@ -202,7 +216,7 @@ def main() -> int:
     )
     args = parser.parse_args()
     base = args.base_url.rstrip("/")
-    books, tractates = discover(base)
+    books, tractates, scoped = discover(base)
     print(f"{args.users} visitors for {args.duration}s against {base}; books: {books}")
     tally = Tally()
     deadline = time.monotonic() + args.duration
@@ -211,7 +225,15 @@ def main() -> int:
     with ThreadPoolExecutor(max_workers=args.users) as pool:
         for n in range(args.users):
             pool.submit(
-                visitor, base, books, tractates, deadline, args.seed + n, tally, args.default_share
+                visitor,
+                base,
+                books,
+                tractates,
+                scoped,
+                deadline,
+                args.seed + n,
+                tally,
+                args.default_share,
             )
     sampler.join(timeout=3)
     return report(tally, args.max_rss_mb)

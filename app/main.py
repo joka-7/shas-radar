@@ -25,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import ai
+from .archive_corpus import ArchiveCorpus, CorpusView, TractateScopeRequiredError
 from .books import DEFAULT_BOOK, BookLibrary, UnknownBookError
 from .commentary import NoCommentaryError, UnknownTractateError, commentary_for_page
 from .commentary_store import CommentaryStores, UnknownCommentaryError
@@ -164,6 +165,30 @@ def corpus_for(book: str) -> Corpus:
     except UnknownBookError:
         raise HTTPException(
             status_code=400, detail=error("unknown_book", "הספר המבוקש אינו קיים")
+        ) from None
+
+
+def searchable(book: str, tractate: str | None) -> Corpus | CorpusView:
+    """What a search of ``book`` runs over: the book, or the one tractate for a book that is
+    read a tractate at a time (Rashi). A 400 for an unknown book or tractate, or for a book
+    that needs a tractate and was given none.
+    """
+    corpus = corpus_for(book)
+    if not isinstance(corpus, ArchiveCorpus):
+        return corpus
+    try:
+        return corpus.scoped(tractate)
+    except TractateScopeRequiredError:
+        raise HTTPException(
+            status_code=400,
+            detail=error(
+                "tractate_required",
+                "החיפוש בספר זה נעשה בתוך מסכת אחת; יש לבחור מסכת",
+            ),
+        ) from None
+    except LookupError:
+        raise HTTPException(
+            status_code=400, detail=error("unknown_tractate", "המסכת המבוקשת אינה קיימת בספר")
         ) from None
 
 
@@ -397,6 +422,22 @@ def tractates_endpoint(
 ) -> dict[str, Any]:
     """A book's tractate list, grouped by seder, for the UI's filter picker."""
     corpus = corpus_for(book)
+    if isinstance(corpus, ArchiveCorpus):
+        return {
+            "tractates": [
+                {
+                    "he": e.he,
+                    "en": e.en,
+                    "sederHe": e.seder_he,
+                    "sederEn": e.seder_en,
+                    "words": None,
+                    "chapters": None,
+                    "pageRange": None,
+                }
+                for e in corpus.entries
+            ],
+            "searchBy": "tractate",
+        }
     return {
         "tractates": [
             {
@@ -511,7 +552,7 @@ def search_endpoint(
         ),
     ),
 ) -> dict[str, Any]:
-    corpus = corpus_for(book)
+    corpus = searchable(book, tractate)
     queries = parse_queries(q)
     return search(
         corpus,
@@ -531,9 +572,12 @@ def proximity_endpoint(
     within: int = Query(6, ge=1, le=50, description="Maximum distance in words"),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     book: str = Query(DEFAULT_BOOK, description="Book id to search; see /api/books"),
+    tractate: str | None = Query(
+        None, description="Tractate by Hebrew name; required for a book searched by tractate"
+    ),
 ) -> dict[str, Any]:
     """Bonus: find A and B occurring within `within` words of each other."""
-    corpus = corpus_for(book)
+    corpus = searchable(book, tractate)
     try:
         word_a = SearchQuery.parse(a).words_norm[0]
         word_b = SearchQuery.parse(b).words_norm[0]

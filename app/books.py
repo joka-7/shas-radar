@@ -14,15 +14,17 @@ from __future__ import annotations
 import gzip
 import json
 import threading
+import zipfile
 from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .archive_corpus import ArchiveCorpus
 from .corpus import Corpus, load_corpus
-from .lru import BoundedLRU, CacheStats
-from .memory_guard import MemoryGuard, read_int_env
+from .lru import BoundedLRU, CacheStats, combine_stats
+from .memory_guard import DEFAULT_MAX_CACHED_TRACTATES, MemoryGuard, read_int_env
 
 DEFAULT_MAX_CACHED_BOOKS = 5
 
@@ -69,6 +71,11 @@ class Book:
     def data_path(self) -> Path:
         return DATA_DIR / self.data_file
 
+    @property
+    def is_archive(self) -> bool:
+        """Whether the book is a zip read a tractate at a time, not a gzip read whole."""
+        return self.data_file.endswith(".zip")
+
 
 KNOWN_BOOKS: tuple[Book, ...] = (
     Book("bavli", "תלמוד בבלי", "Babylonian Talmud", "shas.json.gz", expected_mb=120),
@@ -79,10 +86,9 @@ KNOWN_BOOKS: tuple[Book, ...] = (
         "rashi",
         "רש״י על הבבלי",
         "Rashi on the Bavli",
-        "rashi.json.gz",
+        "rashi.zip",
         commentary_on="bavli",
         title_prefix="Rashi on ",
-        expected_mb=140,
     ),
 )
 
@@ -100,13 +106,18 @@ def read_header(path: Path) -> dict[str, Any]:
         BookConfigError: If the file does not start with a header followed by
             ``tractates``.
     """
+    if path.suffix == ".zip":
+        with zipfile.ZipFile(path) as archive:
+            header: dict[str, Any] = json.loads(archive.read("header.json"))
+        header.pop("tractates", None)
+        return header
     with gzip.open(path, "rb") as handle:
         head = handle.read(_HEADER_READ_BYTES)
     end = head.find(_HEADER_END)
     if end < 0:
         raise BookConfigError(f"{path}: no dataset header found ahead of 'tractates'")
-    header: dict[str, Any] = json.loads(head[:end] + b"}")
-    return header
+    gzip_header: dict[str, Any] = json.loads(head[:end] + b"}")
+    return gzip_header
 
 
 class BookLibrary:
@@ -118,6 +129,7 @@ class BookLibrary:
         default: str = DEFAULT_BOOK,
         max_cached_books: int = DEFAULT_MAX_CACHED_BOOKS,
         guard: MemoryGuard | None = None,
+        max_cached_tractates: int = DEFAULT_MAX_CACHED_TRACTATES,
     ):
         """
         Args:
@@ -126,6 +138,7 @@ class BookLibrary:
                 from memory.
             max_cached_books: How many books to keep in memory at once.
             guard: Makes room before a book is loaded; none means no memory check.
+            max_cached_tractates: How many indexed tractates an archive book keeps in memory.
 
         Raises:
             BookConfigError: If ``enabled`` is empty or repeats an id, the
@@ -145,7 +158,16 @@ class BookLibrary:
         self._locks = {book_id: threading.Lock() for book_id in self._books}
         self._loaded: BoundedLRU[str, Corpus] = BoundedLRU(max_cached_books, pinned=[default])
         self._guard = guard
+        # An archive book is opened at once, since that reads only its header; its tractates
+        # are indexed as they are asked for and dropped before any whole book is.
+        self._archives = {
+            book.id: ArchiveCorpus(book.data_path, max_cached_tractates, guard)
+            for book in enabled
+            if book.is_archive
+        }
         if guard is not None:
+            for archive in self._archives.values():
+                guard.register_evictor(archive.evict_oldest)
             guard.register_evictor(self.evict_oldest)
         self._headers: dict[str, dict[str, Any]] = {}
 
@@ -170,7 +192,13 @@ class BookLibrary:
                 f"ENABLED_BOOKS names unknown books {unknown}; known: {sorted(known)}"
             )
         max_cached = read_int_env(environ, "MAX_CACHED_BOOKS", DEFAULT_MAX_CACHED_BOOKS)
-        return cls([known[book_id] for book_id in ids], max_cached_books=max_cached, guard=guard)
+        tractates = read_int_env(environ, "MAX_CACHED_TRACTATES", DEFAULT_MAX_CACHED_TRACTATES)
+        return cls(
+            [known[book_id] for book_id in ids],
+            max_cached_books=max_cached,
+            guard=guard,
+            max_cached_tractates=tractates,
+        )
 
     def books(self) -> list[Book]:
         """The enabled books, in configured order."""
@@ -199,7 +227,23 @@ class BookLibrary:
         return self._headers[book.id]
 
     def is_loaded(self, book_id: str) -> bool:
+        """Whether the book is in memory; for an archive book, whether any tractate is."""
+        if book_id in self._archives:
+            return bool(self._archives[book_id].loaded_tractates())
         return book_id in self._loaded
+
+    def archive_tractates(self) -> dict[str, list[str]]:
+        """The indexed tractates in memory, by archive book id."""
+        return {book_id: a.loaded_tractates() for book_id, a in self._archives.items()}
+
+    def archive_stats(self) -> CacheStats:
+        """Hits, misses and evictions summed over the archive books' tractate caches."""
+        return combine_stats(a.cache_stats() for a in self._archives.values())
+
+    def archive(self, book_id: str) -> ArchiveCorpus | None:
+        """The book as an archive read a tractate at a time, or ``None`` if it is read whole."""
+        self.book(book_id)
+        return self._archives.get(book_id)
 
     def loaded_ids(self) -> list[str]:
         """The ids of the books in memory, least recently used first."""
@@ -217,8 +261,10 @@ class BookLibrary:
         """
         return self._loaded.evict_oldest() is not None
 
-    def corpus(self, book_id: str) -> Corpus:
+    def corpus(self, book_id: str) -> Corpus | ArchiveCorpus:
         """The book's corpus, loading it on first use.
+
+        An archive book answers with its ``ArchiveCorpus``, which loads a tractate at a time.
 
         A lock per book keeps two simultaneous first requests from each
         reading the dataset, which would briefly hold two copies in memory.
@@ -230,6 +276,8 @@ class BookLibrary:
                 dropping every other cached one.
         """
         book = self.book(book_id)
+        if book.id in self._archives:
+            return self._archives[book.id]
         loaded = self._loaded.get(book.id)
         if loaded is not None:
             return loaded

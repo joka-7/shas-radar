@@ -301,9 +301,10 @@ still left out and listed under `omitted`. Share-alike applies to that
 tractate's text, not to the rest of the code or data.
 
 **Memory, measured on the real server.** The Bavli alone: about 168 MB. Plus
-Yerushalmi, Mishnah and Tosefta: about 247 MB. Rashi adds about 137 MB more (Sanhedrin, added later, was not re-measured),
-so all five reach about **384 MB** of a 512 MB limit. `render.yaml` enables all
-five, which the Read tab's Rashi needs.
+Yerushalmi, Mishnah and Tosefta: about 247 MB. Rashi used to add about 137 MB more
+(all five reached about **384 MB** of a 512 MB limit); it is now read a tractate at a
+time from `data/rashi.zip` and searched within one tractate, which removes that (see
+`docs/HLD.md`). `render.yaml` enables all five books, which the Read tab's Rashi needs.
 
 ### The text turned out to be vocalized, not plain print
 

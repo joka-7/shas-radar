@@ -18,6 +18,7 @@ shas-radar/
 │   └── dependabot.yml
 ├── app/
 │   ├── ai.py                  # AI-assisted analysis: the prompt for finding connections across search results.
+│   ├── archive_corpus.py      # A book kept as one zip, a member per tractate, indexed one tractate at a time.
 │   ├── books.py               # The books the app can search, which are enabled, and which are loaded.
 │   ├── citation.py            # Where a passage sits in its book, and how that location is cited.
 │   ├── commentary.py          # A commentary's comments on one page of the book it is keyed to.
@@ -38,7 +39,7 @@ shas-radar/
 │   ├── mishnah.json.gz
 │   ├── mishnayomi.json
 │   ├── rambam.zip
-│   ├── rashi.json.gz
+│   ├── rashi.zip
 │   ├── shas.json.gz
 │   ├── steinsaltz.zip
 │   ├── tosafot-yom-tov.zip
@@ -116,6 +117,7 @@ shas-radar/
 ├── tests/
 │   ├── conftest.py                 # Test configuration: every book and commentary is enabled, so the API tests can reach them.
 │   ├── test_ai.py                  # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
+│   ├── test_archive_corpus.py      # Tests for app/archive_corpus.py: a book indexed one tractate at a time from a zip.
 │   ├── test_books.py               # Tests for app/books.py: the book registry, configuration, and lazy loading.
 │   ├── test_build_calendar.py      # Tests for scripts/build_calendar.py: the calendar months shipped with the page.
 │   ├── test_build_dataset.py       # Tests for scripts/build_dataset.py: the pure helpers, not the network fetches.

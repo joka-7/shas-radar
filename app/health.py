@@ -41,9 +41,11 @@ def memory_report(
         "loadedTractates": {
             **commentaries.loaded_tractates(),
             **mishnah_commentaries.loaded_tractates(),
+            **library.archive_tractates(),
         },
         "caches": {
             "books": _stats(library.cache_stats()),
+            "archiveBooks": _stats(library.archive_stats()),
             "commentaries": _stats(commentaries.cache_stats()),
             "mishnahCommentaries": _stats(mishnah_commentaries.cache_stats()),
         },

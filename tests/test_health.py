@@ -13,7 +13,12 @@ class TestMemoryReport:
         assert body["rssMb"] > 0
         assert body["softLimitMb"] < body["hardLimitMb"]
         assert "bavli" in body["loadedBooks"] or body["loadedBooks"] == []
-        assert set(body["caches"]) == {"books", "commentaries", "mishnahCommentaries"}
+        assert set(body["caches"]) == {
+            "books",
+            "archiveBooks",
+            "commentaries",
+            "mishnahCommentaries",
+        }
         assert set(body["caches"]["books"]) == {
             "entries",
             "maxEntries",
