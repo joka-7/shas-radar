@@ -5,8 +5,10 @@ import pytest
 from app.hebrew import (
     daf_citation,
     has_hebrew,
+    has_marks,
     he_number,
     normalize_finals,
+    pointed_form,
     printed_text,
     strip_marks,
     tokenize,
@@ -65,6 +67,20 @@ class TestPrintedText:
     )
     def test_removes_niqqud_and_modern_punctuation_only(self, text, expected):
         assert printed_text(text) == expected
+
+
+class TestPointedForm:
+    def test_marks_on_a_letter_are_put_in_one_order(self):
+        assert pointed_form("ב\u05b8\u05bc") == pointed_form("ב\u05bc\u05b8")
+
+    def test_final_letters_fold(self):
+        assert pointed_form("מֶלֶךְ") == pointed_form("מֶלֶכְ")
+
+    @pytest.mark.parametrize(
+        ("text", "expected"), [("מֵאֵימָתַי", True), ("מאימתי", False), ("", False)]
+    )
+    def test_has_marks(self, text, expected):
+        assert has_marks(text) is expected
 
 
 class TestWords:

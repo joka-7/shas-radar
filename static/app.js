@@ -1288,6 +1288,8 @@
       node.placeholder = t(locale, node.getAttribute("data-i18n-placeholder"));
     });
 
+    labelNiqqudKeys();
+
     input.placeholder = t(locale, "search.placeholder", { example: I18N.PLACEHOLDER_EXAMPLE });
 
     renderFooterAttribution();
@@ -1455,6 +1457,76 @@
   function syncClearButton() {
     clearBtn.hidden = !input.value && !results.firstChild;
   }
+
+  // --- Niqqud keys -----------------------------------------------------------
+  //
+  // Most keyboards have no easy way to type vowels, so a row of keys inserts one at
+  // the caret, after the letter just typed. A word typed with niqqud finds only that
+  // vocalization. The server puts the marks on a letter in one order, so a dagesh
+  // typed before or after a vowel finds the same words.
+
+  // [mark, key suffix of its `niqqud.name.*` label in i18n.js]
+  var NIQQUD_KEYS = [
+    ["\u05B0", "B0"], ["\u05B1", "B1"], ["\u05B2", "B2"], ["\u05B3", "B3"],
+    ["\u05B4", "B4"], ["\u05B5", "B5"], ["\u05B6", "B6"], ["\u05B7", "B7"],
+    ["\u05B8", "B8"], ["\u05B9", "B9"], ["\u05BB", "BB"], ["\u05BC", "BC"],
+    ["\u05C1", "C1"], ["\u05C2", "C2"],
+  ];
+  var DOTTED_CIRCLE = "\u25CC";
+  var niqqudToggle = document.getElementById("niqqud-toggle");
+  var niqqudPad = document.getElementById("niqqud-pad");
+  var niqqudNames = [];
+
+  NIQQUD_KEYS.forEach(function (key) {
+    var button = el("button", "niqqud-key");
+    button.type = "button";
+    button.dataset.mark = key[0];
+    button.appendChild(el("span", "niqqud-glyph", DOTTED_CIRCLE + key[0]));
+    var name = el("span", "niqqud-name");
+    button.appendChild(name);
+    niqqudNames.push([button, name, key[1]]);
+    niqqudPad.appendChild(button);
+  });
+
+  // The mark's name is shown under it, so a key is never only a shape to guess.
+  function labelNiqqudKeys() {
+    niqqudNames.forEach(function (entry) {
+      var label = t(locale, "niqqud.name." + entry[2]);
+      entry[1].textContent = label;
+      entry[0].title = label;
+      entry[0].setAttribute("aria-label", label);
+    });
+  }
+
+  function setNiqqudPadOpen(open) {
+    niqqudPad.hidden = !open;
+    niqqudToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  function insertAtCaret(text) {
+    var start = input.selectionStart == null ? input.value.length : input.selectionStart;
+    var end = input.selectionEnd == null ? start : input.selectionEnd;
+    input.value = input.value.slice(0, start) + text + input.value.slice(end);
+    input.setSelectionRange(start + text.length, start + text.length);
+    input.focus();
+    autosizeTextarea(input);
+    syncClearButton();
+  }
+
+  niqqudToggle.addEventListener("click", function () {
+    setNiqqudPadOpen(niqqudPad.hidden);
+  });
+
+  // Pressing a key must not take focus from the box, or the caret (and on a
+  // phone the keyboard) would be lost with every vowel.
+  niqqudPad.addEventListener("mousedown", function (event) {
+    event.preventDefault();
+  });
+
+  niqqudPad.addEventListener("click", function (event) {
+    var key = event.target.closest(".niqqud-key");
+    if (key) insertAtCaret(key.dataset.mark);
+  });
 
   // #q (and the AI chat's own composer, see openAiChat below) are
   // <textarea>s styled to look like a single-line field so long text (multi-
