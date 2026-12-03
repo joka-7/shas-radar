@@ -105,6 +105,8 @@ var I18N = (function () {
       "niqqud.name.BC": "דגש",
       "niqqud.name.C1": "שין ימנית",
       "niqqud.name.C2": "שין שמאלית",
+      "niqqud.name.SH": "שורוק",
+      "niqqud.name.HM": "חולם מלא",
       "howItWorks.p4": "עם ניקוד (למשל אָמַר רָבָא) מוצאים רק את הצורה הזאת. בלי ניקוד מוצאים את המילה בכל ניקוד. אפשר להוסיף ניקוד גם למילה אחת בלבד.",
 
       "examples.ariaLabel": "דוגמאות",
@@ -225,6 +227,8 @@ var I18N = (function () {
       "copy.done": "✓ הועתק",
       "copy.toastCopied": "הציטוט הועתק",
       "copy.toastFailed": "ההעתקה נכשלה",
+      "share.linkCopied": "הקישור הועתק",
+      "share.link": "שיתוף קישור",
       "share.button": "שיתוף",
 
       "more.button": "הצג עוד {n}",
@@ -365,6 +369,8 @@ var I18N = (function () {
       "niqqud.name.BC": "dagesh",
       "niqqud.name.C1": "shin dot",
       "niqqud.name.C2": "sin dot",
+      "niqqud.name.SH": "shuruk",
+      "niqqud.name.HM": "full holam",
       "howItWorks.p4": "With niqqud (for example אָמַר רָבָא) you find only that exact form. Without niqqud you find the word with any vowels. You can point just one word.",
 
       "examples.ariaLabel": "Examples",
@@ -485,6 +491,8 @@ var I18N = (function () {
       "copy.done": "✓ Copied",
       "copy.toastCopied": "Quote copied",
       "copy.toastFailed": "Copy failed",
+      "share.linkCopied": "Link copied",
+      "share.link": "Share link",
       "share.button": "Share",
 
       "more.button": "Show {n} more",
@@ -625,6 +633,8 @@ var I18N = (function () {
       "niqqud.name.BC": "dagesh",
       "niqqud.name.C1": "point shin",
       "niqqud.name.C2": "point sin",
+      "niqqud.name.SH": "chourouk",
+      "niqqud.name.HM": "holam plein",
       "howItWorks.p4": "Avec les voyelles (par exemple אָמַר רָבָא), vous ne trouvez que cette forme. Sans voyelles, le mot est trouvé avec toutes les voyelles. Vous pouvez ne voyelliser qu’un seul mot.",
 
       "examples.ariaLabel": "Exemples",
@@ -745,6 +755,8 @@ var I18N = (function () {
       "copy.done": "✓ Copié",
       "copy.toastCopied": "Citation copiée",
       "copy.toastFailed": "Échec de la copie",
+      "share.linkCopied": "Lien copié",
+      "share.link": "Partager le lien",
       "share.button": "Partager",
 
       "more.button": "Afficher {n} de plus",
