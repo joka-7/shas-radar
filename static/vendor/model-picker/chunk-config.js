@@ -3,7 +3,7 @@ const s = {
     id: "gemini",
     name: "Google Gemini",
     free: !1,
-    defaultModel: "gemini-2.0-flash",
+    defaultModel: "gemini-2.5-flash",
     placeholder: "AIza...",
     infoUrl: "https://aistudio.google.com/app/apikey",
     infoText: "Get a free key from Google AI Studio"
@@ -50,15 +50,15 @@ function u(e) {
   return Object.hasOwn(s, e);
 }
 const g = {
-  gemini: ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-2.5-pro"],
+  gemini: ["gemini-2.5-flash", "gemini-2.5-flash-lite"],
   groq: ["llama-3.1-8b-instant", "llama-3.3-70b-versatile", "openai/gpt-oss-120b"],
   ollama: ["llama3.2", "llama3.1", "mistral", "qwen2.5"],
   anthropic: ["claude-haiku-4-5-20251001", "claude-sonnet-4-5", "claude-opus-4-8"],
   openai: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini"]
 };
 function y(e) {
-  const o = g[e], a = s[e].defaultModel;
-  return o.includes(a) ? o : [a, ...o];
+  const o = g[e], l = s[e].defaultModel;
+  return o.includes(l) ? o : [l, ...o];
 }
 const m = {
   config: "aiConfig"
@@ -71,29 +71,29 @@ function p(e) {
 function h(e) {
   if (typeof e != "object" || e === null)
     return null;
-  const { provider: o, model: a, apiKeys: i } = e;
+  const { provider: o, model: l, apiKeys: i } = e;
   if (typeof o != "string" || !u(o))
     return null;
-  const l = Array.isArray(i) ? i.filter((t) => typeof t == "string" && t.trim().length > 0).map((t) => t.trim()) : [], r = typeof a == "string" && a.trim() ? a.trim() : s[o].defaultModel;
-  return { provider: o, model: r, apiKeys: l };
+  const a = Array.isArray(i) ? i.filter((t) => typeof t == "string" && t.trim().length > 0).map((t) => t.trim()) : [], r = typeof l == "string" && l.trim() ? l.trim() : s[o].defaultModel;
+  return { provider: o, model: r, apiKeys: a };
 }
 function v(e, o = m) {
   const i = p().getItem(o.config);
   if (!i)
     return { providers: [], ollamaUrl: n };
-  let l;
+  let a;
   try {
-    l = JSON.parse(i);
+    a = JSON.parse(i);
   } catch {
     return { providers: [], ollamaUrl: n };
   }
-  if (typeof l != "object" || l === null)
+  if (typeof a != "object" || a === null)
     return { providers: [], ollamaUrl: n };
-  const { providers: r, ollamaUrl: t } = l, f = Array.isArray(r) ? r.map(h).filter((c) => c !== null) : [], d = typeof t == "string" && t.trim() ? t.trim() : n;
+  const { providers: r, ollamaUrl: t } = a, f = Array.isArray(r) ? r.map(h).filter((c) => c !== null) : [], d = typeof t == "string" && t.trim() ? t.trim() : n;
   return { providers: f, ollamaUrl: d };
 }
-function O(e, o, a = m) {
-  const i = p(), l = {
+function O(e, o, l = m) {
+  const i = p(), a = {
     providers: e.providers.map((r) => ({
       provider: r.provider,
       model: r.model.trim(),
@@ -101,7 +101,7 @@ function O(e, o, a = m) {
     })),
     ollamaUrl: e.ollamaUrl.trim() || n
   };
-  i.setItem(a.config, JSON.stringify(l));
+  i.setItem(l.config, JSON.stringify(a));
 }
 function U(e) {
   return e.providers.some((o) => o.provider === "ollama" || o.apiKeys.length > 0);
