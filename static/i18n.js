@@ -266,6 +266,7 @@ var I18N = (function () {
       "aiSettings.trustNote": "מפתח שתוסיפו נשמר רק בדפדפן שלכם (localStorage), והדפדפן שולח אותו ישירות לספק שבחרתם — הוא לא נשלח לשרת של האפליקציה בכלל.",
       "aiSettings.localModels": "מודל מקומי (Ollama) עובד גם כאן — הדפדפן שלכם פונה אליו ישירות. צריך להפעיל את Ollama עם OLLAMA_ORIGINS שמתיר את האתר הזה.",
 
+      "cross.tanakh": "חפשו גם בתנ״ך ↗",
       "external.copiedToast": "השאלה הועתקה — הדביקו אותה בצ'אט שנפתח",
       "external.questionIntro": "הנה תוצאות חיפוש מתוך הש״ס. מה מחבר ביניהן?",
       "external.googleAiMode": "מצב AI של גוגל",
@@ -530,6 +531,7 @@ var I18N = (function () {
       "aiSettings.trustNote": "A key you add is saved only in your own browser (localStorage), and your browser sends it straight to the provider you picked — it never goes to this app's server at all.",
       "aiSettings.localModels": "A local model (Ollama) works here too — your browser calls it directly. Start Ollama with OLLAMA_ORIGINS allowing this site.",
 
+      "cross.tanakh": "Search the Tanakh too ↗",
       "external.copiedToast": "Question copied — paste it into the chat that opens",
       "external.questionIntro": "Here are search results from the Babylonian Talmud. What connects them?",
       "external.googleAiMode": "Google AI Mode",
@@ -794,6 +796,7 @@ var I18N = (function () {
       "aiSettings.trustNote": "Une clé que vous ajoutez n'est enregistrée que dans votre propre navigateur (localStorage), et votre navigateur l'envoie directement au fournisseur choisi — elle n'est jamais envoyée au serveur de cette application.",
       "aiSettings.localModels": "Un modèle local (Ollama) fonctionne aussi ici — votre navigateur l'appelle directement. Lancez Ollama avec OLLAMA_ORIGINS autorisant ce site.",
 
+      "cross.tanakh": "Chercher aussi dans la Bible ↗",
       "external.copiedToast": "Question copiée — collez-la dans le chat qui s'ouvre",
       "external.questionIntro": "Voici des résultats de recherche dans le Talmud de Babylone. Qu'est-ce qui les relie ?",
       "external.googleAiMode": "Mode IA de Google",

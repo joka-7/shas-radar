@@ -36,4 +36,8 @@
   // Az Kavanu, the study tracker that links into this app: "done" is sent back to it. A fixed
   // address, never one taken from a link, so a crafted link cannot send the visitor elsewhere.
   window.KAVANU_BASE = "https://kavanu-yahad.vercel.app";
+
+  // Ot va-Ot, the Tanakh search that a search here can be carried over to. Fixed, like the
+  // address above, and for the same reason.
+  window.OT_VA_OT_BASE = "https://ot-va-ot.vercel.app";
 })();

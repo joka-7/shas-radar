@@ -1456,3 +1456,4 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .tour-nav { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .8rem; }
 .tour-nav span { color: var(--text-soft); font-size: .9rem; }
 .tour-nav .copy:disabled { opacity: .4; cursor: default; }
+.cross-app-row { margin: 0 0 .6rem; }

@@ -1280,9 +1280,27 @@
     return false;
   }
 
+  // The search's first term as a Tanakh search in Ot va-Ot (its #t= link runs a text search on
+  // arrival), opened in a new tab so this page and its results stay where they are.
+  function tanakhLink(query) {
+    var term = (query || "").split(/[,،;]/)[0].trim();
+    if (!term) return null;
+    var link = el("a", "copy cross-app", t(locale, "cross.tanakh"));
+    link.href = window.OT_VA_OT_BASE + "/#t=" + encodeURIComponent(term);
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    return link;
+  }
+
   function render(data, snapshot) {
     results.innerHTML = "";
     if (searchShowingSaved) results.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
+    var tanakh = tanakhLink(lastSearchQuery);
+    if (tanakh) {
+      var row = el("p", "cross-app-row");
+      row.appendChild(tanakh);
+      results.appendChild(row);
+    }
     // One selection, shared by reference between the connections section
     // and every card in every group (including cards from a later "show
     // more" page) -- a single source of truth for what's currently checked.
