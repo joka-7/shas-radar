@@ -679,11 +679,16 @@
     var countLabel = el("span", "group-count");
     head.appendChild(countLabel);
     section.appendChild(head);
+    section.appendChild(searchLinks(group.query));
 
+    var prefixTag = null;
     if (group.prefixTotal > 0) {
       var breakdown = el("p", "group-breakdown");
       var exactSpan = el("span", "tag-exact", t(locale, "matchKind.exactTag", { n: I18N.formatNumber(locale, group.exactTotal) }));
-      var prefixSpan = el("span", "tag-prefix", t(locale, "matchKind.withPrefixTag", { n: I18N.formatNumber(locale, group.prefixTotal) }));
+      var prefixSpan = el("button", "tag-prefix tag-link", t(locale, "matchKind.withPrefixTag", { n: I18N.formatNumber(locale, group.prefixTotal) }));
+      prefixSpan.type = "button";
+      prefixSpan.addEventListener("click", openPrefixResults);
+      prefixTag = prefixSpan;
       breakdown.appendChild(exactSpan);
       breakdown.appendChild(document.createTextNode(" · "));
       breakdown.appendChild(prefixSpan);
@@ -700,20 +705,84 @@
     var kindSoFar = { last: null };
     appendResults(list, group.results, kindSoFar, group.query, selection);
 
-    var shownCount = group.results.length;
+    var shownCount = group.results.length; // in the main list
+    var prefixShown = 0; // in the with-a-prefix list that its tag opens
+    var scope = { limit: group.total }; // how far the main list may run
+    var prefixSection = null;
+    var moreWrap = null;
 
     function updateCountLabel() {
-      countLabel.textContent = shownCount < group.total
-        ? t(locale, "result.showingOf", { shown: I18N.formatNumber(locale, shownCount), totalPhrase: plural(locale, "result.total", group.total) })
+      var shown = shownCount + prefixShown;
+      countLabel.textContent = shown < group.total
+        ? t(locale, "result.showingOf", { shown: I18N.formatNumber(locale, shown), totalPhrase: plural(locale, "result.total", group.total) })
         : plural(locale, "result.total", group.total);
     }
     updateCountLabel();
 
     if (shownCount < group.total) {
-      section.appendChild(moreButton(group, snapshot, list, kindSoFar, selection, {
+      moreWrap = moreButton(group, snapshot, list, kindSoFar, selection, {
         get shownCount() { return shownCount; },
+        get limit() { return scope.limit; },
         addShown: function (n) { shownCount += n; updateCountLabel(); },
-      }));
+      });
+      section.appendChild(moreWrap);
+    }
+
+    // The tag of the matches with a prefix letter jumps to them. They come after every exact match,
+    // which can be thousands of cards away, so they open as a list of their own below, from where
+    // they start, and the main list stops short of them.
+    function openPrefixResults() {
+      var existing = prefixSection || list.querySelector(".group-subheading");
+      if (existing) {
+        existing.scrollIntoView({ block: "start", behavior: "smooth" });
+        return;
+      }
+      prefixTag.disabled = true;
+      loadPage(group, snapshot, group.exactTotal, PAGE_SIZE).then(function (page) {
+        scope.limit = group.exactTotal;
+        if (moreWrap) moreWrap.refresh();
+        prefixSection = el("div", "group-prefix");
+        prefixSection.appendChild(el("h4", "group-subheading", t(locale, "matchKind.withPrefix")));
+        var prefixList = el("div", "group-results");
+        prefixSection.appendChild(prefixList);
+        appendResults(prefixList, page.results, { last: "withPrefix" }, group.query, selection);
+        prefixShown += page.results.length;
+        updateCountLabel();
+        if (prefixShown < group.prefixTotal) prefixSection.appendChild(prefixMoreButton(prefixList));
+        section.appendChild(prefixSection);
+        prefixSection.scrollIntoView({ block: "start", behavior: "smooth" });
+      }).catch(function () {
+        prefixTag.disabled = false;
+        toast(t(locale, "more.error"));
+      });
+    }
+
+    function prefixMoreButton(prefixList) {
+      var wrap = el("div", "more-wrap");
+      var button = el("button", "more");
+      button.type = "button";
+      wrap.appendChild(button);
+      function remaining() { return group.prefixTotal - prefixShown; }
+      function setLabel() {
+        button.disabled = false;
+        button.textContent = t(locale, "more.button", { n: I18N.formatNumber(locale, Math.min(PAGE_SIZE, remaining())) });
+      }
+      setLabel();
+      button.addEventListener("click", function () {
+        button.disabled = true;
+        button.textContent = t(locale, "more.loading");
+        loadPage(group, snapshot, group.exactTotal + prefixShown, Math.min(PAGE_SIZE, remaining())).then(function (page) {
+          appendResults(prefixList, page.results, { last: "withPrefix" }, group.query, selection);
+          prefixShown += page.results.length;
+          updateCountLabel();
+          if (remaining() <= 0) wrap.remove();
+          else setLabel();
+        }).catch(function () {
+          button.disabled = false;
+          button.textContent = t(locale, "more.error");
+        });
+      });
+      return wrap;
     }
 
     return section;
@@ -741,6 +810,22 @@
   // growing `offset` and appends the next page, rather than being stuck
   // with whatever the original search's `limit` capped at -- a common word
   // like אביי or רבא has thousands of hits, far past any first page.
+  // One page of a single term's matches from `offset`, as the group the server answers with.
+  function loadPage(group, snapshot, offset, limit) {
+    var params = new URLSearchParams({
+      q: group.query,
+      before: String(snapshot.before),
+      after: String(snapshot.after),
+      offset: String(offset),
+      limit: String(limit),
+    });
+    if (snapshot.tractate) params.set("tractate", snapshot.tractate);
+    if (snapshot.book) params.set("book", snapshot.book);
+    return apiFetch("/api/search?" + params.toString())
+      .then(function (response) { return response.json(); })
+      .then(function (data) { return data.groups[0]; });
+  }
+
   function moreButton(group, snapshot, list, kindSoFar, selection, state) {
     var wrap = el("div", "more-wrap");
     var button = el("button", "more");
@@ -748,7 +833,7 @@
     wrap.appendChild(button);
 
     function remaining() {
-      return group.total - state.shownCount;
+      return state.limit - state.shownCount;
     }
     function setLabel() {
       button.disabled = false;
@@ -756,31 +841,20 @@
     }
     setLabel();
 
+    // After the main list has been cut short (the matches with a prefix opened below it).
+    wrap.refresh = function () {
+      if (remaining() <= 0) wrap.remove();
+      else setLabel();
+    };
+
     button.addEventListener("click", function () {
       button.disabled = true;
       button.textContent = t(locale, "more.loading");
-
-      var params = new URLSearchParams({
-        q: group.query,
-        before: String(snapshot.before),
-        after: String(snapshot.after),
-        offset: String(state.shownCount),
-        limit: String(PAGE_SIZE),
-      });
-      if (snapshot.tractate) params.set("tractate", snapshot.tractate);
-      if (snapshot.book) params.set("book", snapshot.book);
-
-      apiFetch("/api/search?" + params.toString())
-        .then(function (response) { return response.json(); })
-        .then(function (data) {
-          var page = data.groups[0];
+      loadPage(group, snapshot, state.shownCount, Math.min(PAGE_SIZE, remaining()))
+        .then(function (page) {
           appendResults(list, page.results, kindSoFar, group.query, selection);
           state.addShown(page.results.length);
-          if (remaining() <= 0) {
-            wrap.remove();
-          } else {
-            setLabel();
-          }
+          wrap.refresh();
         })
         .catch(function () {
           button.disabled = false;
@@ -1359,7 +1433,6 @@
   function render(data, snapshot) {
     results.innerHTML = "";
     if (searchShowingSaved) results.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
-    results.appendChild(searchLinks(lastSearchQuery));
     // One selection, shared by reference between the connections section
     // and every card in every group (including cards from a later "show
     // more" page) -- a single source of truth for what's currently checked.
