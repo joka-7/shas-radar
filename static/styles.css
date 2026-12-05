@@ -1290,29 +1290,16 @@ body {
 .reader-page .attribution { margin-top: .8rem; font-size: .85em; color: var(--text-faint); }
 .reader-page .copy { display: inline-flex; margin-top: .6rem; text-decoration: none; }
 
-/* צורת הדף: the Gemara and Rashi as plain running text, the way the print has
-   them, side by side at every width. On a narrow phone the two columns are
-   wider than the screen, so the page scrolls sideways to reach Rashi (and the
-   hint, shown only then, suggests turning the phone). Rashi sits on the inner margin, which is the
-   side of the Gemara toward the spine, and Tosafot on the outer one, so they swap sides between amud a
-   and amud b. */
+/* צורת הדף: drawn by daf-renderer at a fixed width of 600-900px, so on a narrow phone the page
+   is wider than the screen and scrolls sideways (the hint, shown only then, suggests turning the
+   phone). */
 .daf-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; direction: rtl; } /* the page is Hebrew whatever the UI language, and the scroll code relies on it */
-.daf { display: grid; gap: 1.25rem; direction: rtl; }
-.daf { align-items: start; }
-.daf-side-before { order: -1; }
-.daf-side-after { order: 1; }
-.daf-before-0.daf-after-1 { grid-template-columns: minmax(16rem, 1.25fr) minmax(14rem, 1fr); min-width: 32rem; }
-.daf-before-1.daf-after-0 { grid-template-columns: minmax(14rem, 1fr) minmax(16rem, 1.25fr); min-width: 32rem; }
-.daf-before-1.daf-after-1 { grid-template-columns: minmax(14rem, 1fr) minmax(16rem, 1.25fr) minmax(14rem, 1fr); min-width: 46rem; }
-.daf-gemara, .daf-commentary-text {
-  margin: 0;
-  font-family: var(--font-verse);
-  text-align: justify;
-  hyphens: none;
-}
-.daf-gemara { font-size: 1.3rem; line-height: 1.75; }
-.daf-commentary-text { font-size: .98rem; line-height: 1.65; color: var(--text-soft); }
-.daf-commentary .attribution { margin-top: .6rem; }
+/* The renderer places its columns absolutely; without a positioned parent they escape the scroller and widen the whole page. */
+.daf { position: relative; }
+/* The fonts daf-renderer sets the page in: its own names, Vilna for the Gemara and Rashi for both
+   commentaries (the print sets Tosafot in Rashi script too). SIL OFL, see static/vendor/daf-renderer. */
+@font-face { font-family: Vilna; src: url("/vendor/daf-renderer/Mekorot-Vilna.ttf"); font-display: block; }
+@font-face { font-family: Rashi; src: url("/vendor/daf-renderer/Mekorot-Rashi.ttf"); font-display: block; }
 .daf-hint { margin: 0 0 .6rem; font-size: .85rem; color: var(--text-faint); }
 
 /* --- Daf Yomi calendar ----------------------------------------------------- */
