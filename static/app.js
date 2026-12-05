@@ -679,6 +679,7 @@
     var countLabel = el("span", "group-count");
     head.appendChild(countLabel);
     section.appendChild(head);
+    section.appendChild(searchLinks(group.query));
 
     if (group.prefixTotal > 0) {
       var breakdown = el("p", "group-breakdown");
@@ -1359,7 +1360,6 @@
   function render(data, snapshot) {
     results.innerHTML = "";
     if (searchShowingSaved) results.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
-    results.appendChild(searchLinks(lastSearchQuery));
     // One selection, shared by reference between the connections section
     // and every card in every group (including cards from a later "show
     // more" page) -- a single source of truth for what's currently checked.
