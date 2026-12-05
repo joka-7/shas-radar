@@ -41,6 +41,33 @@
   var langSwitch = document.getElementById("lang-switch");
   var installBtn = document.getElementById("install-btn");
   var settingsBtn = document.getElementById("settings-btn");
+
+  // A menu of the other apps in the header, one tap from anywhere. It copies the list in the
+  // settings dialog each time it opens, so the apps and their translated names live in one place.
+  (function wireAppSwitcher() {
+    var button = document.getElementById("apps-btn");
+    var menu = document.getElementById("apps-menu");
+    function close() {
+      menu.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+    }
+    button.addEventListener("click", function () {
+      if (!menu.hidden) { close(); return; }
+      var list = menu.querySelector("ul");
+      list.textContent = "";
+      document.querySelectorAll("#settings-apps li").forEach(function (item) {
+        if (!menu.contains(item)) list.appendChild(item.cloneNode(true));
+      });
+      menu.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+    });
+    document.addEventListener("click", function (event) {
+      if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) close();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !menu.hidden) { close(); button.focus(); }
+    });
+  })();
   var aiDialog = document.getElementById("ai-settings-dialog");
 
   var before = 5;
@@ -1280,27 +1307,34 @@
     return false;
   }
 
-  // The search's first term as a Tanakh search in Ot va-Ot (its #t= link runs a text search on
-  // arrival), opened in a new tab so this page and its results stay where they are.
-  function tanakhLink(query) {
+  // The search's first term, carried to another study app in a new tab so this page and its
+  // results stay where they are. Each target's own address (config.js) takes a #q= or #t= link
+  // that runs the search on arrival.
+  function crossAppLinks(query, targets) {
     var term = (query || "").split(/[,،;]/)[0].trim();
-    if (!term) return null;
-    var link = el("a", "copy cross-app", t(locale, "cross.tanakh"));
-    link.href = window.OT_VA_OT_BASE + "/#t=" + encodeURIComponent(term);
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    return link;
+    var row = el("p", "cross-app-row");
+    if (!term) return row;
+    targets.forEach(function (target) {
+      var link = el("a", "copy cross-app", t(locale, target.label));
+      link.href = target.base + target.hash + encodeURIComponent(term);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      row.appendChild(link);
+    });
+    return row;
+  }
+
+  function searchLinks(query) {
+    return crossAppLinks(query, [
+      { base: window.OT_VA_OT_BASE, hash: "/#t=", label: "cross.tanakh" },
+      { base: window.HELECH_BASE, hash: "/#q=", label: "cross.halakha" },
+    ]);
   }
 
   function render(data, snapshot) {
     results.innerHTML = "";
     if (searchShowingSaved) results.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
-    var tanakh = tanakhLink(lastSearchQuery);
-    if (tanakh) {
-      var row = el("p", "cross-app-row");
-      row.appendChild(tanakh);
-      results.appendChild(row);
-    }
+    results.appendChild(searchLinks(lastSearchQuery));
     // One selection, shared by reference between the connections section
     // and every card in every group (including cards from a later "show
     // more" page) -- a single source of truth for what's currently checked.

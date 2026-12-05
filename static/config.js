@@ -40,4 +40,6 @@
   // Ot va-Ot, the Tanakh search that a search here can be carried over to. Fixed, like the
   // address above, and for the same reason.
   window.OT_VA_OT_BASE = "https://ot-va-ot.vercel.app";
+  // The halakhah and thought library, the other place a search here can be carried to.
+  window.HELECH_BASE = "https://helech-va-ruach.vercel.app";
 })();
