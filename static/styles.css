@@ -1488,3 +1488,8 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .cross-app-label { font-size: .85rem; color: var(--text-soft); }
 .cross-app { text-decoration: none; }
 .cross-app::after { content: " \2197"; }
+
+/* The count of matches with a prefix letter jumps to them. */
+button.tag-link { border: 0; font: inherit; cursor: pointer; }
+button.tag-link:hover { text-decoration: underline; }
+button.tag-link:disabled { cursor: progress; opacity: .7; }
