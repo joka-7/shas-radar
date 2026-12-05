@@ -11,8 +11,8 @@
     "format": "prettier --check ."
   },
   "dependencies": {
-    "modeldispatcher-browser-agent": "^0.6.7",
-    "modeldispatcher-react-ui": "^0.6.7",
+    "modeldispatcher-browser-agent": "^0.7.2",
+    "modeldispatcher-react-ui": "^0.7.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
