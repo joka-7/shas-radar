@@ -26,9 +26,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
-from .corpus import Corpus, Tractate
+from .corpus import Tractate
 from .hebrew import has_hebrew, has_marks, pointed_form, tokenize
 
 DEFAULT_LIMIT = 50
@@ -37,6 +37,20 @@ MAX_LIMIT = 200
 DEFAULT_CONTEXT = 5
 MIN_CONTEXT = 1
 MAX_CONTEXT = 50
+
+
+class SearchableCorpus(Protocol):
+    """What a search reads of a corpus: its book id and the tractates to scan.
+
+    A whole ``Corpus`` has it, and so does the ``CorpusView`` of a book that is searched one
+    tractate at a time.
+    """
+
+    @property
+    def book(self) -> str: ...
+
+    @property
+    def tractates(self) -> Sequence[Tractate]: ...
 
 
 @dataclass
@@ -102,7 +116,7 @@ def _pointing_agrees(
 
 
 def find_exact_word(
-    corpus: Corpus, word_norm: str, pointed: Sequence[str | None] = ()
+    corpus: SearchableCorpus, word_norm: str, pointed: Sequence[str | None] = ()
 ) -> list[Match]:
     return [
         Match(tractate=tr, start=pos, length=1, kind="exact")
@@ -113,7 +127,7 @@ def find_exact_word(
 
 
 def find_with_prefix(
-    corpus: Corpus, word_norm: str, pointed: Sequence[str | None] = ()
+    corpus: SearchableCorpus, word_norm: str, pointed: Sequence[str | None] = ()
 ) -> list[Match]:
     """Words that end with the query but aren't the query outright.
 
@@ -133,7 +147,7 @@ def find_with_prefix(
 
 
 def find_phrase(
-    corpus: Corpus, words_norm: tuple[str, ...], pointed: Sequence[str | None] = ()
+    corpus: SearchableCorpus, words_norm: tuple[str, ...], pointed: Sequence[str | None] = ()
 ) -> list[Match]:
     """Consecutive-word matches for a multi-word query, first word exact."""
     first, rest = words_norm[0], words_norm[1:]
@@ -151,7 +165,7 @@ def find_phrase(
 
 
 def find_phrase_with_prefix(
-    corpus: Corpus, words_norm: tuple[str, ...], pointed: Sequence[str | None] = ()
+    corpus: SearchableCorpus, words_norm: tuple[str, ...], pointed: Sequence[str | None] = ()
 ) -> list[Match]:
     """Phrase matches where the *first* word carries an attached prefix.
 
@@ -183,7 +197,9 @@ def find_phrase_with_prefix(
 # --- Proximity (bonus) -------------------------------------------------------
 
 
-def find_proximity(corpus: Corpus, word_a: str, word_b: str, within: int) -> list[dict[str, Any]]:
+def find_proximity(
+    corpus: SearchableCorpus, word_a: str, word_b: str, within: int
+) -> list[dict[str, Any]]:
     """Pairs of positions where ``word_a`` and ``word_b`` occur within
     ``within`` tokens of each other, in the same tractate, either order.
     """
@@ -203,7 +219,9 @@ def find_proximity(corpus: Corpus, word_a: str, word_b: str, within: int) -> lis
 # --- Context window (KWIC) ---------------------------------------------------
 
 
-def serialize_match(corpus: Corpus, match: Match, before: int, after: int) -> dict[str, Any]:
+def serialize_match(
+    corpus: SearchableCorpus, match: Match, before: int, after: int
+) -> dict[str, Any]:
     """Shape one match into a KWIC result: context, citation, deep link."""
     tr = match.tractate
     start, end = match.start, match.start + match.length
@@ -235,7 +253,7 @@ def serialize_match(corpus: Corpus, match: Match, before: int, after: int) -> di
 
 
 def search_one(
-    corpus: Corpus,
+    corpus: SearchableCorpus,
     query: Query,
     before: int,
     after: int,
@@ -283,7 +301,7 @@ def search_one(
 
 
 def search(
-    corpus: Corpus,
+    corpus: SearchableCorpus,
     queries: list[Query],
     before: int = DEFAULT_CONTEXT,
     after: int = DEFAULT_CONTEXT,

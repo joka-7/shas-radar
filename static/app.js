@@ -3507,82 +3507,140 @@
     return text;
   }
 
-  // צורת הדף: the Gemara without niqqud as one running text, and Rashi as
-  // another, laid out beside it (see .daf in styles.css).
-  // The hint is only true when the two columns are wider than the screen.
+  // צורת הדף: the Gemara without niqqud as one running text, with Rashi and Tosafot around
+  // it, laid out like the Vilna print by the vendored daf-renderer (static/vendor/daf-renderer).
+  // The hint is only true when the page is wider than the screen.
   function syncDafHint() {
     var scroller = readerPageEl.querySelector(".daf-scroll");
     var hint = readerPageEl.querySelector(".daf-hint");
     if (scroller && hint) hint.hidden = scroller.scrollWidth <= scroller.clientWidth + 1;
   }
 
-  // One commentary's column beside the Gemara: its comments run on as one text.
-  function printColumn(commentary, data, request) {
-    var column = hebrewSpan("div", "daf-commentary daf-commentary-" + commentary.id);
-    var text = hebrewSpan("p", "daf-commentary-text", t(locale, "commentary.loading"));
-    column.appendChild(text);
-    loadReaderCommentary(
-      commentary.id,
-      data,
-      request,
-      function (loaded) {
-        text.textContent = "";
-        if (!loaded.comments.length) {
-          text.textContent = commentaryText("commentary.none", commentary.id);
-        } else if (commentary.id === "rashi") {
-          // The page can be newer than the API (they deploy separately): an older
-          // server sends no `plain`, so fall back to the text as it is.
-          text.textContent = loaded.comments.map(function (comment) {
-            return typeof comment.plain === "string" ? comment.plain : comment.text;
-          }).filter(function (plain) { return plain.length > 0; }).join(" ");
-        } else {
-          loaded.comments.forEach(function (comment, index) {
-            if (index) text.appendChild(document.createTextNode(" "));
-            commentNodes(commentary, comment.text).forEach(function (node) { text.appendChild(node); });
-          });
-        }
-        if (loaded.license) {
-          column.appendChild(el("p", "attribution", commentaryText("commentary.credit", commentary.id, { license: loaded.license })));
-        }
-      },
-      function () { text.textContent = commentaryText("commentary.error", commentary.id); }
-    );
-    return column;
+  // The renderer takes HTML, so a column's text goes through DOM nodes first and is read
+  // back as markup: whatever the data holds is escaped, never parsed as tags.
+  function columnHtml(nodes) {
+    var holder = document.createElement("div");
+    nodes.forEach(function (node) { holder.appendChild(node); });
+    return holder.innerHTML;
+  }
+
+  function printColumnNodes(commentary, loaded) {
+    if (commentary.id === "rashi") {
+      // The page can be newer than the API (they deploy separately): an older
+      // server sends no `plain`, so fall back to the text as it is.
+      return [document.createTextNode(loaded.comments.map(function (comment) {
+        return typeof comment.plain === "string" ? comment.plain : comment.text;
+      }).filter(function (plain) { return plain.length > 0; }).join(" "))];
+    }
+    var nodes = [];
+    loaded.comments.forEach(function (comment, index) {
+      if (index) nodes.push(document.createTextNode(" "));
+      // As for Rashi, an older server sends no `plain`.
+      var text = typeof comment.plain === "string" ? comment.plain : comment.text;
+      commentNodes(commentary, text).forEach(function (node) { nodes.push(node); });
+    });
+    return nodes;
+  }
+
+  // The page is as wide as the reader, but never narrower than the renderer can lay out
+  // legibly: below that it scrolls sideways. The type grows with the page.
+  var DAF_MIN_WIDTH = 600;
+  var DAF_MAX_WIDTH = 900;
+
+  function dafWidth(scroller) {
+    return Math.min(Math.max(scroller.clientWidth, DAF_MIN_WIDTH), DAF_MAX_WIDTH);
+  }
+
+  function tenth(value) {
+    return Math.round(value * 10) / 10;
+  }
+
+  // What is on the page now, so a resize can draw it again at the new width.
+  var drawnDaf = null;
+
+  function drawDaf(scroller, data, columns) {
+    var width = dafWidth(scroller);
+    var scale = width / DAF_MIN_WIDTH;
+    // The renderer measures its text, so each drawing gets a fresh element.
+    var target = el("div", "daf");
+    if (drawnDaf && drawnDaf.target.parentNode === scroller) scroller.replaceChild(target, drawnDaf.target);
+    else scroller.appendChild(target);
+    drawnDaf = { target: target, scroller: scroller, data: data, columns: columns, width: width };
+    // With no commentary to wrap around it the renderer has no page to make (it reports an error), so
+    // the Gemara stands alone.
+    if (!columns.rashi && !columns.tosafot) {
+      target.appendChild(hebrewSpan("p", "daf-plain", data.plainSegments.join(" ")));
+      syncDafHint();
+      return;
+    }
+    var renderer = window.dafRenderer(target, {
+      contentWidth: width + "px",
+      fontFamily: { inner: "Rashi", outer: "Rashi", main: "Vilna" },
+      fontSize: { main: tenth(15 * scale) + "px", side: tenth(10.5 * scale) + "px" },
+      lineHeight: { main: tenth(17 * scale) + "px", side: tenth(14 * scale) + "px" },
+    });
+    renderer.render(columnHtml([document.createTextNode(data.plainSegments.join(" "))]), columns.rashi, columns.tosafot, data.amud);
+    syncDafHint();
+  }
+
+  var dafResizeTimer = null;
+
+  // Turning the phone changes the width the page is drawn at; the renderer does not redo that itself.
+  function redrawDafAfterResize() {
+    clearTimeout(dafResizeTimer);
+    dafResizeTimer = setTimeout(function () {
+      if (!drawnDaf || !drawnDaf.scroller.isConnected) return;
+      if (dafWidth(drawnDaf.scroller) !== drawnDaf.width) drawDaf(drawnDaf.scroller, drawnDaf.data, drawnDaf.columns);
+    }, 150);
   }
 
   function renderPrintLayout(data, request) {
-    var columns = chosenCommentaries().filter(function (commentary) {
+    var chosen = chosenCommentaries().filter(function (commentary) {
       return PRINTED_COLUMNS.indexOf(commentary.id) !== -1;
     });
     var wrapper = el("div", "daf-wrapper");
     var scroller = el("div", "daf-scroll");
-    // Rashi sits on the inner margin and Tosafot on the outer one, so they swap sides between amud a
-    // and amud b: on amud a Rashi is to the right of the Gemara and Tosafot to its left, on amud b
-    // the other way round. Sides are read right to left, the way the page runs.
-    var before = [];
-    var after = [];
-    columns.forEach(function (commentary) {
-      var toTheRight = (commentary.id === "rashi") === (data.amud === "a");
-      (toTheRight ? before : after).push(commentary);
-    });
-    var daf = el("div", "daf daf-before-" + before.length + " daf-after-" + after.length);
-    daf.appendChild(hebrewSpan("p", "daf-gemara", data.plainSegments.join(" ")));
-    scroller.appendChild(daf);
-    if (columns.length) {
-      var hint = el("p", "daf-hint", t(locale, "reader.rotateHint"));
-      hint.hidden = true; // shown by syncDafHint once the width is known
-      wrapper.appendChild(hint);
-    }
+    var hint = el("p", "daf-hint", t(locale, "reader.rotateHint"));
+    hint.hidden = true; // shown by syncDafHint once the page is drawn
+    wrapper.appendChild(hint);
     wrapper.appendChild(scroller);
-    before.forEach(function (commentary) {
-      var column = printColumn(commentary, data, request);
-      column.classList.add("daf-side-before");
-      daf.appendChild(column);
+    var columns = { rashi: "", tosafot: "" };
+    var notes = el("div", "daf-notes");
+    wrapper.appendChild(notes);
+    // The layout measures text, so it waits for the fonts. If they fail to load, the page is
+    // still drawn, in the fallback fonts, rather than left blank.
+    var fontsReady = Promise.all([document.fonts.load("1em Vilna"), document.fonts.load("1em Rashi")]).catch(function (err) {
+      console.warn("daf fonts did not load", err);
     });
-    after.forEach(function (commentary) {
-      var column = printColumn(commentary, data, request);
-      column.classList.add("daf-side-after");
-      daf.appendChild(column);
+    function draw() {
+      fontsReady.then(function () {
+        if (request !== readerRequest) return;
+        try {
+          drawDaf(scroller, data, columns);
+        } catch (err) {
+          notes.appendChild(el("p", "attribution", t(locale, "reader.error")));
+          throw err;
+        }
+      });
+    }
+    function columnLoaded(commentary, loaded) {
+      var comments = loaded ? loaded.comments : [];
+      columns[commentary.id] = loaded && comments.length ? columnHtml(printColumnNodes(commentary, loaded)) : "";
+      // A column that has nothing to show says so under the page, not in the typeset text.
+      if (!loaded) notes.appendChild(el("p", "attribution", commentaryText("commentary.error", commentary.id)));
+      else if (!comments.length) notes.appendChild(el("p", "attribution", commentaryText("commentary.none", commentary.id)));
+      else if (loaded.license) notes.appendChild(el("p", "attribution", commentaryText("commentary.credit", commentary.id, { license: loaded.license })));
+      draw();
+    }
+    draw(); // the Gemara at once; each commentary is drawn in as it arrives
+    chosen.forEach(function (commentary) {
+      loadReaderCommentary(
+        commentary.id,
+        data,
+        request,
+        function (loaded) { columnLoaded(commentary, loaded); },
+        function () { columnLoaded(commentary, null); }
+      );
     });
     return wrapper;
   }
@@ -3604,14 +3662,6 @@
     // A server that predates plainSegments gets the vocalized view, not a blank page.
     if (effectiveReaderView() === "page" && Array.isArray(data.plainSegments)) {
       readerPageEl.appendChild(renderPrintLayout(data, readerRequest));
-      // A column to the right of the Gemara is where a right-to-left scroller starts; scroll over to
-      // the Gemara so it is what you see first.
-      var scroller = readerPageEl.querySelector(".daf-scroll");
-      var gemara = scroller.querySelector(".daf-gemara");
-      if (scroller.querySelector(".daf-side-before")) {
-        scroller.scrollLeft += gemara.getBoundingClientRect().right - scroller.getBoundingClientRect().right;
-      }
-      syncDafHint();
     } else if (effectiveReaderView() === "steinsaltz") {
       readerPageEl.appendChild(renderSteinsaltz(data, readerRequest));
     } else {
@@ -4012,7 +4062,7 @@
   readerEl.addEventListener("touchstart", function (event) {
     var touch = event.touches[0];
     var single = event.touches.length === 1;
-    // Not over the page layout: there a sideways drag scrolls to the commentary columns.
+    // Not over the page layout: there a sideways drag scrolls the page.
     var plain = !pageLayoutShown() &&
       !event.target.closest("select, input, textarea, button, summary, a, details[open] .reader-saved-panel");
     readerSwipe = single && touch && plain ? { x: touch.clientX, y: touch.clientY, at: Date.now() } : null;
@@ -4039,6 +4089,7 @@
   });
 
   window.addEventListener("resize", syncDafHint);
+  window.addEventListener("resize", redrawDafAfterResize);
 
   readerViewGroup.addEventListener("click", function (event) {
     var button = event.target.closest("button");
