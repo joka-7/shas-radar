@@ -3435,7 +3435,9 @@
     var nodes = [];
     loaded.comments.forEach(function (comment, index) {
       if (index) nodes.push(document.createTextNode(" "));
-      commentNodes(commentary, comment.text).forEach(function (node) { nodes.push(node); });
+      // As for Rashi, an older server sends no `plain`.
+      var text = typeof comment.plain === "string" ? comment.plain : comment.text;
+      commentNodes(commentary, text).forEach(function (node) { nodes.push(node); });
     });
     return nodes;
   }

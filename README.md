@@ -175,10 +175,10 @@ Three views, chosen with the buttons above the page (the choice is remembered):
   The page is as wide as the reader, between 600 and 900 px; on a narrow phone it is wider than
   the screen, so it scrolls sideways and a hint suggests turning the phone. On amud a Rashi is
   to the right of the Gemara and Tosafot to its left; on amud b the other way round.
-  The Gemara and Rashi columns have no niqqud and none of the modern punctuation of
-  the William Davidson edition (comma, period, semicolon, `?`, `!` and dashes); the
-  colon, geresh and gershayim stay, because the print uses them. The Tosafot column
-  is the source's text as it is, so it keeps that punctuation. Rashi's opening words
+  All three columns have no niqqud and none of the modern punctuation of
+  the William Davidson edition (comma, period, semicolon, `?`, `!`, dashes, and the quotation
+  marks round a quoted verse or phrase); the colon, geresh and gershayim inside an
+  abbreviation (as in ע״ג) stay, because the print uses them. Rashi's opening words
   are not bold as in the print, since the data does not mark them, so they run on
   into the explanation. Steinsaltz is not shown in this view (it is a modern
   explanation, not part of the printed page).
