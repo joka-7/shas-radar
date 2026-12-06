@@ -1078,11 +1078,27 @@ body {
 .reader-controls .select { min-width: 0; }
 .reader-tractate { flex: 1 1 0; }
 .reader-daf { flex: 0 0 4.75rem; }
-.reader-views .seg { flex: 1 1 auto; }
+/* The five views, buttons and the PDF link alike. They wrap on a phone, each row filling its width;
+   the gaps show the group's line colour, which draws the dividers. */
+.reader-views .seg { flex: 1 1 auto; flex-wrap: wrap; gap: 1.5px; background: var(--line); }
 .reader-views { gap: .4rem; }
-.reader-views .seg button { padding: 0 .35rem; font-size: .8rem; }
-.reader-views .seg button[hidden] { display: none; }
-.reader-views .reader-print { font-size: .78rem; }
+.reader-views .seg > * {
+  flex: 1 1 5.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 .35rem;
+  border: 0;
+  background: var(--surface);
+  font: 600 .8rem var(--font);
+  color: var(--text-soft);
+  text-align: center;
+  text-decoration: none;
+}
+.reader-views .seg > [hidden] { display: none; }
+.reader-views .seg > a:hover { background: var(--surface-2); }
+.reader-views .seg > [aria-pressed="true"] { background: var(--seg-on-bg); color: var(--seg-on-text); }
 .reader-loading .reader-controls { opacity: .6; }
 .seg { display: flex; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
 .seg button {
@@ -1152,19 +1168,7 @@ body {
 .reader-commentary-option input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--accent); }
 .reader-commentary-option:has(input:disabled) { opacity: .5; cursor: default; }
 .reader-commentaries-hint { margin: .25rem .5rem .35rem; font-size: .8rem; color: var(--text-faint); }
-.reader-print {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font: 500 .9rem var(--font);
-  white-space: nowrap;
-  color: var(--accent-text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .reader-print[hidden] { display: none; }
-.reader-print::after { content: " \2197"; }
 /* A landscape phone: the header's tagline and padding would take a quarter of
    the height. (Not any short window: a desktop one keeps its tagline.) */
 @media (max-height: 500px) and (max-width: 950px) and (orientation: landscape) {
