@@ -1482,3 +1482,5 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 button.tag-link { border: 0; font: inherit; cursor: pointer; }
 button.tag-link:hover { text-decoration: underline; }
 button.tag-link:disabled { cursor: progress; opacity: .7; }
+
+.drive-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
