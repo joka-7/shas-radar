@@ -108,6 +108,7 @@ shas-radar/
 │   ├── calendar-bavli.json
 │   ├── calendar-mishnah.json
 │   ├── config.js
+│   ├── drive-sync.js
 │   ├── i18n.js
 │   ├── index.html
 │   ├── manifest.json

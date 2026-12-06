@@ -588,7 +588,7 @@
     }
     if (/^https:\/\//.test(data.sefariaUrl || "")) {
       var link = el("a", "copy", t(locale, "openInSefaria"));
-      link.href = data.sefariaUrl;
+      link.href = httpsUrl(data.sefariaUrl);
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       body.appendChild(link);
@@ -633,7 +633,7 @@
     foot.appendChild(copyButton(result));
     foot.appendChild(shareButton(result));
     var link = document.createElement("a");
-    link.href = result.sefariaUrl;
+    link.href = httpsUrl(result.sefariaUrl);
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.className = "copy";
@@ -977,6 +977,7 @@
   }
 
   function openAiSettings() {
+    if (drive) drive.preload();
     ensureModelPickerLoaded();
     if (typeof aiDialog.showModal === "function") {
       aiDialog.showModal();
@@ -1459,6 +1460,7 @@
   // --- Language switching ------------------------------------------------
 
   function applyStaticTranslations() {
+    if (drive) renderDrive(drive.state());
     document.documentElement.lang = locale;
     document.documentElement.dir = DIR[locale];
     document.title = t(locale, "doc.title");
@@ -2022,12 +2024,23 @@
     return savedRequest("readonly", function (store) { return store.getAll(); });
   }
 
+  // A link taken from a saved copy, which can come from Drive: only https addresses are followed.
+  function httpsUrl(url) {
+    return typeof url === "string" && /^https:\/\//i.test(url) ? url : "#";
+  }
+
   function savedPut(item) {
-    return savedRequest("readwrite", function (store) { return store.put(item); });
+    return savedRequest("readwrite", function (store) { return store.put(item); }).then(function (result) {
+      if (drive) drive.changed();
+      return result;
+    });
   }
 
   function savedDelete(id) {
-    return savedRequest("readwrite", function (store) { return store.delete(id); });
+    return savedRequest("readwrite", function (store) { return store.delete(id); }).then(function (result) {
+      if (drive) drive.changed();
+      return result;
+    });
   }
 
   function savedKey(data) {
@@ -2735,6 +2748,85 @@
     renderSavedList();
       if (typeof renderSearchSavedList === "function") renderSearchSavedList();
   });
+
+  // Drive content is untrusted: a saved item that came from there is checked and rebuilt from the
+  // fields this app reads, so nothing else in it is ever used.
+  function validSyncedItem(item) {
+    var bad = function () { throw new Error("not a saved item"); };
+    if (!item || typeof item !== "object" || typeof item.id !== "string" || item.id.length > 1200) bad();
+    if (typeof item.title !== "string" || !item.data || typeof item.data !== "object") bad();
+    if (item.kind === "daf") {
+      if (!item.data.tractate || typeof item.data.tractate.he !== "string") bad();
+      return {
+        id: item.id, kind: "daf", kept: true, savedAt: 0, title: item.title, data: item.data,
+        commentaries: item.commentaries && typeof item.commentaries === "object" ? item.commentaries : {},
+        commentaryList: Array.isArray(item.commentaryList) ? item.commentaryList : [],
+      };
+    }
+    if (item.kind === "search") {
+      if (typeof item.query !== "string") bad();
+      return {
+        id: item.id, kind: "search", kept: true, savedAt: 0, title: item.title, query: item.query, data: item.data,
+        snapshot: item.snapshot, answer: item.answer && typeof item.answer === "object" ? item.answer : null,
+      };
+    }
+    return bad();
+  }
+
+  var drive = null;
+  var driveSectionEl = document.getElementById("drive-section");
+  var driveStatusEl = document.getElementById("drive-status");
+  var driveButtons = {
+    connect: document.getElementById("drive-connect"),
+    sync: document.getElementById("drive-sync"),
+    disconnect: document.getElementById("drive-disconnect"),
+  };
+
+  function renderDrive(state) {
+    if (!driveStatusEl) return;
+    var key = "drive.status" + state.phase.charAt(0).toUpperCase() + state.phase.slice(1);
+    if (state.phase === "error") key = state.detail === "network" ? "drive.statusNetwork" : "drive.statusError";
+    var text = t(locale, key, { time: new Date(state.at).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }) });
+    if (state.skipped) text += " " + t(locale, "drive.statusSkipped", { n: state.skipped });
+    driveStatusEl.textContent = text;
+    var connected = state.phase !== "signedOut" && state.phase !== "off";
+    driveButtons.connect.hidden = state.phase !== "signedOut" && state.phase !== "needsSignIn";
+    driveButtons.connect.textContent = t(locale, state.phase === "needsSignIn" ? "drive.reconnect" : "drive.connect");
+    driveButtons.sync.hidden = !(state.phase === "synced" || state.phase === "syncing" || state.phase === "error");
+    driveButtons.sync.disabled = state.phase === "syncing";
+    driveButtons.disconnect.hidden = !connected;
+  }
+
+  drive = window.DriveSync.create({
+    clientId: window.GOOGLE_CLIENT_ID || "",
+    prefix: "shas-radar",
+    store: {
+      listKept: function () {
+        return savedAll().then(function (items) {
+          return items.filter(function (item) { return item.kept === true && !item.ahead && (item.kind === "daf" || item.kind === "search"); });
+        });
+      },
+      put: function (item) { return savedRequest("readwrite", function (store) { return store.put(item); }); },
+      remove: function (id) { return savedRequest("readwrite", function (store) { return store["delete"](id); }); },
+    },
+    validate: validSyncedItem,
+    onPulled: function () {
+      renderSavedList();
+      if (typeof renderSearchSavedList === "function") renderSearchSavedList();
+    },
+  });
+  if (drive.configured) {
+    driveSectionEl.hidden = false;
+    drive.onStatus(renderDrive);
+    renderDrive(drive.state());
+    driveButtons.connect.addEventListener("click", function () { drive.connect(); });
+    driveButtons.sync.addEventListener("click", function () { drive.syncNow(); });
+    driveButtons.disconnect.addEventListener("click", function () { drive.disconnect(); });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") drive.refreshIfStale();
+    });
+    drive.resume();
+  }
 
   function fillSavedPanel(panel, items, kind, open, refresh) {
     panel.textContent = "";
@@ -3661,7 +3753,7 @@
     }
     if (/^https:\/\//.test(data.sefariaUrl || "")) {
       var link = el("a", "copy", t(locale, "openInSefaria"));
-      link.href = data.sefariaUrl;
+      link.href = httpsUrl(data.sefariaUrl);
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       readerPageEl.appendChild(link);
