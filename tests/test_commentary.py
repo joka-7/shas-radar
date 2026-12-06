@@ -192,6 +192,17 @@ class TestTosafotOnPage:
         )
         assert page.as_dict()["license"] == license
 
+    def test_json_carries_the_text_as_the_print_has_it_and_steinsaltz_does_not(self):
+        tosafot = stored_commentary_on_page(
+            library, commentary_stores, "tosafot", "bavli", BERAKHOT, 2, 0
+        ).as_dict()["comments"]
+        steinsaltz = stored_commentary_on_page(
+            library, commentary_stores, "steinsaltz", "bavli", BERAKHOT, 2, 0
+        ).as_dict()["comments"]
+        assert all(c["plain"] == printed_text(c["text"]) for c in tosafot)
+        assert any(c["plain"] != c["text"] for c in tosafot)  # a period or a dash really goes
+        assert all("plain" not in c for c in steinsaltz)
+
     def test_a_tractate_it_does_not_cover_has_no_comments(self):
         page = stored_commentary_on_page(
             library, commentary_stores, "tosafot", "bavli", "תמיד", 26, 0
