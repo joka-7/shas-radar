@@ -1078,12 +1078,13 @@ body {
 .reader-controls .select { min-width: 0; }
 .reader-tractate { flex: 1 1 0; }
 .reader-daf { flex: 0 0 4.75rem; }
-/* The five views, buttons and the PDF link alike. They wrap on a phone, each row filling its width;
-   the gaps show the group's line colour, which draws the dividers. */
-.reader-views .seg { flex: 1 1 auto; flex-wrap: wrap; gap: 1.5px; background: var(--line); }
+/* The five views, buttons and the PDF link alike, in one row even on a phone, where a label that does
+   not fit breaks onto a second line; the gaps show the group's line colour, which draws the dividers. */
+.reader-views .seg { flex: 1 1 auto; gap: 1.5px; background: var(--line); }
 .reader-views { gap: .4rem; }
 .reader-views .seg > * {
-  flex: 1 1 5.5rem;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1091,11 +1092,14 @@ body {
   padding: 0 .35rem;
   border: 0;
   background: var(--surface);
-  font: 600 .8rem var(--font);
+  font: 600 .8rem/1.2 var(--font);
   color: var(--text-soft);
   text-align: center;
   text-decoration: none;
 }
+@media (max-width: 480px) { .reader-views .seg > * { padding: 0 .2rem; font-size: .72rem; } }
+/* The PDF opens elsewhere, so it keeps the arrow it had. */
+.reader-print::after { content: "\00a0\2197"; }
 .reader-views .seg > [hidden] { display: none; }
 .reader-views .seg > a:hover { background: var(--surface-2); }
 .reader-views .seg > [aria-pressed="true"] { background: var(--seg-on-bg); color: var(--seg-on-text); }
