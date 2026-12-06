@@ -1484,3 +1484,16 @@ button.tag-link:hover { text-decoration: underline; }
 button.tag-link:disabled { cursor: progress; opacity: .7; }
 
 .drive-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+
+/* Sync needs signing in again: a dot on the settings button, where the sign-in button is. */
+.settings-btn.needs-attention::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e5484d;
+  border: 2px solid #fff;
+}
