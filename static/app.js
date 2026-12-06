@@ -2913,10 +2913,11 @@
   // "vocalized": the text with niqqud, one paragraph at a time, the commentaries under it.
   // "page": צורת הדף -- plain running text with Rashi and Tosafot beside it, as in the print.
   // "steinsaltz": Steinsaltz's commentary alone.
+  // "scan": the scanned Vilna page itself, as an image.
   function loadReaderView() {
     try {
       var saved = localStorage.getItem(READER_VIEW_KEY);
-      return saved === "page" || saved === "steinsaltz" ? saved : "vocalized";
+      return saved === "page" || saved === "steinsaltz" || saved === "scan" ? saved : "vocalized";
     } catch (err) {
       return "vocalized";
     }
@@ -3204,7 +3205,8 @@
     // The Steinsaltz view shows his commentary alone, so there is nothing to tick. The
     // Mishnah has no such view or page layout.
     var mishnah = isMishnahPosition(readerPosition);
-    readerCommentariesEl.hidden = !list.length || (!mishnah && effectiveReaderView() === "steinsaltz");
+    readerCommentariesEl.hidden =
+      !list.length || (!mishnah && ["steinsaltz", "scan"].indexOf(effectiveReaderView()) !== -1);
     readerCommentariesPanel.textContent = "";
     // The page layout is the printed page, which has Rashi and Tosafot and no other commentary.
     var printed = !mishnah && effectiveReaderView() === "page";
@@ -3545,6 +3547,43 @@
     return wrapper;
   }
 
+  // The Vilna page as the Romm press printed it (1880-86), a public-domain scan that Sefaria serves
+  // (the file is named after the tractate's English name, as in /api/manuscripts). The address is built
+  // only from a name of letters and spaces, a number and a side, on a fixed host. Niddah has no scan,
+  // and a page can lack one: the image then gives way to a message.
+  var SCAN_BASE = "https://manuscripts.sefaria.org/vilna-romm/";
+
+  function scanUrl(data) {
+    var name = data.tractate.en;
+    if (!/^[A-Za-z ]+$/.test(name) || !/^[ab]$/.test(data.amud) || !Number.isInteger(data.daf)) return null;
+    return SCAN_BASE + name.replace(/ /g, "_") + "_" + data.daf + data.amud + ".jpg";
+  }
+
+  function renderScan(data) {
+    var wrapper = el("div", "reader-scan");
+    var url = scanUrl(data);
+    if (!url) {
+      wrapper.appendChild(el("p", "attribution", t(locale, "reader.scanMissing")));
+      return wrapper;
+    }
+    var image = document.createElement("img");
+    image.alt = t(locale, "reader.scanAlt", { citation: data.citation });
+    image.loading = "lazy";
+    image.addEventListener("error", function () {
+      wrapper.textContent = "";
+      wrapper.appendChild(el("p", "attribution", t(locale, "reader.scanMissing")));
+    });
+    image.src = url;
+    var link = el("a", "reader-scan-link");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.appendChild(image);
+    wrapper.appendChild(link);
+    wrapper.appendChild(el("p", "attribution", t(locale, "reader.scanCredit")));
+    return wrapper;
+  }
+
   function renderReaderPage(data) {
     if (isMishnahData(data)) return renderMishnahPage(data);
     readerPageEl.textContent = "";
@@ -3564,6 +3603,8 @@
       readerPageEl.appendChild(renderPrintLayout(data, readerRequest));
     } else if (effectiveReaderView() === "steinsaltz") {
       readerPageEl.appendChild(renderSteinsaltz(data, readerRequest));
+    } else if (effectiveReaderView() === "scan") {
+      readerPageEl.appendChild(renderScan(data));
     } else {
       readerPageEl.appendChild(renderParagraphs(data, readerRequest));
     }

@@ -166,8 +166,14 @@ Three views, chosen with the buttons above the page (the choice is remembered):
   a neighbouring paragraph.
 - **Steinsaltz**: Steinsaltz's commentary alone, a paragraph at a time with the
   Gemara words he quotes in bold; the Gemara text itself is not repeated, and the
-  dropdown is hidden. It is the third button, beside the other two and the PDF link, and appears only where
+  dropdown is hidden. It is the last button, beside the others and the PDF link, and appears only where
   the server has Steinsaltz.
+- **הדפוס** (the scan): the page as the Romm press printed it in Vilna (1880–86), as an image from
+  `manuscripts.sefaria.org/vilna-romm/` (the National Library of Israel's scan, which it records as
+  public domain, served by Sefaria; the address is built in `scanUrl` in `static/app.js`). Tapping
+  the image opens it full size; the dropdown is hidden. Niddah has no scan, and a page without one
+  shows a message instead (the PDF link stays). The image is the one place the page loads from a
+  host other than this app's.
 - **ללא ניקוד** (the page layout, צורת הדף): the Gemara
   without niqqud as one running text in the middle, with Rashi and, if ticked, Tosafot wrapped
   around it the way the Vilna print sets them, drawn by the vendored
