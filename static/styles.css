@@ -1078,11 +1078,31 @@ body {
 .reader-controls .select { min-width: 0; }
 .reader-tractate { flex: 1 1 0; }
 .reader-daf { flex: 0 0 4.75rem; }
-.reader-views .seg { flex: 1 1 auto; }
+/* The five views, buttons and the PDF link alike, in one row even on a phone, where a label that does
+   not fit breaks onto a second line; the gaps show the group's line colour, which draws the dividers. */
+.reader-views .seg { flex: 1 1 auto; gap: 1.5px; background: var(--line); }
 .reader-views { gap: .4rem; }
-.reader-views .seg button { padding: 0 .35rem; font-size: .8rem; }
-.reader-views .seg button[hidden] { display: none; }
-.reader-views .reader-print { font-size: .78rem; }
+.reader-views .seg > * {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 .35rem;
+  border: 0;
+  background: var(--surface);
+  font: 600 .8rem/1.2 var(--font);
+  color: var(--text-soft);
+  text-align: center;
+  text-decoration: none;
+  white-space: pre-line; /* the labels break where their text does: the name above, what is in brackets below */
+}
+@media (max-width: 480px) { .reader-views .seg > * { padding: 0 .2rem; font-size: .72rem; } }
+@media (max-width: 360px) { .reader-views .seg > * { font-size: .66rem; } }
+.reader-views .seg > [hidden] { display: none; }
+.reader-views .seg > a:hover { background: var(--surface-2); }
+.reader-views .seg > [aria-pressed="true"] { background: var(--seg-on-bg); color: var(--seg-on-text); }
 .reader-loading .reader-controls { opacity: .6; }
 .seg { display: flex; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
 .seg button {
@@ -1152,19 +1172,7 @@ body {
 .reader-commentary-option input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--accent); }
 .reader-commentary-option:has(input:disabled) { opacity: .5; cursor: default; }
 .reader-commentaries-hint { margin: .25rem .5rem .35rem; font-size: .8rem; color: var(--text-faint); }
-.reader-print {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font: 500 .9rem var(--font);
-  white-space: nowrap;
-  color: var(--accent-text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .reader-print[hidden] { display: none; }
-.reader-print::after { content: " \2197"; }
 /* A landscape phone: the header's tagline and padding would take a quarter of
    the height. (Not any short window: a desktop one keeps its tagline.) */
 @media (max-height: 500px) and (max-width: 950px) and (orientation: landscape) {
@@ -1274,29 +1282,20 @@ body {
 .reader-page .attribution { margin-top: .8rem; font-size: .85em; color: var(--text-faint); }
 .reader-page .copy { display: inline-flex; margin-top: .6rem; text-decoration: none; }
 
-/* צורת הדף: the Gemara and Rashi as plain running text, the way the print has
-   them, side by side at every width. On a narrow phone the two columns are
-   wider than the screen, so the page scrolls sideways to reach Rashi (and the
-   hint, shown only then, suggests turning the phone). Rashi sits on the inner margin, which is the
-   side of the Gemara toward the spine, and Tosafot on the outer one, so they swap sides between amud a
-   and amud b. */
+/* צורת הדף: drawn by daf-renderer at a fixed width of 600-900px, so on a narrow phone the page
+   is wider than the screen and scrolls sideways (the hint, shown only then, suggests turning the
+   phone). */
 .daf-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; direction: rtl; } /* the page is Hebrew whatever the UI language, and the scroll code relies on it */
-.daf { display: grid; gap: 1.25rem; direction: rtl; }
-.daf { align-items: start; }
-.daf-side-before { order: -1; }
-.daf-side-after { order: 1; }
-.daf-before-0.daf-after-1 { grid-template-columns: minmax(16rem, 1.25fr) minmax(14rem, 1fr); min-width: 32rem; }
-.daf-before-1.daf-after-0 { grid-template-columns: minmax(14rem, 1fr) minmax(16rem, 1.25fr); min-width: 32rem; }
-.daf-before-1.daf-after-1 { grid-template-columns: minmax(14rem, 1fr) minmax(16rem, 1.25fr) minmax(14rem, 1fr); min-width: 46rem; }
-.daf-gemara, .daf-commentary-text {
-  margin: 0;
-  font-family: var(--font-verse);
-  text-align: justify;
-  hyphens: none;
-}
-.daf-gemara { font-size: 1.3rem; line-height: 1.75; }
-.daf-commentary-text { font-size: .98rem; line-height: 1.65; color: var(--text-soft); }
-.daf-commentary .attribution { margin-top: .6rem; }
+/* The renderer places its columns absolutely; without a positioned parent they escape the scroller and widen the whole page. */
+.daf { position: relative; }
+.daf-plain { margin: 0; font-family: Vilna, var(--font-verse); font-size: 1.15rem; line-height: 1.8; text-align: justify; hyphens: none; }
+/* The fonts daf-renderer sets the page in: its own names, Vilna for the Gemara and Rashi for both
+   commentaries (the print sets Tosafot in Rashi script too). SIL OFL, see static/vendor/daf-renderer. */
+@font-face { font-family: Vilna; src: url("/vendor/daf-renderer/Mekorot-Vilna.ttf"); font-display: block; }
+@font-face { font-family: Rashi; src: url("/vendor/daf-renderer/Mekorot-Rashi.ttf"); font-display: block; }
+.reader-scan { text-align: center; }
+.reader-scan-link { display: block; }
+.reader-scan img { display: block; width: 100%; max-width: 900px; height: auto; margin: 0 auto; border-radius: 4px; }
 .daf-hint { margin: 0 0 .6rem; font-size: .85rem; color: var(--text-faint); }
 
 /* --- Daf Yomi calendar ----------------------------------------------------- */

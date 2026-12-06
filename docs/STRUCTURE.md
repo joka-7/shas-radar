@@ -99,6 +99,13 @@ shas-radar/
 │   │   ├── 4.webp
 │   │   └── 5.webp
 │   ├── vendor/
+│   │   ├── daf-renderer/
+│   │   │   ├── LICENSE-daf-renderer
+│   │   │   ├── Mekorot-Rashi.ttf
+│   │   │   ├── Mekorot-Vilna.ttf
+│   │   │   ├── OFL-mekorot.txt
+│   │   │   ├── README.md             # daf-renderer (vendored)
+│   │   │   └── daf-renderer.umd.js
 │   │   └── model-picker/
 │   │       ├── browser-ai.js
 │   │       ├── chunk-config.js

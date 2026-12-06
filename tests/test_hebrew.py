@@ -55,6 +55,11 @@ class TestPrintedText:
             ("רבי — אומר - כך", "רבי אומר כך"),  # em dash and a spaced hyphen
             ("סימן ו-ט א - ב", "סימן ו-ט א ב"),  # a range keeps its hyphen, a spaced one goes
             ("אמר רבא:", "אמר רבא:"),  # the colon is the print's own
+            ("ומאי ״וטהר״ טהר", "ומאי וטהר טהר"),  # quotation marks round a quoted phrase go
+            ("דכתיב: ״וכי ינצו אנשים״ ואמר", "דכתיב: וכי ינצו אנשים ואמר"),  # the colon stays
+            ('כדכתיב "בשכבך ובקומך" אמר', "כדכתיב בשכבך ובקומך אמר"),  # ASCII quotes too
+            ("וגו׳״ ואמר", "וגו׳ ואמר"),  # a closing quote after a geresh
+            ('ע״ג ור"ג אמרו', 'ע״ג ור"ג אמרו'),  # gershayim inside an abbreviation stay
             ("רש״י אמר ר׳ יוסי", "רש״י אמר ר׳ יוסי"),  # gershayim and geresh
             ("אשר־אמר (דף ג) [כך]", "אשר־אמר (דף ג) [כך]"),  # maqaf, parentheses, brackets
             (

@@ -128,6 +128,10 @@ def commentary_on_page(
     )
 
 
+# The display-only commentaries that the page layout (צורת הדף) sets in a column.
+_PRINTED_PAGE_COMMENTARIES = frozenset({"tosafot"})
+
+
 @dataclass(frozen=True)
 class StoredPageCommentary:
     """A display-only commentary's comments on one page.
@@ -143,6 +147,14 @@ class StoredPageCommentary:
     comments: list[Comment]
     aligned: bool
 
+    def _comment_json(self, comment: Comment) -> dict[str, Any]:
+        body: dict[str, Any] = {"ref": list(comment.ref), "text": comment.text, "sefariaUrl": None}
+        # Tosafot is set on the printed page beside the Gemara, so it also comes as the print
+        # has it. Steinsaltz is a modern explanation and is only ever shown as written.
+        if self.commentary.id in _PRINTED_PAGE_COMMENTARIES:
+            body["plain"] = printed_text(comment.text)
+        return body
+
     def as_dict(self) -> dict[str, Any]:
         """The JSON shape of ``GET /api/commentary`` for a display-only commentary."""
         return {
@@ -154,9 +166,7 @@ class StoredPageCommentary:
             "sefariaUrl": None,
             "license": self.tractate.license if self.tractate else None,
             "aligned": self.aligned,
-            "comments": [
-                {"ref": list(c.ref), "text": c.text, "sefariaUrl": None} for c in self.comments
-            ],
+            "comments": [self._comment_json(c) for c in self.comments],
         }
 
 

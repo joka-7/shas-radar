@@ -141,9 +141,9 @@ cannot be placed under a mishna. The Mishnah's ticks are kept apart from the Bav
 The **Read** tab opens one page of the Bavli (a daf side) to read straight
 through: pick a tractate, daf and side, or step with the previous/next page
 buttons, the left and right arrow keys (toward the button: with Hebrew, left is next), or a swipe (as a
-book turns: with Hebrew, swiping right is next; not while typing, choosing, with a dialog open, or selecting text, and not over the page layout, where a sideways drag scrolls to the commentary columns). A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
+book turns: with Hebrew, swiping right is next; not while typing, choosing, with a dialog open, or selecting text, and not over the page layout, where a sideways drag scrolls the page). A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
 default), Steinsaltz and Tosafot, each when enabled. While the server is waking, the
-pickers read "Loading…" and the page shows a placeholder instead of empty boxes. The page is in the URL hash (`#/daf/<tractate>/<daf>/<a|b>`),
+pickers read "Loading…" and the page shows a placeholder instead of empty boxes. The page is in the URL hash (`#/daf/<tractate>/<daf>/<a|b>`; the share button adds `?view=<tab>`, which applies to that visit only),
 so it can be linked to and the back button steps between pages. The last page
 read is kept in `localStorage`, and the Read tab reopens it. Opening the site with no link or search lands there too:
 on the last page read, or Berakhot 2a for a first visit. The copy of the page kept on the
@@ -153,7 +153,8 @@ result has an "Open in reader" link to its page. The text comes from
 `GET /api/daf`; the other books are not numbered by daf, so they have no reader
 yet.
 
-Three views, chosen with the buttons above the page (the choice is remembered):
+Four views and a link to the printed page, five tabs of one kind above the page, in this order (the choice of view is remembered): with niqqud, Steinsaltz, no niqqud, "צורת הדף (תמונה)" (the scan), and "צורת הדף (PDF)", which opens HebrewBooks' PDF of the page in a new tab instead of changing the view.
+
 
 - **With niqqud** (default): the vocalized text a paragraph at a time. A
   paragraph that has Rashi gets a "Rashi (n)" button that opens his comments on
@@ -166,18 +167,24 @@ Three views, chosen with the buttons above the page (the choice is remembered):
   a neighbouring paragraph.
 - **Steinsaltz**: Steinsaltz's commentary alone, a paragraph at a time with the
   Gemara words he quotes in bold; the Gemara text itself is not repeated, and the
-  dropdown is hidden. It is the third button, beside the other two and the PDF link, and appears only where
-  the server has Steinsaltz.
+  dropdown is hidden. Its tab appears only where the server has Steinsaltz.
+- **צורת הדף (תמונה)** (the scan): the page as the Romm press printed it in Vilna (1880–86), as an image from
+  `manuscripts.sefaria.org/vilna-romm/` (the National Library of Israel's scan, which it records as
+  public domain, served by Sefaria; the address is built in `scanUrl` in `static/app.js`). Tapping
+  the image opens it full size; the dropdown is hidden. Niddah has no scan, and a page without one
+  shows a message instead (the PDF tab stays). The image is the one place the page loads from a
+  host other than this app's.
 - **ללא ניקוד** (the page layout, צורת הדף): the Gemara
-  without niqqud as one running text in the middle, with Rashi and, if ticked, Tosafot on its two
-  sides, as in the printed page.
-  On a narrow phone the columns are wider than the screen, so the page scrolls
-  sideways, starting at the Gemara, and a hint suggests turning the phone. On amud a Rashi is
+  without niqqud as one running text in the middle, with Rashi and, if ticked, Tosafot wrapped
+  around it the way the Vilna print sets them, drawn by the vendored
+  [daf-renderer](static/vendor/daf-renderer/README.md) (MIT; its Mekorot fonts are OFL).
+  The page is as wide as the reader, between 600 and 900 px; on a narrow phone it is wider than
+  the screen, so it scrolls sideways and a hint suggests turning the phone. On amud a Rashi is
   to the right of the Gemara and Tosafot to its left; on amud b the other way round.
-  The Gemara and Rashi columns have no niqqud and none of the modern punctuation of
-  the William Davidson edition (comma, period, semicolon, `?`, `!` and dashes); the
-  colon, geresh and gershayim stay, because the print uses them. The Tosafot column
-  is the source's text as it is, so it keeps that punctuation. Rashi's opening words
+  All three columns have no niqqud and none of the modern punctuation of
+  the William Davidson edition (comma, period, semicolon, `?`, `!`, dashes, and the quotation
+  marks round a quoted verse or phrase); the colon, geresh and gershayim inside an
+  abbreviation (as in ע״ג) stay, because the print uses them. Rashi's opening words
   are not bold as in the print, since the data does not mark them, so they run on
   into the explanation. Steinsaltz is not shown in this view (it is a modern
   explanation, not part of the printed page).
