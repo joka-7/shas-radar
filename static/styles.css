@@ -1296,6 +1296,7 @@ body {
 .daf-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; direction: rtl; } /* the page is Hebrew whatever the UI language, and the scroll code relies on it */
 /* The renderer places its columns absolutely; without a positioned parent they escape the scroller and widen the whole page. */
 .daf { position: relative; }
+.daf-plain { margin: 0; font-family: Vilna, var(--font-verse); font-size: 1.15rem; line-height: 1.8; text-align: justify; hyphens: none; }
 /* The fonts daf-renderer sets the page in: its own names, Vilna for the Gemara and Rashi for both
    commentaries (the print sets Tosafot in Rashi script too). SIL OFL, see static/vendor/daf-renderer. */
 @font-face { font-family: Vilna; src: url("/vendor/daf-renderer/Mekorot-Vilna.ttf"); font-display: block; }

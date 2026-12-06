@@ -369,6 +369,7 @@
   }
 
   function setVars(object, prefix = "") {
+    // shas-radar patch: skip stylesheets that cannot be read (cross-origin or empty).
     const varsRule = Array.prototype.find.call
     (document.styleSheets, sheet => { try { return sheet.rules[0].selectorText == `.${classes.dafRoot}`; } catch (e) { return false; } })
       .rules[0];
@@ -764,11 +765,10 @@
           resizeEvent = () => {
             this.spacerHeights = calculateSpacers(main, inner, outer, clonedOptions, containers.dummy);
             styleManager.updateSpacersVars(this.spacerHeights);
-            console.log("resizing");
             if (resizeCallback)
               resizeCallback();
           };
-          window.addEventListener("resize", resizeEvent);
+          // shas-radar patch: no resize listener (it leaks one per drawing); the app redraws on resize.
         }
         else {
           let [mainSplit, innerSplit, outerSplit] = [main, inner, outer].map( text => {
@@ -835,9 +835,8 @@
             styleManager.updateSpacersVars(this.spacerHeights);
             if (resizeCallback)
               resizeCallback();
-            console.log("resizing");
           };
-          window.addEventListener('resize', resizeEvent);
+          // shas-radar patch: no resize listener (it leaks one per drawing); the app redraws on resize.
         }
         styleManager.updateSpacersVars(this.spacerHeights);
         styleManager.manageExceptions(this.spacerHeights);

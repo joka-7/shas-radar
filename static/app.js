@@ -3425,7 +3425,6 @@
   }
 
   function printColumnNodes(commentary, loaded) {
-    if (!loaded.comments.length) return [document.createTextNode(commentaryText("commentary.none", commentary.id))];
     if (commentary.id === "rashi") {
       // The page can be newer than the API (they deploy separately): an older
       // server sends no `plain`, so fall back to the text as it is.
@@ -3446,16 +3445,51 @@
   var DAF_MIN_WIDTH = 600;
   var DAF_MAX_WIDTH = 900;
 
-  function drawDaf(target, data, columns) {
-    var width = Math.min(Math.max(target.clientWidth, DAF_MIN_WIDTH), DAF_MAX_WIDTH);
+  function dafWidth(scroller) {
+    return Math.min(Math.max(scroller.clientWidth, DAF_MIN_WIDTH), DAF_MAX_WIDTH);
+  }
+
+  function tenth(value) {
+    return Math.round(value * 10) / 10;
+  }
+
+  // What is on the page now, so a resize can draw it again at the new width.
+  var drawnDaf = null;
+
+  function drawDaf(scroller, data, columns) {
+    var width = dafWidth(scroller);
     var scale = width / DAF_MIN_WIDTH;
+    // The renderer measures its text, so each drawing gets a fresh element.
+    var target = el("div", "daf");
+    if (drawnDaf && drawnDaf.target.parentNode === scroller) scroller.replaceChild(target, drawnDaf.target);
+    else scroller.appendChild(target);
+    drawnDaf = { target: target, scroller: scroller, data: data, columns: columns, width: width };
+    // With no commentary to wrap around it the renderer has no page to make (it reports an error), so
+    // the Gemara stands alone.
+    if (!columns.rashi && !columns.tosafot) {
+      target.appendChild(hebrewSpan("p", "daf-plain", data.plainSegments.join(" ")));
+      syncDafHint();
+      return;
+    }
     var renderer = window.dafRenderer(target, {
       contentWidth: width + "px",
       fontFamily: { inner: "Rashi", outer: "Rashi", main: "Vilna" },
-      fontSize: { main: 15 * scale + "px", side: 10.5 * scale + "px" },
-      lineHeight: { main: 17 * scale + "px", side: 14 * scale + "px" },
+      fontSize: { main: tenth(15 * scale) + "px", side: tenth(10.5 * scale) + "px" },
+      lineHeight: { main: tenth(17 * scale) + "px", side: tenth(14 * scale) + "px" },
     });
     renderer.render(columnHtml([document.createTextNode(data.plainSegments.join(" "))]), columns.rashi, columns.tosafot, data.amud);
+    syncDafHint();
+  }
+
+  var dafResizeTimer = null;
+
+  // Turning the phone changes the width the page is drawn at; the renderer does not redo that itself.
+  function redrawDafAfterResize() {
+    clearTimeout(dafResizeTimer);
+    dafResizeTimer = setTimeout(function () {
+      if (!drawnDaf || !drawnDaf.scroller.isConnected) return;
+      if (dafWidth(drawnDaf.scroller) !== drawnDaf.width) drawDaf(drawnDaf.scroller, drawnDaf.data, drawnDaf.columns);
+    }, 150);
   }
 
   function renderPrintLayout(data, request) {
@@ -3464,41 +3498,48 @@
     });
     var wrapper = el("div", "daf-wrapper");
     var scroller = el("div", "daf-scroll");
-    var target = el("div", "daf");
-    scroller.appendChild(target);
     var hint = el("p", "daf-hint", t(locale, "reader.rotateHint"));
     hint.hidden = true; // shown by syncDafHint once the page is drawn
     wrapper.appendChild(hint);
     wrapper.appendChild(scroller);
     var columns = { rashi: "", tosafot: "" };
-    var credits = [];
-    var pending = chosen.length;
-    var fontsReady = Promise.all([document.fonts.load("1em Vilna"), document.fonts.load("1em Rashi")]);
-    // Drawn once every column is in and the fonts are loaded: the layout measures text.
-    function drawWhenReady() {
+    var notes = el("div", "daf-notes");
+    wrapper.appendChild(notes);
+    // The layout measures text, so it waits for the fonts. If they fail to load, the page is
+    // still drawn, in the fallback fonts, rather than left blank.
+    var fontsReady = Promise.all([document.fonts.load("1em Vilna"), document.fonts.load("1em Rashi")]).catch(function (err) {
+      console.warn("daf fonts did not load", err);
+    });
+    function draw() {
       fontsReady.then(function () {
         if (request !== readerRequest) return;
-        drawDaf(target, data, columns);
-        credits.forEach(function (credit) { wrapper.appendChild(credit); });
-        syncDafHint();
+        try {
+          drawDaf(scroller, data, columns);
+        } catch (err) {
+          notes.appendChild(el("p", "attribution", t(locale, "reader.error")));
+          throw err;
+        }
       });
     }
-    function columnLoaded(commentary, nodes, license) {
-      columns[commentary.id] = columnHtml(nodes);
-      if (license) credits.push(el("p", "attribution", commentaryText("commentary.credit", commentary.id, { license: license })));
-      pending -= 1;
-      if (pending === 0) drawWhenReady();
+    function columnLoaded(commentary, loaded) {
+      var comments = loaded ? loaded.comments : [];
+      columns[commentary.id] = loaded && comments.length ? columnHtml(printColumnNodes(commentary, loaded)) : "";
+      // A column that has nothing to show says so under the page, not in the typeset text.
+      if (!loaded) notes.appendChild(el("p", "attribution", commentaryText("commentary.error", commentary.id)));
+      else if (!comments.length) notes.appendChild(el("p", "attribution", commentaryText("commentary.none", commentary.id)));
+      else if (loaded.license) notes.appendChild(el("p", "attribution", commentaryText("commentary.credit", commentary.id, { license: loaded.license })));
+      draw();
     }
+    draw(); // the Gemara at once; each commentary is drawn in as it arrives
     chosen.forEach(function (commentary) {
       loadReaderCommentary(
         commentary.id,
         data,
         request,
-        function (loaded) { columnLoaded(commentary, printColumnNodes(commentary, loaded), loaded.license); },
-        function () { columnLoaded(commentary, [document.createTextNode(commentaryText("commentary.error", commentary.id))], null); }
+        function (loaded) { columnLoaded(commentary, loaded); },
+        function () { columnLoaded(commentary, null); }
       );
     });
-    if (!chosen.length) drawWhenReady();
     return wrapper;
   }
 
@@ -3946,6 +3987,7 @@
   });
 
   window.addEventListener("resize", syncDafHint);
+  window.addEventListener("resize", redrawDafAfterResize);
 
   readerViewGroup.addEventListener("click", function (event) {
     var button = event.target.closest("button");
