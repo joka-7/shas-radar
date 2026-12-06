@@ -1096,10 +1096,10 @@ body {
   color: var(--text-soft);
   text-align: center;
   text-decoration: none;
+  white-space: pre-line; /* the labels break where their text does: the name above, what is in brackets below */
 }
 @media (max-width: 480px) { .reader-views .seg > * { padding: 0 .2rem; font-size: .72rem; } }
-/* The PDF opens elsewhere, so it keeps the arrow it had. */
-.reader-print::after { content: "\00a0\2197"; }
+@media (max-width: 360px) { .reader-views .seg > * { font-size: .66rem; } }
 .reader-views .seg > [hidden] { display: none; }
 .reader-views .seg > a:hover { background: var(--surface-2); }
 .reader-views .seg > [aria-pressed="true"] { background: var(--seg-on-bg); color: var(--seg-on-text); }
