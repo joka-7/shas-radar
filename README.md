@@ -143,7 +143,7 @@ through: pick a tractate, daf and side, or step with the previous/next page
 buttons, the left and right arrow keys (toward the button: with Hebrew, left is next), or a swipe (as a
 book turns: with Hebrew, swiping right is next; not while typing, choosing, with a dialog open, or selecting text, and not over the page layout, where a sideways drag scrolls the page). A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
 default), Steinsaltz and Tosafot, each when enabled. While the server is waking, the
-pickers read "Loading…" and the page shows a placeholder instead of empty boxes. The page is in the URL hash (`#/daf/<tractate>/<daf>/<a|b>`),
+pickers read "Loading…" and the page shows a placeholder instead of empty boxes. The page is in the URL hash (`#/daf/<tractate>/<daf>/<a|b>`; the share button adds `?view=<tab>`, which applies to that visit only),
 so it can be linked to and the back button steps between pages. The last page
 read is kept in `localStorage`, and the Read tab reopens it. Opening the site with no link or search lands there too:
 on the last page read, or Berakhot 2a for a first visit. The copy of the page kept on the

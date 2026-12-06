@@ -2961,9 +2961,27 @@
       (position.toDaf ? "-" + position.toDaf : "");
   }
 
+  var READER_VIEWS = ["vocalized", "steinsaltz", "page", "scan"];
+  var VIEW_IN_HASH = /\?view=([a-z]+)$/;
+
+  // The shared link names the tab the sender was looking at; the address bar does not.
+  function sharedReaderHash(position) {
+    return readerHash(position) + "?view=" + effectiveReaderView();
+  }
+
+  // A link's tab applies to this visit only: it does not overwrite the visitor's own saved choice.
+  function applyViewFromHash() {
+    var named = VIEW_IN_HASH.exec(location.hash);
+    if (!named || READER_VIEWS.indexOf(named[1]) === -1) return;
+    readerView = named[1];
+    syncReaderViewButtons();
+    syncReaderCommentaries();
+  }
+
   function readerPositionFromHash() {
-    var mishnah = /^#\/mishnah\/([^/]+)\/(\d+)(?:\/(\d+)(?:-(\d+):(\d+))?)?$/.exec(location.hash);
-    var match = mishnah || /^#\/daf\/([^/]+)\/(\d+)\/([ab])(?:-(\d+))?$/.exec(location.hash);
+    var hash = location.hash.replace(VIEW_IN_HASH, "");
+    var mishnah = /^#\/mishnah\/([^/]+)\/(\d+)(?:\/(\d+)(?:-(\d+):(\d+))?)?$/.exec(hash);
+    var match = mishnah || /^#\/daf\/([^/]+)\/(\d+)\/([ab])(?:-(\d+))?$/.exec(hash);
     if (!match) return null;
     try {
       if (!mishnah) {
@@ -4048,7 +4066,7 @@
   readerDoneBtn.addEventListener("click", toggleDone);
   readerDownloadBtn.addEventListener("click", downloadReaderPage);
   readerShareBtn.addEventListener("click", function () {
-    if (readerPosition) shareLink(pageUrl(readerHash(readerPosition)), readerCitationEl.textContent);
+    if (readerPosition) shareLink(pageUrl(sharedReaderHash(readerPosition)), readerCitationEl.textContent);
   });
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#reader-saved")) readerSavedEl.open = false;
@@ -4779,8 +4797,10 @@
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();
-  if (initialPosition) openLastRead(initialPosition);
-  else if (location.hash === "#/dafyomi") openDafyomi(false);
+  if (initialPosition) {
+    applyViewFromHash();
+    openLastRead(initialPosition);
+  } else if (location.hash === "#/dafyomi") openDafyomi(false);
   else if (initial) runSearch(initial, false);
   // No link and no search: open where the visitor left off, or at the first page of the Bavli.
   else openLastRead();
