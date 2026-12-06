@@ -158,7 +158,7 @@ def error(code: str, message: str) -> dict[str, str]:
     return {"code": code, "message": message}
 
 
-def corpus_for(book: str) -> Corpus:
+def corpus_for(book: str) -> Corpus | ArchiveCorpus:
     """The corpus for a request's ``book``, or a 400 if there is no such book."""
     try:
         return library.corpus(book)
