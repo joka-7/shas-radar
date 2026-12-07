@@ -2783,14 +2783,14 @@
   };
 
   function renderDrive(state) {
-    var settingsButton = document.getElementById("settings-btn");
-    var attention = state.phase === "needsSignIn";
-    settingsButton.classList.toggle("needs-attention", attention);
-    settingsButton.setAttribute("aria-label", t(locale, "settings.button") + (attention ? " — " + t(locale, "drive.statusNeedsSignIn") : ""));
-    if (!driveStatusEl) return;
     var key = "drive.status" + state.phase.charAt(0).toUpperCase() + state.phase.slice(1);
     if (state.phase === "error") key = state.detail === "network" ? "drive.statusNetwork" : "drive.statusError";
     var text = t(locale, key, { time: new Date(state.at).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }) });
+    var chip = document.getElementById("sync-chip");
+    chip.dataset.phase = state.phase;
+    chip.setAttribute("aria-label", text);
+    chip.title = text;
+    if (!driveStatusEl) return;
     if (state.skipped) text += " " + t(locale, "drive.statusSkipped", { n: state.skipped });
     driveStatusEl.textContent = text;
     var connected = state.phase !== "signedOut" && state.phase !== "off";
@@ -2821,6 +2821,11 @@
   });
   if (drive.configured) {
     driveSectionEl.hidden = false;
+    document.getElementById("sync-chip").hidden = false;
+    document.getElementById("sync-chip").addEventListener("click", function () {
+      openAiSettings();
+      driveSectionEl.scrollIntoView({ block: "start" });
+    });
     drive.onStatus(renderDrive);
     renderDrive(drive.state());
     driveButtons.connect.addEventListener("click", function () { drive.connect(); });

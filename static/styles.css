@@ -1484,15 +1484,23 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 
 .drive-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
 
-/* Sync needs signing in again: a dot on the settings button, where the sign-in button is. */
-.settings-btn.needs-attention::after {
+/* Whether saved pages are synced, always in view: a cloud with a status dot, opposite the apps menu. */
+.sync-chip { inset-inline-end: 44px; }
+.sync-chip[hidden] { display: none; }
+.sync-chip::after {
   content: "";
   position: absolute;
-  top: 2px;
-  inset-inline-end: 2px;
+  top: 1px;
+  inset-inline-end: 1px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #e5484d;
   border: 2px solid #fff;
+  background: #9aa4b2;
 }
+.sync-chip[data-phase="synced"]::after { background: #2f9e5b; }
+.sync-chip[data-phase="syncing"]::after { background: #e0a100; animation: sync-pulse 1s ease-in-out infinite; }
+.sync-chip[data-phase="needsSignIn"]::after,
+.sync-chip[data-phase="error"]::after { background: #e5484d; }
+@keyframes sync-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .sync-chip[data-phase="syncing"]::after { animation: none; } }
