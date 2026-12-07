@@ -1483,16 +1483,53 @@ button.tag-link:hover { text-decoration: underline; }
 button.tag-link:disabled { cursor: progress; opacity: .7; }
 
 .drive-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+.drive-actions [hidden] { display: none; }
 
-/* Sync needs signing in again: a dot on the settings button, where the sign-in button is. */
-.settings-btn.needs-attention::after {
+/* Whether saved pages are synced, always in view: a cloud with a status dot, opposite the apps menu. */
+.sync-chip { inset-inline-end: 44px; }
+.sync-chip[hidden] { display: none; }
+.sync-chip::after {
   content: "";
   position: absolute;
-  top: 2px;
-  inset-inline-end: 2px;
+  top: 1px;
+  inset-inline-end: 1px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #e5484d;
   border: 2px solid #fff;
+  background: #9aa4b2;
+}
+.sync-chip[data-phase="synced"]::after { background: #2f9e5b; }
+.sync-chip[data-phase="syncing"]::after { background: #e0a100; animation: sync-pulse 1s ease-in-out infinite; }
+.sync-chip[data-phase="needsSignIn"]::after,
+.sync-chip[data-phase="error"]::after { background: #e5484d; }
+@keyframes sync-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .sync-chip[data-phase="syncing"]::after { animation: none; } }
+
+/* Every explanatory paragraph in the settings waits behind one button, so the dialog is short at first look. */
+.ai-settings-dialog:not(.show-explain) .settings-explain { display: none; }
+.settings-explain-toggle { margin: 0 0 .6rem; }
+.settings-explain-toggle .when-expanded,
+.settings-explain-toggle[aria-expanded="true"] .when-collapsed { display: none; }
+.settings-explain-toggle[aria-expanded="true"] .when-expanded { display: inline; }
+/* One box for a count: type it, or open the list of the usual ones. */
+.count-setting { display: flex; align-items: center; gap: .4rem; }
+.count-input { flex: 0 0 5rem; width: 5rem; text-align: center; }
+.count-preset { flex: 1 1 0; min-width: 0; padding-inline: 0; min-height: 44px; text-align: center; justify-content: center; }
+.count-preset[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+
+/* The AI chat button always sits beside the apps menu button. */
+.ai-btn { inset-inline-end: auto; inset-inline-start: 44px; }
+.ai-chat-prose { margin: 0 0 .4rem; }
+.ai-chat-search {
+  display: block;
+  margin-top: .35rem;
+  padding: .35rem .7rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
 }
