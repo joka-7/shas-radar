@@ -929,6 +929,22 @@
     });
   }
 
+  /* One free-chat turn, on the visitor's own key, like requestAnalysis. */
+  function requestChat(page, selection, history) {
+    var payload = { locale: locale, history: history };
+    if (page) payload.page = page;
+    if (selection) payload.selection = selection;
+    return loadBrowserAi().then(function (browserAi) {
+      if (!browserAi.hasOwnKey()) throw codedError("no_credential");
+      return postAnalyzeRequest("/api/chat/prompt", payload)
+        .then(function (prompt) { return browserAi.completeAnalysis(prompt); })
+        .catch(function (err) {
+          if (err.code === "all_providers_exhausted") throw codedError("own_key_failed", err.message);
+          throw err;
+        });
+    });
+  }
+
   function codedError(code, message) {
     var err = new Error(message || code);
     err.code = code;
@@ -1314,11 +1330,38 @@
   var chatInput = document.getElementById("ai-chat-input");
   var chatSendBtn = document.getElementById("ai-chat-send");
 
-  var chatGroups = null;
+  var chatGroups = null; // set: a chat about search results; null: a free chat about the open page
   var chatTurns = []; // history sent so far: [{role, content}, ...]
+  var chatOpen = false;
+  var chatPage = null; // free chat: the page it is about, or null
+  var chatSelectionText = ""; // free chat: the passage selected when it was opened
+  var SEARCH_LINE = /^\s*SEARCH:\s*(.+?)\s*$/;
 
   function chatBubble(role, text) {
     return el("p", "ai-chat-bubble ai-chat-bubble-" + role, text);
+  }
+
+  // An answer's "SEARCH: term" lines become buttons that run that search; the rest stays text.
+  function assistantBubble(text) {
+    var terms = [];
+    var prose = text.split("\n").filter(function (line) {
+      var found = SEARCH_LINE.exec(line);
+      if (found) terms.push(found[1]);
+      return !found;
+    }).join("\n").trim();
+    if (!terms.length) return chatBubble("assistant", text);
+    var bubble = el("div", "ai-chat-bubble ai-chat-bubble-assistant");
+    if (prose) bubble.appendChild(el("p", "ai-chat-prose", prose));
+    terms.forEach(function (term) {
+      var button = el("button", "ai-chat-search", t(locale, "chat.searchFor", { term: term }));
+      button.type = "button";
+      button.addEventListener("click", function () {
+        chatDialog.close();
+        runSearch(term, true);
+      });
+      bubble.appendChild(button);
+    });
+    return bubble;
   }
 
   function scrollChatToEnd() {
@@ -1329,21 +1372,59 @@
     chatGroups = groups;
     chatTurns = [{ role: "assistant", content: firstAnswer }];
     chatMessagesEl.innerHTML = "";
-    chatMessagesEl.appendChild(chatBubble("assistant", firstAnswer));
+    chatMessagesEl.appendChild(assistantBubble(firstAnswer));
     chatInput.value = "";
     autosizeTextarea(chatInput);
+    showChatDialog();
+  }
+
+  // The page open in the reader (its text, capped to what the server accepts), or null elsewhere.
+  function chatPageContext() {
+    var readerOpen = !document.getElementById("reader").hidden;
+    if (!readerOpen || !readerData) return null;
+    var text = Array.isArray(readerData.plainSegments)
+      ? readerData.plainSegments.join("\n")
+      : (readerData.mishnayot || []).map(function (mishnah) { return mishnah.text; }).join("\n");
+    return { citation: readerData.citation, text: text.slice(0, 19000) };
+  }
+
+  function chatSelection() {
+    var selected = window.getSelection ? window.getSelection().toString().trim() : "";
+    return selected.slice(0, 3900);
+  }
+
+  // A free chat: asked at any time, about the open page and the selected passage if there are any.
+  function openFreeChat() {
+    chatGroups = null;
+    chatTurns = [];
+    chatPage = chatPageContext();
+    chatSelectionText = chatSelection();
+    chatMessagesEl.innerHTML = "";
+    var intro = chatPage
+      ? t(locale, "chat.introPage", { citation: chatPage.citation })
+      : t(locale, "chat.intro");
+    chatMessagesEl.appendChild(chatBubble("assistant", intro));
+    chatInput.value = "";
+    autosizeTextarea(chatInput);
+    showChatDialog();
+  }
+
+  function showChatDialog() {
+    chatOpen = true;
     if (typeof chatDialog.showModal === "function") {
       chatDialog.showModal();
     } else {
-      chatDialog.setAttribute("open", ""); // very old browser fallback, same as the other dialogs
+      chatDialog.setAttribute("open", "");
     }
     scrollChatToEnd();
     chatInput.focus();
   }
 
+  chatDialog.addEventListener("close", function () { chatOpen = false; });
+
   function sendChatMessage() {
     var question = chatInput.value.trim();
-    if (!question || !chatGroups || chatSendBtn.disabled) return;
+    if (!question || !chatOpen || chatSendBtn.disabled) return;
 
     chatMessagesEl.appendChild(chatBubble("user", question));
     chatInput.value = "";
@@ -1359,10 +1440,13 @@
     // so a failed question can be retried without duplicating it in history.
     var turnsForRequest = chatTurns.concat([{ role: "user", content: question }]);
 
-    requestAnalysis(chatGroups, turnsForRequest)
+    var answered = chatGroups
+      ? requestAnalysis(chatGroups, turnsForRequest)
+      : requestChat(chatPage, chatSelectionText, turnsForRequest);
+    answered
       .then(function (connection) {
         pending.remove();
-        chatMessagesEl.appendChild(chatBubble("assistant", connection));
+        chatMessagesEl.appendChild(assistantBubble(connection));
         chatTurns = turnsForRequest.concat([{ role: "assistant", content: connection }]);
       })
       .catch(function (err) {
@@ -1396,6 +1480,7 @@
     }
   });
   chatSendBtn.addEventListener("click", sendChatMessage);
+  document.getElementById("chat-fab").addEventListener("click", openFreeChat);
 
   function hasEnoughToConnect(data) {
     var total = 0;

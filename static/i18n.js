@@ -279,6 +279,10 @@ var I18N = (function () {
 
       "chat.continueButton": "המשיכו לשוחח עם ה-AI",
       "chat.heading": "שיחה עם ה-AI",
+      "chat.open": "שיחה עם ה-AI",
+      "chat.intro": "אפשר לשאול כל שאלה בלימוד, או לבקש הצעות למה לחפש.",
+      "chat.introPage": "אפשר לשאול על {citation}, או על קטע שסימנת, או לבקש הצעות למה לחפש.",
+      "chat.searchFor": "חיפוש: {term}",
       "chat.placeholder": "שאלו שאלת המשך…",
       "chat.send": "שליחה",
       "chat.thinking": "חושב…",
@@ -568,6 +572,10 @@ var I18N = (function () {
 
       "chat.continueButton": "Continue chatting with AI",
       "chat.heading": "Chat with AI",
+      "chat.open": "Chat with AI",
+      "chat.intro": "Ask anything about your study, or ask what to search for.",
+      "chat.introPage": "Ask about {citation}, about a passage you selected, or ask what to search for.",
+      "chat.searchFor": "Search: {term}",
       "chat.placeholder": "Ask a follow-up question…",
       "chat.send": "Send",
       "chat.thinking": "Thinking…",
@@ -857,6 +865,10 @@ var I18N = (function () {
 
       "chat.continueButton": "Continuer la conversation avec l'IA",
       "chat.heading": "Conversation avec l'IA",
+      "chat.open": "Conversation avec l'IA",
+      "chat.intro": "Posez une question sur votre étude, ou demandez quoi chercher.",
+      "chat.introPage": "Posez une question sur {citation}, sur un passage sélectionné, ou demandez quoi chercher.",
+      "chat.searchFor": "Chercher : {term}",
       "chat.placeholder": "Posez une question complémentaire…",
       "chat.send": "Envoyer",
       "chat.thinking": "Réflexion…",

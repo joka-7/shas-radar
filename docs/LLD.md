@@ -300,6 +300,7 @@ the allowlist stay a plain list rather than a stricter per-request check.
 | `GET /api/search` | `q`, `before`, `after`, `limit`, `tractate`, `offset`, `book` (`tractate` is required for a book searched by tractate, Rashi: 400 `tractate_required`; 400 `unknown_tractate` for one it lacks) | `before`, `after`, `groups[]`; each result carries `book` and `ref` |
 | `GET /api/proximity` | `a`, `b`, `within`, `limit`, `book`, `tractate` (required for Rashi, as for search) | `total`, `results[]` |
 | `POST /api/analyze/prompt` | `AnalyzeBody` (`groups`, `locale`, `history`; unknown fields → 422) | `{system, messages}` — no model call; the browser sends it with the visitor's own key |
+| `POST /api/chat/prompt` | `ChatBody` (`history` of 1–20 turns, `page` `{citation, text}` or none, `selection`, `locale`; unknown fields → 422) | `{system, messages}` — the open page and selection as background, `SEARCH:` lines for suggested searches; no model call |
 | `GET /` + `/static/*` | — | The frontend, same origin |
 
 ### Error contract
@@ -374,7 +375,7 @@ Arrange–Act–Assert throughout, no mocking of the corpus itself.
 | `tests/test_mishnah_commentary.py` | Enabling commentaries from the environment, each archive's first mishna on the real data (opening on its words), a chapter past the end, the errors, and `/api/mishnah-commentary` and the Mishnah's entry in `/api/books` |
 | `tests/test_books.py` | The registry and `ENABLED_BOOKS` parsing, per-book lazy loading under a lock, and every shipped dataset (header matches corpus, unique tractate names, no markup or entities left in the text) |
 | `tests/test_build_dataset.py` | The build script's pure helpers: cleaning (with and without markup), the nested-text walk, table-of-contents lookup, and writing the zip |
-| `tests/test_ai.py` | `build_prompt` (language, group/result/word caps, history order and cap) and `POST /api/analyze/prompt` (success, invalid bodies including a visitor key, and that the old server-side AI endpoints are gone) — pure, no network |
+| `tests/test_ai.py` | `build_prompt` (language, group/result/word caps, history order and cap) `build_chat_prompt` (page and selection context, caps, newest turns kept) and `POST /api/analyze/prompt` and `POST /api/chat/prompt` (success, invalid bodies including a visitor key, and that the old server-side AI endpoints are gone) — pure, no network |
 
 `tests/conftest.py` enables all five books, so the real datasets load once per session and are shared by `test_search.py` and `test_books.py`. The real ~1.86M-token Bavli corpus is among them. The
 trade is a startup cost for tests that exercise matching against genuine

@@ -408,6 +408,7 @@ GET /api/daf?book=bavli&tractate=ברכות&daf=2&amud=a   -- the text of that p
 GET /api/commentary?book=bavli&tractate=ברכות&daf=2&amud=a   -- Rashi's comments on that page
 GET /api/health
 POST /api/analyze/prompt   {"groups": [...], "locale": "he", "history": [...]}   -- the AI prompt, for the browser to send with the visitor's own key; see "AI connections" below
+POST /api/chat/prompt      {"history": [...], "page": {"citation", "text"}?, "selection": "..."?, "locale": "he"}   -- the prompt for a free chat about the open page; see "AI connections" below
 ```
 
 `q` accepts one term, a phrase, or several comma/semicolon-separated terms
@@ -474,7 +475,11 @@ resends the whole exchange so far (`history`) alongside the original
 The server never calls an AI model and holds no AI key. The browser asks
 `POST /api/analyze/prompt` for the exact prompt (`ai.build_prompt`, pure),
 then sends it to the vendor itself with the visitor's own key, using
-`modeldispatcher-browser-agent` (`frontend/src/browserAi.ts`). So neither
+`modeldispatcher-browser-agent` (`frontend/src/browserAi.ts`). The chat button in the corner
+opens the same dialog without a search first: `POST /api/chat/prompt`
+(`ai.build_chat_prompt`, pure) puts the open page, and any passage the visitor
+selected, in the prompt as background. A line of the answer that starts with
+`SEARCH:` becomes a button that runs that search. So neither
 the key nor the model's answer passes through the server. A visitor without
 a key gets the **"ask an external AI"** links instead (see "No key at all"
 below). The app's runtime stays fully offline: everything else runs off the
