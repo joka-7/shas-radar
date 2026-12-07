@@ -178,3 +178,124 @@ class TestAnalyzePromptEndpoint:
         response = getattr(client, method)(path)
 
         assert response.status_code in (404, 405)
+
+
+_PAGE = {"citation": "ברכות ג.", "text": "מאימתי קורין את שמע"}
+_QUESTION = [{"role": "user", "content": "מה הסוגיה?"}]
+
+
+class TestBuildChatPrompt:
+    def test_grounds_the_chat_in_the_open_page(self):
+        prompt = ai.build_chat_prompt(_PAGE, "", "he", _QUESTION)
+
+        assert "ברכות ג." in prompt.system
+        assert "מאימתי קורין את שמע" in prompt.system
+        assert prompt.messages == _QUESTION
+
+    def test_says_so_when_no_page_is_open(self):
+        prompt = ai.build_chat_prompt(None, "", "he", _QUESTION)
+
+        assert "No page is open" in prompt.system
+
+    def test_names_the_selected_passage_only_when_there_is_one(self):
+        selected = ai.build_chat_prompt(_PAGE, "קורין", "he", _QUESTION)
+        blank = ai.build_chat_prompt(_PAGE, "   ", "he", _QUESTION)
+
+        assert "selected this passage: קורין" in selected.system
+        assert "selected this passage" not in blank.system
+
+    def test_caps_the_page_and_the_selection(self):
+        long_text = " ".join(f"w{i}" for i in range(ai.MAX_PAGE_WORDS + 50))
+        long_selection = " ".join(f"s{i}" for i in range(ai.MAX_SELECTION_WORDS + 50))
+
+        system = ai.build_chat_prompt(
+            {"citation": "c", "text": long_text}, long_selection, "he", _QUESTION
+        ).system
+
+        assert f"w{ai.MAX_PAGE_WORDS - 1}" in system
+        assert f"w{ai.MAX_PAGE_WORDS} " not in system
+        assert f"s{ai.MAX_SELECTION_WORDS - 1}" in system
+        assert f"s{ai.MAX_SELECTION_WORDS} " not in system
+
+    def test_keeps_only_the_newest_turns(self):
+        history = [
+            {"role": "user" if i % 2 == 0 else "assistant", "content": f"t{i}"}
+            for i in range(ai.MAX_HISTORY_TURNS + 6)
+        ]
+
+        messages = ai.build_chat_prompt(None, "", "he", history).messages
+
+        assert [m["content"] for m in messages] == [
+            f"t{i}" for i in range(6, ai.MAX_HISTORY_TURNS + 6)
+        ]
+
+    @pytest.mark.parametrize(
+        ("locale", "language"), [("en", "English"), ("fr", "French"), ("xx", "Hebrew")]
+    )
+    def test_writes_in_the_requested_language_and_names_the_search_marker(self, locale, language):
+        system = ai.build_chat_prompt(None, "", locale, _QUESTION).system
+
+        assert f"write your own words in {language}" in system
+        assert ai.SEARCH_MARKER in system
+
+
+class TestChatPromptEndpoint:
+    @pytest.fixture
+    def client(self):
+        return TestClient(app)
+
+    def test_returns_the_prompt_with_the_page(self, client):
+        response = client.post(
+            "/api/chat/prompt",
+            json={
+                "locale": "en",
+                "page": {"citation": "ברכות ג.", "text": "מאימתי"},
+                "selection": "מאימתי",
+                "history": [{"role": "user", "content": "why?"}],
+            },
+        )
+
+        assert response.status_code == 200
+        body = response.json()
+        assert "ברכות ג." in body["system"]
+        assert body["messages"] == [{"role": "user", "content": "why?"}]
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            pytest.param({"history": []}, id="no question"),
+            pytest.param(
+                {"history": [{"role": "user", "content": "x"}], "apiKey": "k"},
+                id="a key (an unknown field) is rejected",
+            ),
+            pytest.param(
+                {
+                    "history": [{"role": "user", "content": "x"}],
+                    "page": {"citation": "c", "text": "t", "extra": 1},
+                },
+                id="an unknown page field",
+            ),
+            pytest.param(
+                {"history": [{"role": "user", "content": "x"}], "selection": "s" * 4001},
+                id="a selection over the cap",
+            ),
+            pytest.param(
+                {
+                    "history": [
+                        {"role": "user", "content": "x"} for _ in range(ai.MAX_HISTORY_TURNS + 1)
+                    ]
+                },
+                id="more history turns than a chat can produce",
+            ),
+        ],
+    )
+    def test_rejects_an_invalid_body(self, client, body):
+        assert client.post("/api/chat/prompt", json=body).status_code == 422
+
+    def test_answers_a_chat_without_a_page(self, client):
+        response = client.post(
+            "/api/chat/prompt", json={"history": [{"role": "user", "content": "hello"}]}
+        )
+
+        assert response.status_code == 200
+        assert "No page is open" in response.json()["system"]

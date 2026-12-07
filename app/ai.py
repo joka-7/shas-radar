@@ -119,3 +119,76 @@ def build_prompt(
         system=_SYSTEM_PROMPT.format(max_groups=MAX_GROUPS, language=language),
         messages=messages,
     )
+
+
+# What the open page contributes to a free chat: enough of its text to answer from, not the whole
+# tractate, so the prompt (and the visitor's bill) stays small.
+MAX_PAGE_WORDS = 700
+MAX_SELECTION_WORDS = 300
+
+# A line the model starts with this marker is a search worth running; app.js makes it a button.
+# English in every locale: it is a protocol token, never shown.
+SEARCH_MARKER = "SEARCH:"
+MAX_SUGGESTED_SEARCHES = 3
+
+_CHAT_SYSTEM_PROMPT = (
+    "You are a study companion for Talmud and Mishnah texts, inside a concordance app "
+    "that can search every word of the Talmud. Answer the user's questions about what "
+    "they are studying. {context} Be concrete, point to the tractate and page you mean, "
+    "and say plainly when you are unsure rather than inventing a source. If a search "
+    "would help the user, suggest at most {max_searches}: put each on its own line "
+    "that starts with {marker} followed by the Hebrew/Aramaic word or phrase to search "
+    "for, and nothing else on that line. The Talmud text itself stays in Hebrew/Aramaic "
+    "exactly as given; write your own words in {language}. Plain prose only -- the app "
+    "displays this as plain text verbatim, so no markdown (no **bold**, no list markers, "
+    "no # headings). Keep answers under roughly 200 words."
+)
+
+_NO_PAGE_CONTEXT = (
+    "No page is open: answer from general knowledge and say so when a source matters."
+)
+
+
+def _page_context(page: dict[str, str] | None, selection: str) -> str:
+    """The open page and the selected passage, as text for the system prompt."""
+    if page is None:
+        return _NO_PAGE_CONTEXT
+    lines = [
+        f"The user has open: {page.get('citation', '')}. Its text:",
+        _cap_words(page.get("text", ""), MAX_PAGE_WORDS),
+    ]
+    if selection.strip():
+        selected = _cap_words(selection, MAX_SELECTION_WORDS)
+        lines.append(f"The user selected this passage: {selected}")
+    return "\n".join(lines)
+
+
+def build_chat_prompt(
+    page: dict[str, str] | None,
+    selection: str,
+    locale: str,
+    history: list[dict[str, str]],
+) -> AnalysisPrompt:
+    """Build the prompt for a free chat: the user's questions, with the open page as background.
+
+    Pure, like ``build_prompt``. ``page`` is ``{"citation", "text"}`` or ``None`` when no page is
+    open; ``history`` is the exchange so far, ending with the user's new question, capped at
+    ``MAX_HISTORY_TURNS``.
+    """
+    language = _LANGUAGE_NAMES.get(locale, _LANGUAGE_NAMES["he"])
+    messages = [
+        {
+            "role": "assistant" if turn.get("role") == "assistant" else "user",
+            "content": turn.get("content", ""),
+        }
+        for turn in history[-MAX_HISTORY_TURNS:]
+    ]
+    return AnalysisPrompt(
+        system=_CHAT_SYSTEM_PROMPT.format(
+            context=_page_context(page, selection),
+            max_searches=MAX_SUGGESTED_SEARCHES,
+            marker=SEARCH_MARKER,
+            language=language,
+        ),
+        messages=messages,
+    )

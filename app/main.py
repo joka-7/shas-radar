@@ -672,6 +672,45 @@ def analyze_prompt_endpoint(body: AnalyzeBody) -> dict[str, Any]:
     return {"system": prompt.system, "messages": prompt.messages}
 
 
+class ChatPage(BaseModel):
+    """The page the visitor has open, as plain text, to ground a free chat in."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    citation: str = Field(max_length=200)
+    text: str = Field(max_length=20000)
+
+
+class ChatBody(BaseModel):
+    """One free-chat turn: the exchange so far (ending with the new question) and the open page.
+
+    Unknown fields are rejected for the same reason as in ``AnalyzeBody``: a client must never be
+    able to hand this server a key.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    locale: str = "he"
+    page: ChatPage | None = None
+    selection: str = Field(default="", max_length=4000)
+    history: list[ChatTurn] = Field(min_length=1, max_length=ai.MAX_HISTORY_TURNS)
+
+
+@app.post("/api/chat/prompt")
+def chat_prompt_endpoint(body: ChatBody) -> dict[str, Any]:
+    """The exact prompt for a free chat, for the browser to send with the visitor's own key.
+
+    Like ``/api/analyze/prompt``: no model call and no key on this side.
+    """
+    prompt = ai.build_chat_prompt(
+        body.page.model_dump() if body.page else None,
+        body.selection,
+        body.locale,
+        [turn.model_dump() for turn in body.history],
+    )
+    return {"system": prompt.system, "messages": prompt.messages}
+
+
 @app.exception_handler(HTTPException)
 def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
     detail = exc.detail
