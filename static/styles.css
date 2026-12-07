@@ -1506,8 +1506,14 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 @keyframes sync-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .sync-chip[data-phase="syncing"]::after { animation: none; } }
 
-/* The long explanation of the AI feature stays behind one row; the picker below it stays in view. */
-.ai-how-summary { cursor: pointer; font-weight: 600; padding: .3rem 0; }
+/* Every explanatory paragraph in the settings waits behind one button, so the dialog is short at first look. */
+.ai-settings-dialog:not(.show-explain) .settings-explain { display: none; }
+.settings-explain-toggle { margin: 0 0 .6rem; }
+.settings-explain-toggle .when-expanded,
+.settings-explain-toggle[aria-expanded="true"] .when-collapsed { display: none; }
+.settings-explain-toggle[aria-expanded="true"] .when-expanded { display: inline; }
+.count-custom { margin-top: .4rem; width: 100%; }
+.count-custom[hidden] { display: none; }
 
 /* The chat button stays at the corner on every screen; the page below scrolls under it. */
 .chat-fab {

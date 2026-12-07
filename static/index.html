@@ -265,6 +265,11 @@
         <button type="submit" class="dialog-close" data-i18n-aria-label="settings.close" aria-label="סגירה">✕</button>
       </div>
 
+      <button type="button" class="copy settings-explain-toggle" id="settings-explain-toggle" aria-expanded="false">
+        <span class="when-collapsed" data-i18n="settings.explainShow">הצגת הסברים על כל ההגדרות</span>
+        <span class="when-expanded" data-i18n="settings.explainHide">הסתרת ההסברים</span>
+      </button>
+
       <!--
         Install used to be a plain position:fixed button of its own, kept
         deliberately outside <header> and its stacking context (see git
@@ -297,13 +302,13 @@
       <section class="settings-section">
         <h3 class="settings-section-title" data-i18n="settings.recentHeading">דפים אחרונים לשמירה</h3>
         <select class="select" id="recent-limit" data-i18n-aria-label="settings.recentHeading" aria-label="דפים אחרונים לשמירה"></select>
-        <p class="settings-hint" data-i18n="settings.recentHint">כמה מהדפים (והחיפושים) שקראת לאחרונה נשמרים בדפדפן כדי שייפתחו גם בלי חיבור. מה ששמרת בעצמך נשאר תמיד.</p>
+        <p class="settings-hint settings-explain" data-i18n="settings.recentHint">כמה מהדפים (והחיפושים) שקראת לאחרונה נשמרים בדפדפן כדי שייפתחו גם בלי חיבור. מה ששמרת בעצמך נשאר תמיד.</p>
       </section>
 
       <section class="settings-section">
         <h3 class="settings-section-title" data-i18n="settings.listShownHeading">כמה שורות להציג ברשימות</h3>
         <select class="select" id="list-shown" data-i18n-aria-label="settings.listShownHeading" aria-label="כמה שורות להציג ברשימות"></select>
-        <p class="settings-hint" data-i18n="settings.listShownHint">ברשימות השמורים והאחרונים מוצגות בהתחלה כל כך הרבה שורות. כל לחיצה על ״הצג עוד״ מוסיפה עוד כמה.</p>
+        <p class="settings-hint settings-explain" data-i18n="settings.listShownHint">ברשימות השמורים והאחרונים מוצגות בהתחלה כל כך הרבה שורות. כל לחיצה על ״הצג עוד״ מוסיפה עוד כמה.</p>
       </section>
 
       <section class="settings-section" id="drive-section" hidden>
@@ -314,23 +319,20 @@
           <button type="button" class="copy" id="drive-sync" data-i18n="drive.syncNow">סנכרון עכשיו</button>
           <button type="button" class="copy" id="drive-disconnect" data-i18n="drive.disconnect">ניתוק</button>
         </div>
-        <p class="settings-hint" data-i18n="drive.hint">הדפים והחיפושים ששמרת נשמרים גם בתיקייה הפרטית של האפליקציה ב-Google Drive שלך, ומופיעים בכל מכשיר שתתחבר בו. הם עוברים ישירות מהדפדפן שלך לדרייב שלך, ואנחנו לא רואים אותם. ההגדרות, רשימת האחרונים ומפתחות ה-AI לא נשלחים.</p>
+        <p class="settings-hint settings-explain" data-i18n="drive.hint">הדפים והחיפושים ששמרת נשמרים גם בתיקייה הפרטית של האפליקציה ב-Google Drive שלך, ומופיעים בכל מכשיר שתתחבר בו. הם עוברים ישירות מהדפדפן שלך לדרייב שלך, ואנחנו לא רואים אותם. ההגדרות, רשימת האחרונים ומפתחות ה-AI לא נשלחים.</p>
       </section>
 
       <section class="settings-section">
         <h3 class="settings-section-title" data-i18n="aiSettings.heading">הגדרות AI</h3>
-        <details class="ai-how">
-          <summary class="ai-how-summary" data-i18n="aiSettings.how">איך זה עובד</summary>
-          <p class="ai-settings-desc" data-i18n="aiSettings.description">
-            &quot;מצא קשר בין התוצאות&quot; נעזר במודל שפה (AI) עם מפתח אישי משלכם — חינמי אצל כמה מהספקים. בלי מפתח אפשר לשאול AI חיצוני (ChatGPT, Claude ועוד) בלחיצה.
-          </p>
-          <p class="ai-settings-trust" data-i18n="aiSettings.trustNote">
-            מפתח שתוסיפו נשמר רק בדפדפן שלכם (localStorage), והדפדפן שולח אותו ישירות לספק שבחרתם — הוא לא נשלח לשרת של האפליקציה בכלל.
-          </p>
-          <p class="ai-settings-note" data-i18n="aiSettings.localModels">
-            מודל מקומי (Ollama) עובד גם כאן — הדפדפן שלכם פונה אליו ישירות. צריך להפעיל את Ollama עם OLLAMA_ORIGINS שמתיר את האתר הזה.
-          </p>
-        </details>
+        <p class="ai-settings-desc settings-explain" data-i18n="aiSettings.description">
+          &quot;מצא קשר בין התוצאות&quot; נעזר במודל שפה (AI) עם מפתח אישי משלכם — חינמי אצל כמה מהספקים. בלי מפתח אפשר לשאול AI חיצוני (ChatGPT, Claude ועוד) בלחיצה.
+        </p>
+        <p class="ai-settings-trust settings-explain" data-i18n="aiSettings.trustNote">
+          מפתח שתוסיפו נשמר רק בדפדפן שלכם (localStorage), והדפדפן שולח אותו ישירות לספק שבחרתם — הוא לא נשלח לשרת של האפליקציה בכלל.
+        </p>
+        <p class="ai-settings-note settings-explain" data-i18n="aiSettings.localModels">
+          מודל מקומי (Ollama) עובד גם כאן — הדפדפן שלכם פונה אליו ישירות. צריך להפעיל את Ollama עם OLLAMA_ORIGINS שמתיר את האתר הזה.
+        </p>
 
         <!--
           The provider/model/key picker itself is a mounted React island

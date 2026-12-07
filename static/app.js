@@ -1004,6 +1004,12 @@
 
   settingsBtn.addEventListener("click", openAiSettings);
 
+  var explainToggle = document.getElementById("settings-explain-toggle");
+  explainToggle.addEventListener("click", function () {
+    var shown = aiDialog.classList.toggle("show-explain");
+    explainToggle.setAttribute("aria-expanded", shown ? "true" : "false");
+  });
+
   // --- External AI fallback ------------------------------------------------
   //
   // No key configured at all (server or BYOK), or the request came back
@@ -2075,14 +2081,72 @@
   var RECENT_LIMIT_CHOICES = [5, 10, 20, 50];
   var RECENT_LIMIT_DEFAULT = 10;
 
-  // How many of the merely recent items (pages and searches, each) are kept; set in the settings.
-  function recentLimit() {
+  var COUNT_MIN = 1;
+  var COUNT_MAX = 500;
+
+  // A saved count setting: a whole number from COUNT_MIN to COUNT_MAX, else the default.
+  function readCount(key) {
     try {
-      var chosen = Number(localStorage.getItem(RECENT_LIMIT_KEY));
-      return RECENT_LIMIT_CHOICES.indexOf(chosen) !== -1 ? chosen : RECENT_LIMIT_DEFAULT;
+      var chosen = Number(localStorage.getItem(key));
+      return Number.isInteger(chosen) && chosen >= COUNT_MIN && chosen <= COUNT_MAX ? chosen : RECENT_LIMIT_DEFAULT;
     } catch (err) {
       return RECENT_LIMIT_DEFAULT; // private browsing: the default holds
     }
+  }
+
+  function saveCount(key, count) {
+    try {
+      localStorage.setItem(key, String(count));
+    } catch (err) {
+      /* the choice holds until the page is reloaded */
+    }
+  }
+
+  // A <select> of the usual counts plus "other number…", which reveals a number field of its own.
+  // `choose(count)` runs only with a valid whole number.
+  function mountCountSetting(select, current, choose) {
+    RECENT_LIMIT_CHOICES.concat(["custom"]).forEach(function (count) {
+      var option = document.createElement("option");
+      option.value = String(count);
+      if (count === "custom") option.setAttribute("data-i18n", "settings.countCustom");
+      option.textContent = count === "custom" ? t(locale, "settings.countCustom") : String(count);
+      select.appendChild(option);
+    });
+    var field = document.createElement("input");
+    field.type = "number";
+    field.className = "input count-custom";
+    field.min = String(COUNT_MIN);
+    field.max = String(COUNT_MAX);
+    field.step = "1";
+    field.setAttribute("data-i18n-aria-label", "settings.countCustomLabel");
+    field.setAttribute("aria-label", t(locale, "settings.countCustomLabel"));
+    select.insertAdjacentElement("afterend", field);
+
+    var custom = RECENT_LIMIT_CHOICES.indexOf(current) === -1;
+    select.value = custom ? "custom" : String(current);
+    field.hidden = !custom;
+    if (custom) field.value = String(current);
+
+    select.addEventListener("change", function () {
+      field.hidden = select.value !== "custom";
+      if (select.value === "custom") {
+        field.focus();
+        return;
+      }
+      choose(Number(select.value));
+    });
+    field.addEventListener("change", function () {
+      var count = Number(field.value);
+      var valid = field.value !== "" && Number.isInteger(count) && count >= COUNT_MIN && count <= COUNT_MAX;
+      field.setCustomValidity(valid ? "" : t(locale, "settings.countCustomLabel"));
+      if (valid) choose(count);
+      else field.reportValidity();
+    });
+  }
+
+  // How many of the merely recent items (pages and searches, each) are kept; set in the settings.
+  function recentLimit() {
+    return readCount(RECENT_LIMIT_KEY);
   }
   var AHEAD_LIMIT = 40; // pages of the days ahead kept ready on the device
   var AHEAD_DAYS = 7;
@@ -2202,20 +2266,8 @@
     });
   }
 
-  var recentLimitSelect = document.getElementById("recent-limit");
-  RECENT_LIMIT_CHOICES.forEach(function (count) {
-    var option = document.createElement("option");
-    option.value = String(count);
-    option.textContent = String(count);
-    recentLimitSelect.appendChild(option);
-  });
-  recentLimitSelect.value = String(recentLimit());
-  recentLimitSelect.addEventListener("change", function () {
-    try {
-      localStorage.setItem(RECENT_LIMIT_KEY, recentLimitSelect.value);
-    } catch (err) {
-      /* the choice holds until the page is reloaded */
-    }
+  mountCountSetting(document.getElementById("recent-limit"), recentLimit(), function (count) {
+    saveCount(RECENT_LIMIT_KEY, count);
     // A smaller number forgets the oldest at once.
     pruneRecent().then(function () {
       renderSavedList();
@@ -2803,12 +2855,7 @@
 
   // How many rows a list shows when it opens, and how many each "show more" adds; set in the settings.
   function savedShown() {
-    try {
-      var chosen = Number(localStorage.getItem(LIST_SHOWN_KEY));
-      return RECENT_LIMIT_CHOICES.indexOf(chosen) !== -1 ? chosen : RECENT_LIMIT_DEFAULT;
-    } catch (err) {
-      return RECENT_LIMIT_DEFAULT; // private browsing: the default holds
-    }
+    return readCount(LIST_SHOWN_KEY);
   }
   var savedExpanded = {}; // list key -> rows showing, once the reader asked for more
 
@@ -2828,23 +2875,11 @@
     panel.appendChild(more);
   }
 
-  var listShownSelect = document.getElementById("list-shown");
-  RECENT_LIMIT_CHOICES.forEach(function (count) {
-    var option = document.createElement("option");
-    option.value = String(count);
-    option.textContent = String(count);
-    listShownSelect.appendChild(option);
-  });
-  listShownSelect.value = String(savedShown());
-  listShownSelect.addEventListener("change", function () {
-    try {
-      localStorage.setItem(LIST_SHOWN_KEY, listShownSelect.value);
-    } catch (err) {
-      /* the choice holds until the page is reloaded */
-    }
+  mountCountSetting(document.getElementById("list-shown"), savedShown(), function (count) {
+    saveCount(LIST_SHOWN_KEY, count);
     savedExpanded = {};
     renderSavedList();
-      if (typeof renderSearchSavedList === "function") renderSearchSavedList();
+    if (typeof renderSearchSavedList === "function") renderSearchSavedList();
   });
 
   // Drive content is untrusted: a saved item that came from there is checked and rebuilt from the
