@@ -1483,6 +1483,7 @@ button.tag-link:hover { text-decoration: underline; }
 button.tag-link:disabled { cursor: progress; opacity: .7; }
 
 .drive-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+.drive-actions [hidden] { display: none; }
 
 /* Whether saved pages are synced, always in view: a cloud with a status dot, opposite the apps menu. */
 .sync-chip { inset-inline-end: 44px; }
@@ -1504,3 +1505,7 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 .sync-chip[data-phase="error"]::after { background: #e5484d; }
 @keyframes sync-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .sync-chip[data-phase="syncing"]::after { animation: none; } }
+
+/* The rarely-changed settings sit behind one "More" row so the dialog opens on language, sync and AI. */
+.settings-more > .settings-section:first-of-type { margin-top: .6rem; }
+.settings-more-summary { cursor: pointer; font-weight: 600; padding: .5rem 0; }
