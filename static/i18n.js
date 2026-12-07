@@ -37,7 +37,7 @@ var I18N = (function () {
 
       "settings.button": "הגדרות",
       "settings.heading": "הגדרות",
-      "settings.more": "עוד",
+      "aiSettings.how": "איך זה עובד",
       "reader.moreStudy": "עוד ללימוד באפליקציות ובאתרים",
       "studyLink.sefariaApp": "ספריא — האתר והאפליקציה",
       "studyLink.kehati": "קהתי — משנה (אפליקציה)",
@@ -330,7 +330,7 @@ var I18N = (function () {
 
       "settings.button": "Settings",
       "settings.heading": "Settings",
-      "settings.more": "More",
+      "aiSettings.how": "How it works",
       "reader.moreStudy": "More to study with",
       "studyLink.sefariaApp": "Sefaria — site and app",
       "studyLink.kehati": "Kehati — Mishnah (app)",
@@ -623,7 +623,7 @@ var I18N = (function () {
 
       "settings.button": "Paramètres",
       "settings.heading": "Paramètres",
-      "settings.more": "Plus",
+      "aiSettings.how": "Comment ça marche",
       "reader.moreStudy": "Pour étudier avec",
       "studyLink.sefariaApp": "Sefaria — site et appli",
       "studyLink.kehati": "Kehati — Michna (appli)",

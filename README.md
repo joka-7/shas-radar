@@ -476,6 +476,7 @@ The server never calls an AI model and holds no AI key. The browser asks
 `POST /api/analyze/prompt` for the exact prompt (`ai.build_prompt`, pure),
 then sends it to the vendor itself with the visitor's own key, using
 `modeldispatcher-browser-agent` (`frontend/src/browserAi.ts`). The chat button in the corner
+(shown once an own key is saved; others open it from the AI settings)
 opens the same dialog without a search first: `POST /api/chat/prompt`
 (`ai.build_chat_prompt`, pure) puts the open page, and any passage the visitor
 selected, in the prompt as background. A line of the answer that starts with

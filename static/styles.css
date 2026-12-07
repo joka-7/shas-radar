@@ -1506,9 +1506,8 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 @keyframes sync-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .sync-chip[data-phase="syncing"]::after { animation: none; } }
 
-/* The rarely-changed settings sit behind one "More" row so the dialog opens on language, sync and AI. */
-.settings-more > .settings-section:first-of-type { margin-top: .6rem; }
-.settings-more-summary { cursor: pointer; font-weight: 600; padding: .5rem 0; }
+/* The long explanation of the AI feature stays behind one row; the picker below it stays in view. */
+.ai-how-summary { cursor: pointer; font-weight: 600; padding: .3rem 0; }
 
 /* The chat button stays at the corner on every screen; the page below scrolls under it. */
 .chat-fab {
@@ -1528,6 +1527,7 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
   box-shadow: 0 2px 10px rgba(0, 0, 0, .3);
   cursor: pointer;
 }
+.chat-fab[hidden] { display: none; }
 .chat-fab svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .chat-fab:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
 .ai-chat-prose { margin: 0 0 .4rem; }

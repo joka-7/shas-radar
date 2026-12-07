@@ -1481,6 +1481,19 @@
   });
   chatSendBtn.addEventListener("click", sendChatMessage);
   document.getElementById("chat-fab").addEventListener("click", openFreeChat);
+  document.getElementById("settings-chat").addEventListener("click", function () {
+    aiDialog.close();
+    openFreeChat();
+  });
+
+  // The corner button is for visitors who use the AI: it appears once an own key is saved.
+  function syncChatButton() {
+    loadBrowserAi().then(function (browserAi) {
+      document.getElementById("chat-fab").hidden = !browserAi.hasOwnKey();
+    }).catch(function () { /* offline: the chat stays reachable from the AI settings */ });
+  }
+  aiDialog.addEventListener("close", syncChatButton);
+  syncChatButton();
 
   function hasEnoughToConnect(data) {
     var total = 0;
