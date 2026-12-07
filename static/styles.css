@@ -1515,27 +1515,8 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 /* One box for a count: type it, or open the list of the usual ones. */
 .count-input { width: 100%; text-align: start; }
 
-/* The chat button stays at the corner on every screen; the page below scrolls under it. */
-.chat-fab {
-  position: fixed;
-  inset-block-end: 1rem;
-  inset-inline-start: 1rem;
-  z-index: 15;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 50%;
-  border: 0;
-  background: var(--accent-text);
-  color: #fff;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, .3);
-  cursor: pointer;
-}
-.chat-fab[hidden] { display: none; }
-.chat-fab svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.chat-fab:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+/* The AI chat button always sits beside the apps menu button. */
+.ai-btn { inset-inline-end: auto; inset-inline-start: 44px; }
 .ai-chat-prose { margin: 0 0 .4rem; }
 .ai-chat-search {
   display: block;
