@@ -2088,14 +2088,45 @@
     }
   }
 
-  // One box: type a whole number, or open it for the usual counts (the page's #count-choices list).
+  var COUNT_PRESETS = [5, 10, 20, 50];
+
+  // A count to set: type a whole number into the box, or tap one of the usual counts beside it.
   // `choose(count)` runs only with a valid whole number; anything else is flagged and not saved.
   function mountCountSetting(field, current, choose) {
+    var row = document.createElement("div");
+    row.className = "count-setting";
+    field.replaceWith(row);
+    row.appendChild(field);
+    var presets = COUNT_PRESETS.map(function (count) {
+      var button = el("button", "copy count-preset", String(count));
+      button.type = "button";
+      button.addEventListener("click", function () {
+        field.value = String(count);
+        field.setCustomValidity("");
+        commit(count);
+      });
+      row.appendChild(button);
+      return button;
+    });
+
+    function showPressed() {
+      presets.forEach(function (button) {
+        button.setAttribute("aria-pressed", button.textContent === field.value ? "true" : "false");
+      });
+    }
+
+    function commit(count) {
+      showPressed();
+      choose(count);
+    }
+
     field.value = String(current);
+    showPressed();
     field.addEventListener("change", function () {
       var count = Number(field.value);
       var valid = field.value !== "" && Number.isInteger(count) && count >= COUNT_MIN && count <= COUNT_MAX;
       field.setCustomValidity(valid ? "" : t(locale, "settings.countCustomLabel"));
+      showPressed();
       if (valid) choose(count);
       else field.reportValidity();
     });

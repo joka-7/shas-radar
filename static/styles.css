@@ -1513,7 +1513,10 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 .settings-explain-toggle[aria-expanded="true"] .when-collapsed { display: none; }
 .settings-explain-toggle[aria-expanded="true"] .when-expanded { display: inline; }
 /* One box for a count: type it, or open the list of the usual ones. */
-.count-input { width: 100%; text-align: start; }
+.count-setting { display: flex; align-items: center; gap: .4rem; }
+.count-input { flex: 0 0 5rem; width: 5rem; text-align: center; }
+.count-preset { flex: 1 1 0; min-width: 0; padding-inline: 0; min-height: 44px; text-align: center; justify-content: center; }
+.count-preset[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
 
 /* The AI chat button always sits beside the apps menu button. */
 .ai-btn { inset-inline-end: auto; inset-inline-start: 44px; }
