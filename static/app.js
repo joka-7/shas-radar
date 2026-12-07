@@ -2912,9 +2912,23 @@
   if (drive.configured) {
     driveSectionEl.hidden = false;
     document.getElementById("sync-chip").hidden = false;
-    document.getElementById("sync-chip").addEventListener("click", function () {
-      openAiSettings();
-      driveSectionEl.scrollIntoView({ block: "start" });
+    var syncChip = document.getElementById("sync-chip");
+    // Google's script is fetched only when a visitor reaches for the sign-in, never on page load.
+    syncChip.addEventListener("pointerdown", function () {
+      var phase = drive.state().phase;
+      if (phase === "signedOut" || phase === "needsSignIn") drive.preload();
+    });
+    // Not connected: the tap signs in. Failed: it tries again. Otherwise it opens the sync settings.
+    syncChip.addEventListener("click", function () {
+      var phase = drive.state().phase;
+      if (phase === "signedOut" || phase === "needsSignIn") {
+        drive.preload().then(function () { return drive.connect(); });
+      } else if (phase === "error") {
+        drive.syncNow();
+      } else {
+        openAiSettings();
+        driveSectionEl.scrollIntoView({ block: "start" });
+      }
     });
     drive.onStatus(renderDrive);
     renderDrive(drive.state());
