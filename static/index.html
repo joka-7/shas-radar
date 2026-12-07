@@ -301,13 +301,14 @@
 
       <section class="settings-section">
         <h3 class="settings-section-title" data-i18n="settings.recentHeading">דפים אחרונים לשמירה</h3>
-        <select class="select" id="recent-limit" data-i18n-aria-label="settings.recentHeading" aria-label="דפים אחרונים לשמירה"></select>
+        <input type="number" class="select count-input" id="recent-limit" list="count-choices" min="1" max="500" step="1" inputmode="numeric" data-i18n-aria-label="settings.recentHeading" aria-label="דפים אחרונים לשמירה">
+        <datalist id="count-choices"><option value="5"><option value="10"><option value="20"><option value="50"></datalist>
         <p class="settings-hint settings-explain" data-i18n="settings.recentHint">כמה מהדפים (והחיפושים) שקראת לאחרונה נשמרים בדפדפן כדי שייפתחו גם בלי חיבור. מה ששמרת בעצמך נשאר תמיד.</p>
       </section>
 
       <section class="settings-section">
         <h3 class="settings-section-title" data-i18n="settings.listShownHeading">כמה שורות להציג ברשימות</h3>
-        <select class="select" id="list-shown" data-i18n-aria-label="settings.listShownHeading" aria-label="כמה שורות להציג ברשימות"></select>
+        <input type="number" class="select count-input" id="list-shown" list="count-choices" min="1" max="500" step="1" inputmode="numeric" data-i18n-aria-label="settings.listShownHeading" aria-label="כמה שורות להציג ברשימות">
         <p class="settings-hint settings-explain" data-i18n="settings.listShownHint">ברשימות השמורים והאחרונים מוצגות בהתחלה כל כך הרבה שורות. כל לחיצה על ״הצג עוד״ מוסיפה עוד כמה.</p>
       </section>
 

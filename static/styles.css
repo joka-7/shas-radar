@@ -1512,22 +1512,8 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 .settings-explain-toggle .when-expanded,
 .settings-explain-toggle[aria-expanded="true"] .when-collapsed { display: none; }
 .settings-explain-toggle[aria-expanded="true"] .when-expanded { display: inline; }
-/* The choice and, beside it, the field for a number of your own: one level row. */
-.count-setting { display: flex; align-items: center; gap: .5rem; }
-.count-setting .select { flex: 1 1 auto; min-width: 0; }
-.count-custom {
-  flex: 0 0 5.5rem;
-  width: 5.5rem;
-  min-height: 44px;
-  padding: .65rem .5rem;
-  font: 500 .95rem var(--font);
-  text-align: center;
-  color: var(--text);
-  background: var(--bg);
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius-sm);
-}
-.count-custom[hidden] { display: none; }
+/* One box for a count: type it, or open the list of the usual ones. */
+.count-input { width: 100%; text-align: start; }
 
 /* The chat button stays at the corner on every screen; the page below scrolls under it. */
 .chat-fab {

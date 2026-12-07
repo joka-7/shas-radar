@@ -2078,7 +2078,6 @@
   var SAVED_DB_NAME = "shas-radar";
   var SAVED_STORE = "saved";
   var RECENT_LIMIT_KEY = "shas-radar:recent-limit";
-  var RECENT_LIMIT_CHOICES = [5, 10, 20, 50];
   var RECENT_LIMIT_DEFAULT = 10;
 
   var COUNT_MIN = 1;
@@ -2102,42 +2101,10 @@
     }
   }
 
-  // A <select> of the usual counts plus "other number…", which reveals a number field of its own.
-  // `choose(count)` runs only with a valid whole number.
-  function mountCountSetting(select, current, choose) {
-    RECENT_LIMIT_CHOICES.concat(["custom"]).forEach(function (count) {
-      var option = document.createElement("option");
-      option.value = String(count);
-      if (count === "custom") option.setAttribute("data-i18n", "settings.countCustom");
-      option.textContent = count === "custom" ? t(locale, "settings.countCustom") : String(count);
-      select.appendChild(option);
-    });
-    var field = document.createElement("input");
-    field.type = "number";
-    field.className = "input count-custom";
-    field.min = String(COUNT_MIN);
-    field.max = String(COUNT_MAX);
-    field.step = "1";
-    field.setAttribute("data-i18n-aria-label", "settings.countCustomLabel");
-    field.setAttribute("aria-label", t(locale, "settings.countCustomLabel"));
-    var row = document.createElement("div");
-    row.className = "count-setting";
-    select.replaceWith(row);
-    row.append(select, field);
-
-    var custom = RECENT_LIMIT_CHOICES.indexOf(current) === -1;
-    select.value = custom ? "custom" : String(current);
-    field.hidden = !custom;
-    if (custom) field.value = String(current);
-
-    select.addEventListener("change", function () {
-      field.hidden = select.value !== "custom";
-      if (select.value === "custom") {
-        field.focus();
-        return;
-      }
-      choose(Number(select.value));
-    });
+  // One box: type a whole number, or open it for the usual counts (the page's #count-choices list).
+  // `choose(count)` runs only with a valid whole number; anything else is flagged and not saved.
+  function mountCountSetting(field, current, choose) {
+    field.value = String(current);
     field.addEventListener("change", function () {
       var count = Number(field.value);
       var valid = field.value !== "" && Number.isInteger(count) && count >= COUNT_MIN && count <= COUNT_MAX;
