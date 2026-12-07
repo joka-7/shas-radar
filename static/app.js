@@ -2120,7 +2120,10 @@
     field.step = "1";
     field.setAttribute("data-i18n-aria-label", "settings.countCustomLabel");
     field.setAttribute("aria-label", t(locale, "settings.countCustomLabel"));
-    select.insertAdjacentElement("afterend", field);
+    var row = document.createElement("div");
+    row.className = "count-setting";
+    select.replaceWith(row);
+    row.append(select, field);
 
     var custom = RECENT_LIMIT_CHOICES.indexOf(current) === -1;
     select.value = custom ? "custom" : String(current);
