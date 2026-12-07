@@ -1426,13 +1426,35 @@
     chatInput.focus();
   }
 
-  chatDialog.addEventListener("close", function () { chatOpen = false; });
+  // The key picker is the one in the AI settings, borrowed while the chat needs a key so the visitor
+  // adds it without leaving the conversation; it goes back to the settings when the chat closes.
+  var pickerRoot = null;
+  var pickerHome = null;
+
+  function lendPickerToChat(into) {
+    pickerRoot = pickerRoot || document.getElementById("ai-model-picker-root");
+    pickerHome = pickerHome || { parent: pickerRoot.parentNode, next: pickerRoot.nextSibling };
+    ensureModelPickerLoaded();
+    into.appendChild(pickerRoot);
+  }
+
+  function returnPickerToSettings() {
+    if (!pickerHome) return;
+    pickerHome.parent.insertBefore(pickerRoot, pickerHome.next);
+    pickerHome = null;
+  }
+
+  chatDialog.addEventListener("close", function () {
+    chatOpen = false;
+    returnPickerToSettings();
+  });
 
   function sendChatMessage() {
     var question = chatInput.value.trim();
     if (!question || !chatOpen || chatSendBtn.disabled) return;
 
-    chatMessagesEl.appendChild(chatBubble("user", question));
+    var userBubble = chatBubble("user", question);
+    chatMessagesEl.appendChild(userBubble);
     chatInput.value = "";
     autosizeTextarea(chatInput);
     chatSendBtn.disabled = true;
@@ -1460,10 +1482,18 @@
         var errorBubble = el("div", "ai-chat-bubble ai-chat-bubble-error");
         errorBubble.appendChild(document.createTextNode(analysisErrorMessage(err, "chat.error.generic")));
         if (err.code && NEEDS_KEY_CODES.indexOf(err.code) !== -1) {
-          var settingsLink = el("button", "connections-settings-link", t(locale, "aiSettings.openButton"));
-          settingsLink.type = "button";
-          settingsLink.addEventListener("click", openAiSettings);
-          errorBubble.appendChild(settingsLink);
+          errorBubble.appendChild(el("p", "ai-chat-keyneeded", t(locale, "chat.keyNeeded")));
+          lendPickerToChat(errorBubble);
+          var retry = el("button", "copy ai-chat-retry", t(locale, "chat.retry"));
+          retry.type = "button";
+          retry.addEventListener("click", function () {
+            returnPickerToSettings();
+            errorBubble.remove();
+            userBubble.remove();
+            chatInput.value = question;
+            sendChatMessage();
+          });
+          errorBubble.appendChild(retry);
         }
         chatMessagesEl.appendChild(errorBubble);
       })
