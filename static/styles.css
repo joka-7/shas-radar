@@ -1362,11 +1362,10 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 /* The two actions that matter most to someone studying, spelled out: marking learned, and (only when
    they came from Az Kavanu) going back there. Icons alone left both unclear on a phone. */
 .reader-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .9rem; }
-/* One row of tools under the title: learned, note, and the page's icons. An open note takes a row of its own. */
+/* One row of tools under the title: learned and note. An open note takes a row of its own. */
 .reader-actions .reader-note-box { margin: 0; align-self: center; }
 .reader-actions .reader-note-box[open] { flex: 1 1 100%; order: 9; }
 .reader-actions .reader-note-box > summary { min-height: 40px; }
-.reader-actions .reader-icons { margin-inline-start: auto; }
 .abtn {
   display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: 0 .9rem;
   font: inherit; font-size: .9rem; font-weight: 600; color: var(--text-soft); cursor: pointer;
