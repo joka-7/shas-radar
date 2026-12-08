@@ -1032,6 +1032,7 @@ body {
   color: var(--text);
 }
 .ai-chat-bubble-error .connections-settings-link { display: block; margin-top: .4rem; }
+.ai-chat-detail { margin: .4rem 0 0; font-size: .78rem; color: var(--text-soft); overflow-wrap: anywhere; text-align: start; }
 
 .ai-chat-composer { display: flex; gap: .5rem; margin-top: .75rem; }
 .ai-chat-composer .ai-chat-input { flex: 1; }
