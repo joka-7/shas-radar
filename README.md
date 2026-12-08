@@ -117,6 +117,16 @@ that has no bold at all; it does not check that they really are the opening word
 enabled and every tractate of both read, the server process reached about 425 MB.
 Rebuild the file with `python scripts/build_dataset.py --book tosafot`.
 
+### The Gemara in English
+
+When the page is not in Hebrew, the reader lays the William Davidson Edition's English (Koren, CC-BY-NC)
+over each paragraph of a Gemara page, instead of the Hebrew. It ships as `data/gemara-en.zip` (all 37
+tractates, 11 MB), a member per page whose list has one string for each Hebrew paragraph of that page
+(`python -m scripts.build_gemara_english`; `tests/test_gemara_translation.py` checks every page
+lines up with `data/shas.json.gz`). `GET /api/daf/translation` reads one page of it and keeps
+nothing in memory, as the server runs close to its limit. The commentaries (Steinsaltz, Rashi,
+Tosafot) stay Hebrew: Sefaria's English for them is a few percent of the text. Search stays Hebrew.
+
 ### The Mishnah in the reader
 
 The tractate list in the Read tab has two groups of sedarim: **בבלי** and **משנה** (where the server has
@@ -405,6 +415,7 @@ GET /api/proximity?a=אביי&b=רבא&within=6
 GET /api/books       -- the enabled books and their license/source, without loading any
 GET /api/tractates?book=bavli   -- also each tractate's first and last page (`pageRange`; `null` outside the Bavli)
 GET /api/daf?book=bavli&tractate=ברכות&daf=2&amud=a   -- the text of that page, and the pages before and after it
+GET /api/daf/translation?tractate=ברכות&daf=2&amud=a   -- that page's English, a string for each Hebrew paragraph (empty where there is none)
 GET /api/commentary?book=bavli&tractate=ברכות&daf=2&amud=a   -- Rashi's comments on that page
 GET /api/health
 POST /api/analyze/prompt   {"groups": [...], "locale": "he", "history": [...]}   -- the AI prompt, for the browser to send with the visitor's own key; see "AI connections" below
