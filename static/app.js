@@ -3842,6 +3842,36 @@
     return text;
   }
 
+  var englishGemaraCache = {};
+
+  // Outside Hebrew, the English translation replaces the Hebrew in each paragraph it has text for,
+  // matched by position (the archive is lined up with the page's paragraphs when it is built).
+  function showEnglishGemara(data, text, credits, request) {
+    if (locale === "he") return;
+    var key = data.tractate.he + "|" + data.daf + "|" + data.amud;
+    var params = new URLSearchParams({ tractate: data.tractate.he, daf: String(data.daf), amud: data.amud });
+    var loading = englishGemaraCache[key]
+      ? Promise.resolve(englishGemaraCache[key])
+      : apiFetch("/api/daf/translation?" + params.toString()).then(function (response) {
+        if (!response.ok) throw new Error("translation " + response.status);
+        return response.json();
+      }).then(function (loaded) {
+        englishGemaraCache[key] = loaded;
+        return loaded;
+      });
+    loading.then(function (loaded) {
+      if (request !== readerRequest || loaded.segments.length !== data.segments.length) return;
+      var paragraphs = text.querySelectorAll(".reader-segment");
+      loaded.segments.forEach(function (english, index) {
+        if (!english || !paragraphs[index]) return;
+        paragraphs[index].textContent = english;
+        paragraphs[index].lang = "en";
+        paragraphs[index].setAttribute("dir", "ltr");
+      });
+      credits.insertBefore(el("p", "attribution", t(locale, "reader.translationCredit", { license: loaded.license || "" })), credits.firstChild);
+    }).catch(function () { /* the Hebrew stays, as it came with the page */ });
+  }
+
   // The vocalized text a paragraph at a time. A commentary's comments are numbered by
   // the paragraph they explain (ref[2], the line or paragraph; no Gemara paragraph is
   // dropped on load, so number k is paragraph k), so each paragraph that has any gets a
@@ -3858,6 +3888,7 @@
     });
     var credits = el("div", "reader-credits");
     text.appendChild(credits);
+    showEnglishGemara(data, text, credits, request);
     chosenCommentaries().forEach(function (commentary, order) {
       var credit = el("p", "attribution", t(locale, "commentary.loading"));
       credits.appendChild(credit);

@@ -31,6 +31,7 @@ from .commentary import NoCommentaryError, UnknownTractateError, commentary_for_
 from .commentary_store import CommentaryStores, UnknownCommentaryError
 from .corpus import Corpus
 from .dafyomi import FIRST_SUPPORTED_DAY, month_days
+from .gemara_translation import GemaraTranslation
 from .health import memory_report
 from .memory_guard import MemoryGuard, MemoryPressureError
 from .mishnah_commentary import (
@@ -78,6 +79,7 @@ memory_guard = MemoryGuard.from_environ(os.environ)
 commentary_stores = CommentaryStores.from_environ(os.environ, memory_guard)
 mishnah_commentary_stores = MishnahCommentaryStores.from_environ(os.environ, memory_guard)
 library = BookLibrary.from_environ(os.environ, memory_guard)
+gemara_translation = GemaraTranslation()
 
 
 @asynccontextmanager
@@ -386,6 +388,30 @@ def daf_endpoint(
             status_code=400, detail=error("page_not_found", "אין טקסט בעמוד המבוקש")
         ) from None
     return page.as_dict()
+
+
+@app.get("/api/daf/translation")
+def daf_translation_endpoint(
+    tractate: str = Query(..., description="Tractate of the book, by Hebrew name"),
+    daf: int = Query(..., ge=1, le=65535, description="Page number"),
+    amud: Literal["a", "b"] = Query(..., description="Side of the page"),
+    book: str = Query(DEFAULT_BOOK, description="The book to read; see /api/books"),
+) -> dict[str, Any]:
+    """The English of one page, a string for each Hebrew segment; empty where there is none."""
+    try:
+        found = library.corpus(library.book(book).id).tractate_by_name(tractate)
+    except UnknownBookError:
+        raise HTTPException(
+            status_code=400, detail=error("unknown_book", "הספר המבוקש אינו קיים")
+        ) from None
+    if found is None:
+        raise HTTPException(
+            status_code=400, detail=error("unknown_tractate", "המסכת המבוקשת אינה קיימת")
+        )
+    page = gemara_translation.page(found.en, daf, 0 if amud == "a" else 1)
+    if page is None:
+        return {"license": None, "segments": []}
+    return {"license": page.license, "segments": list(page.segments)}
 
 
 @app.get("/api/mishnah")
