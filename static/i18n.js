@@ -312,6 +312,7 @@ var I18N = (function () {
       "error.code.invalid_query": "יש להזין טקסט באותיות עבריות",
       "error.code.unknown_book": "הספר המבוקש אינו קיים",
       "error.code.tractate_required": "החיפוש ברש״י נעשה בתוך מסכת אחת: בחרו מסכת מהרשימה",
+      "footer.creditsTitle": "זכויות",
       "footer.attributionHtml":
         "נוסח הש״ס: <strong>מהדורת William Davidson</strong> — מתוך " +
         "<a href=\"https://github.com/Sefaria/Sefaria-Export\" rel=\"noopener noreferrer\" target=\"_blank\">Sefaria</a>, " +
@@ -610,6 +611,7 @@ var I18N = (function () {
       "error.code.invalid_query": "Enter text using Hebrew letters",
       "error.code.unknown_book": "That book isn't available",
       "error.code.tractate_required": "Rashi is searched within one tractate: choose a tractate from the list",
+      "footer.creditsTitle": "Credits",
       "footer.attributionHtml":
         "Talmud text: <strong>William Davidson Edition</strong> — from " +
         "<a href=\"https://github.com/Sefaria/Sefaria-Export\" rel=\"noopener noreferrer\" target=\"_blank\">Sefaria</a>, " +
@@ -908,6 +910,7 @@ var I18N = (function () {
       "error.code.invalid_query": "Saisissez un texte en lettres hébraïques",
       "error.code.unknown_book": "Ce livre n'est pas disponible",
       "error.code.tractate_required": "Rashi se cherche dans un seul traité : choisissez un traité dans la liste",
+      "footer.creditsTitle": "Crédits",
       "footer.attributionHtml":
         "Texte du Talmud : <strong>édition William Davidson</strong> — provenant de " +
         "<a href=\"https://github.com/Sefaria/Sefaria-Export\" rel=\"noopener noreferrer\" target=\"_blank\">Sefaria</a>, " +

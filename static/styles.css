@@ -776,6 +776,10 @@ body {
 }
 .footer a { color: var(--accent-text); }
 #footer-attribution { margin-bottom: .2rem; }
+.footer-sefaria { margin: 0 0 .3rem; }
+.footer-credits { margin: 0 0 .6rem; color: var(--text-faint); font-size: .85rem; }
+.footer-credits summary { cursor: pointer; }
+.footer-credits p { margin: .4rem 0 0; }
 .footer-credit {
   display: flex;
   align-items: center;

@@ -69,6 +69,10 @@
           <span aria-hidden="true">&#10005;</span>
         </button>
       </div>
+      <div class="niqqud" id="niqqud">
+        <button type="button" class="niqqud-toggle" id="niqqud-toggle" aria-expanded="false" aria-controls="niqqud-pad" data-i18n="search.niqqud.toggle">מקלדת ניקוד</button>
+        <div class="niqqud-pad" id="niqqud-pad" role="group" dir="rtl" data-i18n-aria-label="search.niqqud.toggle" aria-label="מקלדת ניקוד" hidden></div>
+      </div>
 
       <div class="controls">
         <div class="stepper" id="stepper-before">
@@ -99,11 +103,6 @@
         <select class="select" id="tractate">
           <option value="" data-i18n="tractate.all">כל הש״ס</option>
         </select>
-      </div>
-
-      <div class="niqqud" id="niqqud">
-        <button type="button" class="niqqud-toggle" id="niqqud-toggle" aria-expanded="false" aria-controls="niqqud-pad" data-i18n="search.niqqud.toggle">מקלדת ניקוד</button>
-        <div class="niqqud-pad" id="niqqud-pad" role="group" dir="rtl" data-i18n-aria-label="search.niqqud.toggle" aria-label="מקלדת ניקוד" hidden></div>
       </div>
 
       <details class="how-it-works">
@@ -233,11 +232,15 @@
   </main>
 
   <footer class="footer wrap">
-    <p id="footer-attribution">
-      נוסח הש״ס: <strong>מהדורת William Davidson</strong> — מתוך
-      <a href="https://github.com/Sefaria/Sefaria-Export" rel="noopener noreferrer" target="_blank">Sefaria</a>,
-      CC-BY-NC.
-    </p>
+    <p class="footer-sefaria"><a href="https://github.com/Sefaria/Sefaria-Export" rel="noopener noreferrer" target="_blank">Sefaria</a></p>
+    <details class="footer-credits">
+      <summary data-i18n="footer.creditsTitle">זכויות</summary>
+      <p id="footer-attribution">
+        נוסח הש״ס: <strong>מהדורת William Davidson</strong> — מתוך
+        <a href="https://github.com/Sefaria/Sefaria-Export" rel="noopener noreferrer" target="_blank">Sefaria</a>,
+        CC-BY-NC.
+      </p>
+    </details>
     <p class="footer-credit">
       <span data-i18n="footer.credit">נבנה על ידי joka-7</span>
       <a href="https://jk-dev-7.vercel.app" rel="noopener noreferrer" target="_blank" aria-label="jk.dev portfolio" title="jk.dev portfolio">
