@@ -776,6 +776,8 @@ body {
 }
 .footer a { color: var(--accent-text); }
 #footer-attribution { margin-bottom: .2rem; }
+.card-translation { margin: .5rem 0 0; font-size: .92rem; line-height: 1.5; color: var(--text-soft); text-align: start; }
+.card-translation-credit { display: block; margin-top: .2rem; font-size: .72rem; color: var(--text-faint); }
 .footer-sefaria { margin: 0 0 .3rem; }
 .footer-apps ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem .9rem; margin: 0 0 .6rem; padding: 0; list-style: none; font-size: .85rem; }
 .footer-apps a { text-decoration: none; }
@@ -1562,3 +1564,7 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 .has-seg-note .seg-note { color: var(--accent); opacity: 1; }
 .note-item:has(.note-part) { flex-wrap: wrap; }
 .note-part { flex: 1 1 100%; font-size: .8rem; color: var(--text-soft); }
+
+.text-lang-switch { display: inline-flex; margin: 0 0 .6rem; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.text-lang-btn { font: 500 .8rem var(--font); padding: .3rem .8rem; background: transparent; color: var(--text-soft); border: 0; cursor: pointer; }
+.text-lang-btn.active { background: var(--accent); color: #fff; }

@@ -240,7 +240,7 @@ their allowed ranges and runs every comma-separated query independently
 
 `serialize_match(corpus, match, before, after)` shapes one match into the
 KWIC payload: `before`/`match`/`after` text slices off `tokens_raw`,
-citation (Hebrew and English), the Sefaria URL, and `fullParagraph` (the
+citation (Hebrew and English), the Sefaria URL, and `segment` (the paragraph's index on its page, `Tractate.index_in_location`), `fullParagraph` (the
 whole segment, for the UI's on-demand expansion).
 
 Constants: `DEFAULT_LIMIT = 50`, `MAX_LIMIT = 200`, `DEFAULT_CONTEXT = 5`,

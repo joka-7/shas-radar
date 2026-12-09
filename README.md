@@ -119,13 +119,16 @@ Rebuild the file with `python scripts/build_dataset.py --book tosafot`.
 
 ### The Gemara in English
 
-When the page is not in Hebrew, the reader lays the William Davidson Edition's English (Koren, CC-BY-NC)
-over each paragraph of a Gemara page, instead of the Hebrew. It ships as `data/gemara-en.zip` (all 37
+When the page is not in Hebrew, the reader offers a **Hebrew | English** switch above the text (kept in
+`localStorage`, reset when the interface language changes) and, when English is chosen, lays the William
+Davidson Edition's English (Koren, CC-BY-NC) over each paragraph of a Gemara page, instead of the Hebrew.
+A search result carries `segment`, the paragraph's index on its page, so in English the card shows that
+paragraph's English under the Hebrew match. It ships as `data/gemara-en.zip` (all 37
 tractates, 11 MB), a member per page whose list has one string for each Hebrew paragraph of that page
 (`python -m scripts.build_gemara_english`; `tests/test_gemara_translation.py` checks every page
 lines up with `data/shas.json.gz`). `GET /api/daf/translation` reads one page of it and keeps
 nothing in memory, as the server runs close to its limit. The commentaries (Steinsaltz, Rashi,
-Tosafot) stay Hebrew: Sefaria's English for them is a few percent of the text. Search stays Hebrew.
+Tosafot) stay Hebrew: Sefaria's English for them is a few percent of the text. The search itself still matches Hebrew only.
 
 ### The Mishnah in the reader
 

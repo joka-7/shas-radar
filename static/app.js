@@ -610,6 +610,25 @@
     }
   }
 
+  // Outside Hebrew, the English of the paragraph a match is in, under the match. The page's
+  // translation is lined up with the page's paragraphs, which `result.segment` counts; a page
+  // without one leaves the card as it was.
+  function resultTranslation(result) {
+    if (textLang() !== "en" || result.book !== READER_BOOK || typeof result.segment !== "number") return null;
+    var node = el("p", "card-translation");
+    node.lang = "en";
+    node.setAttribute("dir", "ltr");
+    node.hidden = true;
+    pageTranslation(result.tractate.he, result.daf, result.amud).then(function (loaded) {
+      var english = loaded.segments[result.segment];
+      if (!english) return;
+      node.textContent = english;
+      node.appendChild(el("span", "card-translation-credit", t(locale, "result.translationBy", { license: loaded.license || "" })));
+      node.hidden = false;
+    }).catch(function () { /* the Hebrew stands alone */ });
+    return node;
+  }
+
   function resultCard(result, query, selection) {
     var card = el("article", "card");
 
@@ -630,6 +649,9 @@
     kwic.appendChild(el("span", "match", result.match));
     if (result.after) kwic.appendChild(el("span", "context", " " + result.after));
     card.appendChild(kwic);
+
+    var translation = resultTranslation(result);
+    if (translation) card.appendChild(translation);
 
     var details = document.createElement("details");
     details.className = "paragraph";
@@ -1655,6 +1677,7 @@
     if (!I18N.isSupported(next) || next === locale) return;
     locale = next;
     saveLocale(locale);
+    forgetTextLang();
     applyStaticTranslations();
     // Redraw the current results in the new language without a network
     // round-trip -- the data itself doesn't change, only its labels. Any
@@ -3887,21 +3910,76 @@
 
   // Outside Hebrew, the English translation replaces the Hebrew in each paragraph it has text for,
   // matched by position (the archive is lined up with the page's paragraphs when it is built).
-  function showEnglishGemara(data, text, credits, request) {
-    if (locale === "he") return;
-    var key = data.tractate.he + "|" + data.daf + "|" + data.amud;
-    var params = new URLSearchParams({ tractate: data.tractate.he, daf: String(data.daf), amud: data.amud });
-    var loading = englishGemaraCache[key]
-      ? Promise.resolve(englishGemaraCache[key])
-      : apiFetch("/api/daf/translation?" + params.toString()).then(function (response) {
+  // Which language the text is read in, where there is a translation: the one the page is in, until
+  // the visitor picks the other, which holds until the page language changes.
+  var TEXT_LANG_KEY = "shas-radar:text-lang";
+
+  function textLang() {
+    try {
+      var stored = localStorage.getItem(TEXT_LANG_KEY);
+      if (stored === "he" || stored === "en") return stored;
+    } catch (err) { /* storage blocked: the default stands */ }
+    return locale === "he" ? "he" : "en";
+  }
+
+  function setTextLang(lang) {
+    try {
+      localStorage.setItem(TEXT_LANG_KEY, lang);
+    } catch (err) { /* not remembered */ }
+  }
+
+  function forgetTextLang() {
+    try {
+      localStorage.removeItem(TEXT_LANG_KEY);
+    } catch (err) { /* nothing to forget */ }
+  }
+
+  // Hebrew | English, shown over a page that has both.
+  function textLangSwitch(onChange) {
+    var group = el("div", "text-lang-switch");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", t(locale, "reader.textLanguage"));
+    [["he", "עברית"], ["en", "English"]].forEach(function (option) {
+      var button = el("button", "text-lang-btn", option[1]);
+      button.type = "button";
+      var active = textLang() === option[0];
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.addEventListener("click", function () {
+        if (textLang() === option[0]) return;
+        setTextLang(option[0]);
+        onChange();
+      });
+      group.appendChild(button);
+    });
+    return group;
+  }
+
+  // One page's English, fetched once: the reader and the result cards ask for the same pages.
+  function pageTranslation(tractate, daf, amud) {
+    var key = tractate + "|" + daf + "|" + amud;
+    if (!englishGemaraCache[key]) {
+      var params = new URLSearchParams({ tractate: tractate, daf: String(daf), amud: amud });
+      englishGemaraCache[key] = apiFetch("/api/daf/translation?" + params.toString()).then(function (response) {
         if (!response.ok) throw new Error("translation " + response.status);
         return response.json();
-      }).then(function (loaded) {
-        englishGemaraCache[key] = loaded;
-        return loaded;
+      }).catch(function (err) {
+        delete englishGemaraCache[key];
+        throw err;
       });
-    loading.then(function (loaded) {
+    }
+    return englishGemaraCache[key];
+  }
+
+  // Where the page has an English translation, a switch between it and the Hebrew; the English
+  // replaces each paragraph while it is chosen. A page without one stays in Hebrew.
+  function showEnglishGemara(data, text, credits, request) {
+    if (typeof data.daf !== "number") return;
+    pageTranslation(data.tractate.he, data.daf, data.amud).then(function (loaded) {
       if (request !== readerRequest || loaded.segments.length !== data.segments.length) return;
+      if (!loaded.segments.some(Boolean)) return;
+      text.insertBefore(textLangSwitch(function () { renderReaderPage(data); }), text.firstChild);
+      if (textLang() !== "en") return;
       var paragraphs = text.querySelectorAll(".reader-segment");
       loaded.segments.forEach(function (english, index) {
         if (!english || !paragraphs[index]) return;
@@ -3913,10 +3991,6 @@
     }).catch(function () { /* the Hebrew stays, as it came with the page */ });
   }
 
-  // The vocalized text a paragraph at a time. A commentary's comments are numbered by
-  // the paragraph they explain (ref[2], the line or paragraph; no Gemara paragraph is
-  // dropped on load, so number k is paragraph k), so each paragraph that has any gets a
-  // button per ticked commentary, and the rest of the page stays uncluttered.
   function renderParagraphs(data, request) {
     var text = el("div", "reader-text");
     var top = el("div", "reader-notes");
@@ -4124,7 +4198,7 @@
     if (isMishnahData(data)) return renderMishnahPage(data);
     readerPageEl.textContent = "";
     syncReaderPrintLink(data);
-    readerCitationEl.textContent = data.citation;
+    readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
     var session = readerDafRange;
     if (session && session.tractate === data.tractate.he && data.daf >= session.from && data.daf <= session.to) {
@@ -4234,7 +4308,7 @@
   function renderMishnahPage(data) {
     readerPageEl.textContent = "";
     syncReaderPrintLink(null);
-    readerCitationEl.textContent = data.citation;
+    readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
     var text = el("div", "reader-text");
     var notes = {}; // mishna number -> where its commentaries' notes go

@@ -245,6 +245,21 @@ class Tractate:
         """The segment (paragraph) containing token `position`."""
         return self.segments[self._segment_index(position)]
 
+    def index_in_location(self, position: int) -> int:
+        """Where the paragraph containing token `position` stands among those at its location.
+
+        For the Bavli that is its place on its page, counted from 0: the index the English
+        translation of the page (``data/gemara-en.zip``) is lined up by.
+
+        Args:
+            position: A token position in this tractate.
+
+        Returns:
+            The paragraph's index among the paragraphs that share its location.
+        """
+        index = self._segment_index(position)
+        return index - bisect.bisect_left(self.segment_refs, self.segment_refs[index])
+
     def ref_at(self, position: int) -> Ref:
         """The location of the token at `position`, in this book's own numbering."""
         packed = self.segment_refs[self._segment_index(position)]
