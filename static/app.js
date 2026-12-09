@@ -92,6 +92,21 @@
       if (event.key === "Escape" && !menu.hidden) { close(); button.focus(); }
     });
   })();
+
+  // The other apps, again at the foot of the page: the header menu is out of sight once the page is
+  // scrolled. Copied from the settings list so the apps and their translated names stay in one place;
+  // a phone with one of them installed opens it from the link instead of the browser tab.
+  (function wireFooterApps() {
+    var list = document.querySelector("#footer-apps ul");
+    if (!list) return;
+    document.querySelectorAll("#settings-apps li").forEach(function (item) {
+      if (item.querySelector('a[href*="kach-mispar"]')) return; // not a study app
+      var entry = item.cloneNode(true);
+      var description = entry.querySelector(".settings-app-desc");
+      if (description) description.remove();
+      list.appendChild(entry);
+    });
+  })();
   var aiDialog = document.getElementById("ai-settings-dialog");
 
   var before = 5;
@@ -632,13 +647,6 @@
     var foot = el("div", "card-foot");
     foot.appendChild(copyButton(result));
     foot.appendChild(shareButton(result));
-    var link = document.createElement("a");
-    link.href = httpsUrl(result.sefariaUrl);
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.className = "copy";
-    link.textContent = t(locale, "openInSefaria");
-    foot.appendChild(link);
     if (result.book === READER_BOOK && result.daf) foot.appendChild(readerLink(result));
     // Same row, same size, as copy/Sefaria above -- a third pill-shaped
     // control rather than a separate label sitting above the card, which
@@ -1653,6 +1661,7 @@
     // "show more" pages loaded before the switch reset to the first page,
     // the same simplification פסוק לשם makes for its own "show more".
     if (lastSearchData) render(lastSearchData, lastSnapshot);
+    renderSavedList();
   }
 
   langSwitch.addEventListener("click", function (event) {
@@ -2805,7 +2814,7 @@
       var note = notes[key];
       var first = note.items[0].text;
       var row = el("div", "reader-saved-row");
-      var open = hebrewSpan("button", "reader-saved-open", note.title);
+      var open = savedTitleButton(note);
       open.type = "button";
       var excerpt = first.length > 60 ? first.slice(0, 60) + "…" : first;
       if (note.items.length > 1) excerpt += " · " + t(locale, "reader.noteMore", { n: note.items.length - 1 });
@@ -3100,7 +3109,7 @@
       panel.appendChild(el("p", "reader-saved-heading", t(locale, group[0])));
       var rows = chosen.map(function (item) {
         var row = el("div", "reader-saved-row");
-        var opener = hebrewSpan("button", "reader-saved-open", item.title);
+        var opener = savedTitleButton(item);
         opener.type = "button";
         opener.addEventListener("click", function () { open(item); });
         var remove = el("button", "reader-saved-remove", "✕");
@@ -3512,6 +3521,38 @@
       }
     }
     return letters.length === 1 ? letters : letters.slice(0, -1) + "״" + letters.slice(-1);
+  }
+
+  // A saved page or a note is listed by its name in the UI language. What is stored is the Hebrew
+  // citation; the page data (or, for a note, its position and the tractate list) names it in the others.
+  function tractateNameEn(he) {
+    var list = lastTractates ? lastTractates.tractates : [];
+    var found = list.find(function (tr) { return tr.he === he; });
+    return found ? found.en : null;
+  }
+
+  function positionTitle(position, englishName) {
+    var name = localizedName(position.tractate, englishName);
+    if (position.chapter) return name + " " + position.chapter;
+    return name + " " + position.daf + (position.amud === "b" ? "b" : "a");
+  }
+
+  function savedTitle(entry) {
+    if (locale === "he") return entry.title;
+    var data = entry.data;
+    if (data && data.tractate) {
+      var place = isMishnahData(data)
+        ? { tractate: data.tractate.he, chapter: data.chapter }
+        : { tractate: data.tractate.he, daf: data.daf, amud: data.amud };
+      return positionTitle(place, data.tractate.en);
+    }
+    var english = entry.position && tractateNameEn(entry.position.tractate);
+    return english ? positionTitle(entry.position, english) : entry.title;
+  }
+
+  function savedTitleButton(entry) {
+    var text = savedTitle(entry);
+    return locale === "he" ? hebrewSpan("button", "reader-saved-open", text) : el("button", "reader-saved-open", text);
   }
 
   function dafLabel(daf) {

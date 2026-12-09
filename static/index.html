@@ -163,7 +163,7 @@
       <div class="cal-day" id="calendar-day" hidden>
         <p class="cal-day-title" id="calendar-day-title" lang="he" dir="auto"></p>
         <div class="cal-day-actions">
-          <button type="button" class="copy" id="calendar-day-open" data-i18n="calendar.open">פתח בקורא</button>
+          <button type="button" class="copy" id="calendar-day-open" data-i18n="calendar.open">פתח בלימוד</button>
           <button type="button" class="copy" id="calendar-day-done" aria-pressed="false"></button>
         </div>
       </div>
@@ -193,12 +193,12 @@
         </div>
       </div>
       <div class="reader-nav">
-        <button type="button" class="copy reader-step reader-prev" data-i18n="reader.previous">העמוד הקודם</button>
+        <button type="button" class="copy reader-step reader-prev" data-i18n="reader.previous">הקודם</button>
         <details class="reader-commentaries" id="reader-commentaries" hidden>
           <summary data-i18n="reader.commentaries">פירושים</summary>
           <div class="reader-commentaries-panel" id="reader-commentaries-panel"></div>
         </details>
-        <button type="button" class="copy reader-step reader-next" data-i18n="reader.next">העמוד הבא</button>
+        <button type="button" class="copy reader-step reader-next" data-i18n="reader.next">הבא</button>
       </div>
       <div class="reader-card">
         <header class="reader-head">
@@ -225,14 +225,17 @@
         <article class="reader-page" id="reader-page" aria-live="polite" aria-busy="false"></article>
       </div>
       <div class="reader-nav">
-        <button type="button" class="copy reader-step reader-prev" data-i18n="reader.previous">העמוד הקודם</button>
-        <button type="button" class="copy reader-step reader-next" data-i18n="reader.next">העמוד הבא</button>
+        <button type="button" class="copy reader-step reader-prev" data-i18n="reader.previous">הקודם</button>
+        <button type="button" class="copy reader-step reader-next" data-i18n="reader.next">הבא</button>
       </div>
     </section>
   </main>
 
   <footer class="footer wrap">
     <p class="footer-sefaria"><a href="https://github.com/Sefaria/Sefaria-Export" rel="noopener noreferrer" target="_blank">Sefaria</a></p>
+    <nav class="footer-apps" id="footer-apps" data-i18n-aria-label="settings.appsHeading" aria-label="האפליקציות שלי">
+      <ul></ul>
+    </nav>
     <details class="footer-credits">
       <summary data-i18n="footer.creditsTitle">זכויות</summary>
       <p id="footer-attribution">
