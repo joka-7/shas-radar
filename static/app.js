@@ -92,6 +92,21 @@
       if (event.key === "Escape" && !menu.hidden) { close(); button.focus(); }
     });
   })();
+
+  // The other apps, again at the foot of the page: the header menu is out of sight once the page is
+  // scrolled. Copied from the settings list so the apps and their translated names stay in one place;
+  // a phone with one of them installed opens it from the link instead of the browser tab.
+  (function wireFooterApps() {
+    var list = document.querySelector("#footer-apps ul");
+    if (!list) return;
+    document.querySelectorAll("#settings-apps li").forEach(function (item) {
+      if (item.querySelector('a[href*="kach-mispar"]')) return; // not a study app
+      var entry = item.cloneNode(true);
+      var description = entry.querySelector(".settings-app-desc");
+      if (description) description.remove();
+      list.appendChild(entry);
+    });
+  })();
   var aiDialog = document.getElementById("ai-settings-dialog");
 
   var before = 5;
@@ -123,6 +138,12 @@
   var lastBooks = null;
   var bookDefault = "";
   var selectedBook = loadStoredBook();
+  var SEARCH_LANG_KEY = "shas-radar:search-lang";
+  var ENGLISH_SEARCH_BOOK = "bavli";
+  var searchLangSwitch = document.getElementById("search-lang-switch");
+  var searchLangField = document.getElementById("search-lang-field");
+  var niqqudBox = document.getElementById("niqqud");
+  var examplesBox = document.getElementById("examples");
   var tractatesBook = null;
 
   function loadLocale() {
@@ -595,6 +616,25 @@
     }
   }
 
+  // Outside Hebrew, the English of the paragraph a match is in, under the match. The page's
+  // translation is lined up with the page's paragraphs, which `result.segment` counts; a page
+  // without one leaves the card as it was.
+  function resultTranslation(result) {
+    if (result.lang === "en" || textLang() !== "en" || result.book !== READER_BOOK || typeof result.segment !== "number") return null;
+    var node = el("p", "card-translation");
+    node.lang = "en";
+    node.setAttribute("dir", "ltr");
+    node.hidden = true;
+    pageTranslation(result.tractate.he, result.daf, result.amud).then(function (loaded) {
+      var english = loaded.segments[result.segment];
+      if (!english) return;
+      node.textContent = english;
+      node.appendChild(el("span", "card-translation-credit", t(locale, "result.translationBy", { license: loaded.license || "" })));
+      node.hidden = false;
+    }).catch(function () { /* the Hebrew stands alone */ });
+    return node;
+  }
+
   function resultCard(result, query, selection) {
     var card = el("article", "card");
 
@@ -606,15 +646,19 @@
     head.appendChild(el("span", "badge badge-tractate", localizedName(result.tractate.he, result.tractate.en)));
     head.appendChild(hebrewSpan("span", "badge", result.citation));
     var kindLabel = t(locale, result.kind === "exact" ? "matchKind.exact" : "matchKind.withPrefix");
-    head.appendChild(el("span", "badge", kindLabel));
+    if (result.lang !== "en") head.appendChild(el("span", "badge", kindLabel));
     card.appendChild(head);
 
     var kwic = el("p", "kwic");
-    kwic.setAttribute("dir", "rtl");
+    kwic.setAttribute("dir", result.lang === "en" ? "ltr" : "rtl");
+    if (result.lang === "en") kwic.lang = "en";
     if (result.before) kwic.appendChild(el("span", "context", result.before + " "));
     kwic.appendChild(el("span", "match", result.match));
     if (result.after) kwic.appendChild(el("span", "context", " " + result.after));
     card.appendChild(kwic);
+
+    var translation = resultTranslation(result);
+    if (translation) card.appendChild(translation);
 
     var details = document.createElement("details");
     details.className = "paragraph";
@@ -632,13 +676,6 @@
     var foot = el("div", "card-foot");
     foot.appendChild(copyButton(result));
     foot.appendChild(shareButton(result));
-    var link = document.createElement("a");
-    link.href = httpsUrl(result.sefariaUrl);
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.className = "copy";
-    link.textContent = t(locale, "openInSefaria");
-    foot.appendChild(link);
     if (result.book === READER_BOOK && result.daf) foot.appendChild(readerLink(result));
     // Same row, same size, as copy/Sefaria above -- a third pill-shaped
     // control rather than a separate label sitting above the card, which
@@ -821,6 +858,7 @@
     });
     if (snapshot.tractate) params.set("tractate", snapshot.tractate);
     if (snapshot.book) params.set("book", snapshot.book);
+    if (snapshot.lang === "en") params.set("lang", "en");
     return apiFetch("/api/search?" + params.toString())
       .then(function (response) { return response.json(); })
       .then(function (data) { return data.groups[0]; });
@@ -1612,7 +1650,7 @@
 
     labelNiqqudKeys();
 
-    input.placeholder = t(locale, "search.placeholder", { example: I18N.PLACEHOLDER_EXAMPLE });
+    syncSearchLang();
 
     renderFooterAttribution();
     syncTractateAllLabel();
@@ -1647,12 +1685,15 @@
     if (!I18N.isSupported(next) || next === locale) return;
     locale = next;
     saveLocale(locale);
+    forgetTextLang();
+    forgetSearchLang();
     applyStaticTranslations();
     // Redraw the current results in the new language without a network
     // round-trip -- the data itself doesn't change, only its labels. Any
     // "show more" pages loaded before the switch reset to the first page,
     // the same simplification פסוק לשם makes for its own "show more".
     if (lastSearchData) render(lastSearchData, lastSnapshot);
+    renderSavedList();
   }
 
   langSwitch.addEventListener("click", function (event) {
@@ -1867,6 +1908,59 @@
     autosizeTextarea(input);
   }
 
+  // Outside Hebrew, a search can look in the English of the Gemara instead of the Hebrew text (the
+  // Bavli only; `lang=en` on /api/search). Hebrew | English is chosen above the tractate filter.
+
+  function searchLangAvailable() {
+    return locale !== "he" && (selectedBook || bookDefault) === ENGLISH_SEARCH_BOOK;
+  }
+
+  function searchLang() {
+    if (!searchLangAvailable()) return "he";
+    try {
+      var stored = localStorage.getItem(SEARCH_LANG_KEY);
+      if (stored === "he" || stored === "en") return stored;
+    } catch (err) { /* storage blocked: the default stands */ }
+    return "en";
+  }
+
+  function forgetSearchLang() {
+    try {
+      localStorage.removeItem(SEARCH_LANG_KEY);
+    } catch (err) { /* nothing to forget */ }
+  }
+
+  function syncSearchLang() {
+    searchLangField.hidden = !searchLangAvailable();
+    var lang = searchLang();
+    searchLangSwitch.textContent = "";
+    if (searchLangAvailable()) {
+      var group = el("div", "text-lang-switch");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", t(locale, "searchLang.label"));
+      [["he", "עברית"], ["en", "English"]].forEach(function (option) {
+        var button = el("button", "text-lang-btn", option[1]);
+        button.type = "button";
+        button.classList.toggle("active", lang === option[0]);
+        button.setAttribute("aria-pressed", lang === option[0] ? "true" : "false");
+        button.addEventListener("click", function () {
+          if (searchLang() === option[0]) return;
+          try { localStorage.setItem(SEARCH_LANG_KEY, option[0]); } catch (err) { /* not remembered */ }
+          syncSearchLang();
+        });
+        group.appendChild(button);
+      });
+      searchLangSwitch.appendChild(group);
+    }
+    var english = lang === "en";
+    input.setAttribute("dir", english ? "ltr" : "rtl");
+    input.placeholder = english
+      ? t(locale, "search.placeholderEn")
+      : t(locale, "search.placeholder", { example: I18N.PLACEHOLDER_EXAMPLE });
+    niqqudBox.hidden = english;
+    examplesBox.hidden = english;
+  }
+
   function runSearch(query, pushHash) {
     query = (query || "").trim();
     if (!query) {
@@ -1896,7 +1990,7 @@
     // Snapshotted so a later "show more" click on this render keeps
     // requesting with the same context/filter, even if the steppers or the
     // tractate filter change in the meantime for the *next* search.
-    var snapshot = { before: before, after: after, tractate: tractateSelect.value, book: selectedBook };
+    var snapshot = { before: before, after: after, tractate: tractateSelect.value, book: selectedBook, lang: searchLang() };
 
     var params = new URLSearchParams({
       q: query,
@@ -1906,6 +2000,7 @@
     });
     if (snapshot.tractate) params.set("tractate", snapshot.tractate);
     if (snapshot.book) params.set("book", snapshot.book);
+    if (snapshot.lang === "en") params.set("lang", "en");
 
     apiFetch("/api/search?" + params.toString(), { signal: controller.signal })
       .then(function (response) {
@@ -2805,7 +2900,7 @@
       var note = notes[key];
       var first = note.items[0].text;
       var row = el("div", "reader-saved-row");
-      var open = hebrewSpan("button", "reader-saved-open", note.title);
+      var open = savedTitleButton(note);
       open.type = "button";
       var excerpt = first.length > 60 ? first.slice(0, 60) + "…" : first;
       if (note.items.length > 1) excerpt += " · " + t(locale, "reader.noteMore", { n: note.items.length - 1 });
@@ -3100,7 +3195,7 @@
       panel.appendChild(el("p", "reader-saved-heading", t(locale, group[0])));
       var rows = chosen.map(function (item) {
         var row = el("div", "reader-saved-row");
-        var opener = hebrewSpan("button", "reader-saved-open", item.title);
+        var opener = savedTitleButton(item);
         opener.type = "button";
         opener.addEventListener("click", function () { open(item); });
         var remove = el("button", "reader-saved-remove", "✕");
@@ -3211,7 +3306,7 @@
   var searchTitleEl = document.getElementById("search-title");
 
   function searchSavedKey(query, snapshot) {
-    return "search|" + query + "|" + JSON.stringify([snapshot.tractate || "", snapshot.book || "", snapshot.before, snapshot.after]);
+    return "search|" + query + "|" + JSON.stringify([snapshot.tractate || "", snapshot.book || "", snapshot.before, snapshot.after, snapshot.lang || "he"]);
   }
 
   function searchItem(kept) {
@@ -3512,6 +3607,38 @@
       }
     }
     return letters.length === 1 ? letters : letters.slice(0, -1) + "״" + letters.slice(-1);
+  }
+
+  // A saved page or a note is listed by its name in the UI language. What is stored is the Hebrew
+  // citation; the page data (or, for a note, its position and the tractate list) names it in the others.
+  function tractateNameEn(he) {
+    var list = lastTractates ? lastTractates.tractates : [];
+    var found = list.find(function (tr) { return tr.he === he; });
+    return found ? found.en : null;
+  }
+
+  function positionTitle(position, englishName) {
+    var name = localizedName(position.tractate, englishName);
+    if (position.chapter) return name + " " + position.chapter;
+    return name + " " + position.daf + (position.amud === "b" ? "b" : "a");
+  }
+
+  function savedTitle(entry) {
+    if (locale === "he") return entry.title;
+    var data = entry.data;
+    if (data && data.tractate) {
+      var place = isMishnahData(data)
+        ? { tractate: data.tractate.he, chapter: data.chapter }
+        : { tractate: data.tractate.he, daf: data.daf, amud: data.amud };
+      return positionTitle(place, data.tractate.en);
+    }
+    var english = entry.position && tractateNameEn(entry.position.tractate);
+    return english ? positionTitle(entry.position, english) : entry.title;
+  }
+
+  function savedTitleButton(entry) {
+    var text = savedTitle(entry);
+    return locale === "he" ? hebrewSpan("button", "reader-saved-open", text) : el("button", "reader-saved-open", text);
   }
 
   function dafLabel(daf) {
@@ -3846,21 +3973,76 @@
 
   // Outside Hebrew, the English translation replaces the Hebrew in each paragraph it has text for,
   // matched by position (the archive is lined up with the page's paragraphs when it is built).
-  function showEnglishGemara(data, text, credits, request) {
-    if (locale === "he") return;
-    var key = data.tractate.he + "|" + data.daf + "|" + data.amud;
-    var params = new URLSearchParams({ tractate: data.tractate.he, daf: String(data.daf), amud: data.amud });
-    var loading = englishGemaraCache[key]
-      ? Promise.resolve(englishGemaraCache[key])
-      : apiFetch("/api/daf/translation?" + params.toString()).then(function (response) {
+  // Which language the text is read in, where there is a translation: the one the page is in, until
+  // the visitor picks the other, which holds until the page language changes.
+  var TEXT_LANG_KEY = "shas-radar:text-lang";
+
+  function textLang() {
+    try {
+      var stored = localStorage.getItem(TEXT_LANG_KEY);
+      if (stored === "he" || stored === "en") return stored;
+    } catch (err) { /* storage blocked: the default stands */ }
+    return locale === "he" ? "he" : "en";
+  }
+
+  function setTextLang(lang) {
+    try {
+      localStorage.setItem(TEXT_LANG_KEY, lang);
+    } catch (err) { /* not remembered */ }
+  }
+
+  function forgetTextLang() {
+    try {
+      localStorage.removeItem(TEXT_LANG_KEY);
+    } catch (err) { /* nothing to forget */ }
+  }
+
+  // Hebrew | English, shown over a page that has both.
+  function textLangSwitch(onChange) {
+    var group = el("div", "text-lang-switch");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", t(locale, "reader.textLanguage"));
+    [["he", "עברית"], ["en", "English"]].forEach(function (option) {
+      var button = el("button", "text-lang-btn", option[1]);
+      button.type = "button";
+      var active = textLang() === option[0];
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.addEventListener("click", function () {
+        if (textLang() === option[0]) return;
+        setTextLang(option[0]);
+        onChange();
+      });
+      group.appendChild(button);
+    });
+    return group;
+  }
+
+  // One page's English, fetched once: the reader and the result cards ask for the same pages.
+  function pageTranslation(tractate, daf, amud) {
+    var key = tractate + "|" + daf + "|" + amud;
+    if (!englishGemaraCache[key]) {
+      var params = new URLSearchParams({ tractate: tractate, daf: String(daf), amud: amud });
+      englishGemaraCache[key] = apiFetch("/api/daf/translation?" + params.toString()).then(function (response) {
         if (!response.ok) throw new Error("translation " + response.status);
         return response.json();
-      }).then(function (loaded) {
-        englishGemaraCache[key] = loaded;
-        return loaded;
+      }).catch(function (err) {
+        delete englishGemaraCache[key];
+        throw err;
       });
-    loading.then(function (loaded) {
+    }
+    return englishGemaraCache[key];
+  }
+
+  // Where the page has an English translation, a switch between it and the Hebrew; the English
+  // replaces each paragraph while it is chosen. A page without one stays in Hebrew.
+  function showEnglishGemara(data, text, credits, request) {
+    if (typeof data.daf !== "number") return;
+    pageTranslation(data.tractate.he, data.daf, data.amud).then(function (loaded) {
       if (request !== readerRequest || loaded.segments.length !== data.segments.length) return;
+      if (!loaded.segments.some(Boolean)) return;
+      text.insertBefore(textLangSwitch(function () { renderReaderPage(data); }), text.firstChild);
+      if (textLang() !== "en") return;
       var paragraphs = text.querySelectorAll(".reader-segment");
       loaded.segments.forEach(function (english, index) {
         if (!english || !paragraphs[index]) return;
@@ -3872,10 +4054,6 @@
     }).catch(function () { /* the Hebrew stays, as it came with the page */ });
   }
 
-  // The vocalized text a paragraph at a time. A commentary's comments are numbered by
-  // the paragraph they explain (ref[2], the line or paragraph; no Gemara paragraph is
-  // dropped on load, so number k is paragraph k), so each paragraph that has any gets a
-  // button per ticked commentary, and the rest of the page stays uncluttered.
   function renderParagraphs(data, request) {
     var text = el("div", "reader-text");
     var top = el("div", "reader-notes");
@@ -4083,7 +4261,7 @@
     if (isMishnahData(data)) return renderMishnahPage(data);
     readerPageEl.textContent = "";
     syncReaderPrintLink(data);
-    readerCitationEl.textContent = data.citation;
+    readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
     var session = readerDafRange;
     if (session && session.tractate === data.tractate.he && data.daf >= session.from && data.daf <= session.to) {
@@ -4193,7 +4371,7 @@
   function renderMishnahPage(data) {
     readerPageEl.textContent = "";
     syncReaderPrintLink(null);
-    readerCitationEl.textContent = data.citation;
+    readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
     var text = el("div", "reader-text");
     var notes = {}; // mishna number -> where its commentaries' notes go
@@ -5220,6 +5398,7 @@
     bookDefault = data.default;
     if (!bookById(selectedBook)) selectedBook = bookDefault;
     populateBookSelect();
+    syncSearchLang();
     syncReaderCommentaries();
     if (readerData) renderReaderPage(readerData);
     // The tractate list was requested before the book list was known; refetch
@@ -5248,6 +5427,7 @@
     saveBook(selectedBook);
     tractateSelect.value = "";
     populateTractateSelect({ tractates: [] });
+    syncSearchLang();
     renderFooterAttribution();
     syncTractateAllLabel();
     loadTractates();

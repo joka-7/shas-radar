@@ -240,7 +240,7 @@ their allowed ranges and runs every comma-separated query independently
 
 `serialize_match(corpus, match, before, after)` shapes one match into the
 KWIC payload: `before`/`match`/`after` text slices off `tokens_raw`,
-citation (Hebrew and English), the Sefaria URL, and `fullParagraph` (the
+citation (Hebrew and English), the Sefaria URL, and `segment` (the paragraph's index on its page, `Tractate.index_in_location`), `fullParagraph` (the
 whole segment, for the UI's on-demand expansion).
 
 Constants: `DEFAULT_LIMIT = 50`, `MAX_LIMIT = 200`, `DEFAULT_CONTEXT = 5`,
@@ -298,7 +298,7 @@ the allowlist stay a plain list rather than a stricter per-request check.
 | `GET /api/daf/translation` | `tractate` (Hebrew name), `daf`, `amud`, `book`: `license` and `segments[]`, one English string per Hebrew paragraph of the page from `data/gemara-en.zip` (`app/gemara_translation.py`); `{license: null, segments: []}` where there is none; 400 `unknown_tractate` / `unknown_book` |
 | `GET /api/daf` | `tractate` (Hebrew name), `daf`, `amud` (`a`/`b`), `book` | `book`, `tractate`, `daf`, `amud`, `citation`, `sefariaUrl`, `license`, `segments[]` (vocalized paragraphs), `plainSegments[]` (the same as the print has it: no niqqud, no modern punctuation, via `printed_text`, for the page layout), `printUrl` (HebrewBooks' PDF address for the page, or `null` for Tamid; see the note in `app/reader.py` on which numbers are confirmed), `previous` and `next` (`{daf, amud}` or `null`) |
 | `GET /api/commentary` | `tractate` (Hebrew name), `daf`, `amud` (`a`/`b`), `book`, `commentary` (optional: `rashi`, the default, or an enabled display-only id) | `book`, `tractate`, `citation`, `sefariaUrl`, `license` (the commentary tractate's own), `comments[]` of `ref`, `text`, `plain` (`text` as the print has it, via `printed_text`), `sefariaUrl`; a page with no Rashi gives `comments: []`. For a display-only commentary: `plain` only for Tosafot (the one set in the page layout), `sefariaUrl` is `null`, `text` may carry `<b>`, `<small>` and `<big>`, and `aligned` says whether its paragraph numbers can be trusted |
-| `GET /api/search` | `q`, `before`, `after`, `limit`, `tractate`, `offset`, `book` (`tractate` is required for a book searched by tractate, Rashi: 400 `tractate_required`; 400 `unknown_tractate` for one it lacks) | `before`, `after`, `groups[]`; each result carries `book` and `ref` |
+| `GET /api/search` | `q`, `before`, `after`, `limit`, `tractate`, `offset`, `book`, `lang` (`en` searches the English of the Bavli, `app/gemara_search.py`: results carry `lang: "en"`, 400 `invalid_query` for a query with no English words, 503 if the index cannot be built; other books find nothing) (`tractate` is required for a book searched by tractate, Rashi: 400 `tractate_required`; 400 `unknown_tractate` for one it lacks) | `before`, `after`, `groups[]`; each result carries `book` and `ref` |
 | `GET /api/proximity` | `a`, `b`, `within`, `limit`, `book`, `tractate` (required for Rashi, as for search) | `total`, `results[]` |
 | `POST /api/analyze/prompt` | `AnalyzeBody` (`groups`, `locale`, `history`; unknown fields → 422) | `{system, messages}` — no model call; the browser sends it with the visitor's own key |
 | `POST /api/chat/prompt` | `ChatBody` (`history` of 1–20 turns, `page` `{citation, text}` or none, `selection`, `locale`; unknown fields → 422) | `{system, messages}` — the open page and selection as background, `SEARCH:` lines for suggested searches; no model call |

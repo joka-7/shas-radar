@@ -245,6 +245,7 @@ def serialize_match(
         "citation": tr.citation(start),
         "citationEn": tr.citation_en(start),
         "sefariaUrl": tr.sefaria_url(start),
+        "segment": tr.index_in_location(start),
         "fullParagraph": segment.text,
     }
 

@@ -119,13 +119,16 @@ Rebuild the file with `python scripts/build_dataset.py --book tosafot`.
 
 ### The Gemara in English
 
-When the page is not in Hebrew, the reader lays the William Davidson Edition's English (Koren, CC-BY-NC)
-over each paragraph of a Gemara page, instead of the Hebrew. It ships as `data/gemara-en.zip` (all 37
+When the page is not in Hebrew, the reader offers a **Hebrew | English** switch above the text (kept in
+`localStorage`, reset when the interface language changes) and, when English is chosen, lays the William
+Davidson Edition's English (Koren, CC-BY-NC) over each paragraph of a Gemara page, instead of the Hebrew.
+A search result carries `segment`, the paragraph's index on its page, so in English the card shows that
+paragraph's English under the Hebrew match. It ships as `data/gemara-en.zip` (all 37
 tractates, 11 MB), a member per page whose list has one string for each Hebrew paragraph of that page
 (`python -m scripts.build_gemara_english`; `tests/test_gemara_translation.py` checks every page
 lines up with `data/shas.json.gz`). `GET /api/daf/translation` reads one page of it and keeps
 nothing in memory, as the server runs close to its limit. The commentaries (Steinsaltz, Rashi,
-Tosafot) stay Hebrew: Sefaria's English for them is a few percent of the text. Search stays Hebrew.
+Tosafot) stay Hebrew: Sefaria's English for them is a few percent of the text. Outside the Hebrew interface the search can look in the English too: a "Search in" switch (Hebrew | English, Bavli only) sends `lang=en` to `/api/search`. `app/gemara_search.py` builds, on first use, one SQLite FTS5 file (about 24 MB, in the system's temporary directory, rebuilt when `data/gemara-en.zip` changes) and each query reads it from disk, so it holds no memory (porter stemming, so "love" also finds "loves"; several words are a phrase; comma separates terms). A result is the English paragraph with its words around the match, plus the Hebrew paragraph and citation, and carries `"lang": "en"`.
 
 ### The Mishnah in the reader
 
