@@ -9,6 +9,7 @@ built on first use and kept in a cache directory; it is rebuilt when the archive
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -101,10 +102,10 @@ class EnglishSearchIndex:
         return bool(row) and row[0] == self._stamp()
 
     def _build(self) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
         partial = self._path.with_suffix(f".{os.getpid()}.part")
-        partial.unlink(missing_ok=True)
         try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            partial.unlink(missing_ok=True)
             with sqlite3.connect(partial) as db:
                 db.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
                 db.execute(
@@ -126,7 +127,8 @@ class EnglishSearchIndex:
                 db.execute("INSERT INTO meta VALUES ('stamp', ?)", (self._stamp(),))
             os.replace(partial, self._path)
         except (OSError, sqlite3.Error, zipfile.BadZipFile, KeyError, ValueError) as exc:
-            partial.unlink(missing_ok=True)
+            with contextlib.suppress(OSError):
+                partial.unlink(missing_ok=True)
             raise EnglishSearchError(f"{self._archive.name}: {exc!r}") from exc
 
     def _ensure(self) -> None:

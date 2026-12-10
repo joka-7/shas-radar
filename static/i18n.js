@@ -91,7 +91,7 @@ var I18N = (function () {
       "tractate.all": "כל הש״ס",
       "tractate.allInBook": "כל המסכתות",
       "book.label": "ספר",
-      "searchLang.label": "חיפוש ב",
+      "searchLang.label": "שפת החיפוש",
       "search.placeholderEn": "לדוגמה: love your neighbor",
 
       "howItWorks.title": "איך זה עובד?",
@@ -395,7 +395,7 @@ var I18N = (function () {
       "tractate.all": "All of Shas",
       "tractate.allInBook": "All tractates",
       "book.label": "Book",
-      "searchLang.label": "Search in",
+      "searchLang.label": "Search language",
       "search.placeholderEn": "e.g. love your neighbor",
 
       "howItWorks.title": "How does this work?",
@@ -699,7 +699,7 @@ var I18N = (function () {
       "tractate.all": "Tout le Chas",
       "tractate.allInBook": "Tous les traités",
       "book.label": "Livre",
-      "searchLang.label": "Chercher en",
+      "searchLang.label": "Langue de la recherche",
       "search.placeholderEn": "par ex. love your neighbor",
 
       "howItWorks.title": "Comment ça marche ?",

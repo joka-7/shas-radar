@@ -180,3 +180,11 @@ class TestEnglishSearchEndpoint:
     def test_still_searches_hebrew_by_default(self, client):
         body = client.get("/api/search", params={"q": "אביי", "limit": 1}).json()
         assert "lang" not in body["groups"][0]["results"][0]
+
+
+class TestEnglishSearchIndexCache:
+    def test_raises_when_the_index_cannot_be_written(self, archive, tmp_path):
+        blocked = tmp_path / "blocked"
+        blocked.write_text("a file, not a directory")
+        with pytest.raises(EnglishSearchError):
+            EnglishSearchIndex(archive, blocked).search(("love",), None, 1, 0)
