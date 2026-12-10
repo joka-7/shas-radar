@@ -95,3 +95,26 @@ class TestTractateAddSegment:
         tractate = make_commentary()
         tractate.add_segment((3, 0, 1, 1), "עוד קטע")
         assert len(tractate.segments_under((3, 0))) == 2
+
+
+class TestTractateIndexInLocation:
+    def make(self) -> Tractate:
+        scheme = CITATION_SCHEMES["daf"]
+        tractate = Tractate("ברכות", "Berakhot", "סדר", "Seder", "Berakhot", scheme, "CC0")
+        paragraphs = [((2, 0), "אחד שתיים"), ((2, 0), "שלוש"), ((2, 1), "ארבע חמש"), ((3, 0), "שש")]
+        for ref, text in paragraphs:
+            tractate.add_segment(ref, text)
+        return tractate
+
+    @pytest.mark.parametrize(
+        ("position", "index"),
+        [
+            (0, 0),  # the first paragraph of 2a
+            (1, 0),  # still in it
+            (2, 1),  # the second paragraph of 2a
+            (3, 0),  # the first of 2b
+            (5, 0),  # the only one of 3a
+        ],
+    )
+    def test_counts_paragraphs_from_the_start_of_their_page(self, position, index):
+        assert self.make().index_in_location(position) == index

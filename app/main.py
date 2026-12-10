@@ -31,6 +31,13 @@ from .commentary import NoCommentaryError, UnknownTractateError, commentary_for_
 from .commentary_store import CommentaryStores, UnknownCommentaryError
 from .corpus import Corpus
 from .dafyomi import FIRST_SUPPORTED_DAY, month_days
+from .gemara_search import (
+    EnglishSearchError,
+    EnglishSearchIndex,
+    empty_group,
+    english_group,
+    query_words,
+)
 from .gemara_translation import GemaraTranslation
 from .health import memory_report
 from .memory_guard import MemoryGuard, MemoryPressureError
@@ -55,7 +62,9 @@ from .reader import (
 from .search import (
     DEFAULT_CONTEXT,
     DEFAULT_LIMIT,
+    MAX_CONTEXT,
     MAX_LIMIT,
+    MIN_CONTEXT,
     find_proximity,
     search,
 )
@@ -80,6 +89,7 @@ commentary_stores = CommentaryStores.from_environ(os.environ, memory_guard)
 mishnah_commentary_stores = MishnahCommentaryStores.from_environ(os.environ, memory_guard)
 library = BookLibrary.from_environ(os.environ, memory_guard)
 gemara_translation = GemaraTranslation()
+english_index = EnglishSearchIndex()
 
 
 @asynccontextmanager
@@ -194,7 +204,8 @@ def searchable(book: str, tractate: str | None) -> Corpus | CorpusView:
         ) from None
 
 
-def parse_queries(raw: str) -> list[SearchQuery]:
+def split_terms(raw: str) -> list[str]:
+    """The independent terms of a search box's text; a 400 if there are none or too many."""
     for separator in SEPARATORS[1:]:
         raw = raw.replace(separator, SEPARATORS[0])
     parts = [part.strip() for part in raw.split(SEPARATORS[0]) if part.strip()]
@@ -208,7 +219,11 @@ def parse_queries(raw: str) -> list[SearchQuery]:
             status_code=400,
             detail=error("too_many", f"אפשר לחפש עד {MAX_QUERIES} מונחים בבת אחת"),
         )
+    return parts
 
+
+def parse_queries(raw: str) -> list[SearchQuery]:
+    parts = split_terms(raw)
     try:
         return [SearchQuery.parse(part) for part in parts]
     except ValueError:
@@ -555,6 +570,35 @@ def mishnayomi_endpoint(
     }
 
 
+def english_search(
+    raw: str, book: str, tractate: str | None, before: int, after: int, limit: int, offset: int
+) -> dict[str, Any]:
+    """A search in the English of the Gemara; only the Bavli has one, other books find nothing."""
+    parts = split_terms(raw)
+    if not all(query_words(part) for part in parts):
+        raise HTTPException(
+            status_code=400, detail=error("invalid_query", "Enter words in English letters")
+        )
+    corpus = corpus_for(book)
+    before = max(MIN_CONTEXT, min(before, MAX_CONTEXT))
+    after = max(MIN_CONTEXT, min(after, MAX_CONTEXT))
+    limit = max(1, min(limit, MAX_LIMIT))
+    offset = max(0, offset)
+    try:
+        groups = [
+            english_group(english_index, corpus, part, before, after, limit, tractate, offset)
+            if isinstance(corpus, Corpus) and corpus.book == DEFAULT_BOOK
+            else empty_group(part)
+            for part in parts
+        ]
+    except EnglishSearchError:
+        raise HTTPException(
+            status_code=503,
+            detail=error("english_search_unavailable", "חיפוש באנגלית אינו זמין כעת"),
+        ) from None
+    return {"before": before, "after": after, "groups": groups}
+
+
 @app.get("/api/search")
 def search_endpoint(
     q: str = Query(..., description="One term, or several separated by a comma"),
@@ -577,7 +621,12 @@ def search_endpoint(
             "Skip this many matches per group, for a group's own 'show more'; clamped to >= 0"
         ),
     ),
+    lang: Literal["he", "en"] = Query(
+        "he", description="'en' searches the English of the Gemara instead of the Hebrew text"
+    ),
 ) -> dict[str, Any]:
+    if lang == "en":
+        return english_search(q, book, tractate, before, after, limit, offset)
     corpus = searchable(book, tractate)
     queries = parse_queries(q)
     return search(
