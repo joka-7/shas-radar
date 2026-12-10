@@ -138,6 +138,12 @@
   var lastBooks = null;
   var bookDefault = "";
   var selectedBook = loadStoredBook();
+  var SEARCH_LANG_KEY = "shas-radar:search-lang";
+  var ENGLISH_SEARCH_BOOK = "bavli";
+  var searchLangSwitch = document.getElementById("search-lang-switch");
+  var searchLangField = document.getElementById("search-lang-field");
+  var niqqudBox = document.getElementById("niqqud");
+  var examplesBox = document.getElementById("examples");
   var tractatesBook = null;
 
   function loadLocale() {
@@ -614,7 +620,7 @@
   // translation is lined up with the page's paragraphs, which `result.segment` counts; a page
   // without one leaves the card as it was.
   function resultTranslation(result) {
-    if (textLang() !== "en" || result.book !== READER_BOOK || typeof result.segment !== "number") return null;
+    if (result.lang === "en" || textLang() !== "en" || result.book !== READER_BOOK || typeof result.segment !== "number") return null;
     var node = el("p", "card-translation");
     node.lang = "en";
     node.setAttribute("dir", "ltr");
@@ -640,11 +646,12 @@
     head.appendChild(el("span", "badge badge-tractate", localizedName(result.tractate.he, result.tractate.en)));
     head.appendChild(hebrewSpan("span", "badge", result.citation));
     var kindLabel = t(locale, result.kind === "exact" ? "matchKind.exact" : "matchKind.withPrefix");
-    head.appendChild(el("span", "badge", kindLabel));
+    if (result.lang !== "en") head.appendChild(el("span", "badge", kindLabel));
     card.appendChild(head);
 
     var kwic = el("p", "kwic");
-    kwic.setAttribute("dir", "rtl");
+    kwic.setAttribute("dir", result.lang === "en" ? "ltr" : "rtl");
+    if (result.lang === "en") kwic.lang = "en";
     if (result.before) kwic.appendChild(el("span", "context", result.before + " "));
     kwic.appendChild(el("span", "match", result.match));
     if (result.after) kwic.appendChild(el("span", "context", " " + result.after));
@@ -851,6 +858,7 @@
     });
     if (snapshot.tractate) params.set("tractate", snapshot.tractate);
     if (snapshot.book) params.set("book", snapshot.book);
+    if (snapshot.lang === "en") params.set("lang", "en");
     return apiFetch("/api/search?" + params.toString())
       .then(function (response) { return response.json(); })
       .then(function (data) { return data.groups[0]; });
@@ -1642,7 +1650,7 @@
 
     labelNiqqudKeys();
 
-    input.placeholder = t(locale, "search.placeholder", { example: I18N.PLACEHOLDER_EXAMPLE });
+    syncSearchLang();
 
     renderFooterAttribution();
     syncTractateAllLabel();
@@ -1678,6 +1686,7 @@
     locale = next;
     saveLocale(locale);
     forgetTextLang();
+    forgetSearchLang();
     applyStaticTranslations();
     // Redraw the current results in the new language without a network
     // round-trip -- the data itself doesn't change, only its labels. Any
@@ -1899,6 +1908,59 @@
     autosizeTextarea(input);
   }
 
+  // Outside Hebrew, a search can look in the English of the Gemara instead of the Hebrew text (the
+  // Bavli only; `lang=en` on /api/search). Hebrew | English is chosen above the tractate filter.
+
+  function searchLangAvailable() {
+    return locale !== "he" && (selectedBook || bookDefault) === ENGLISH_SEARCH_BOOK;
+  }
+
+  function searchLang() {
+    if (!searchLangAvailable()) return "he";
+    try {
+      var stored = localStorage.getItem(SEARCH_LANG_KEY);
+      if (stored === "he" || stored === "en") return stored;
+    } catch (err) { /* storage blocked: the default stands */ }
+    return "en";
+  }
+
+  function forgetSearchLang() {
+    try {
+      localStorage.removeItem(SEARCH_LANG_KEY);
+    } catch (err) { /* nothing to forget */ }
+  }
+
+  function syncSearchLang() {
+    searchLangField.hidden = !searchLangAvailable();
+    var lang = searchLang();
+    searchLangSwitch.textContent = "";
+    if (searchLangAvailable()) {
+      var group = el("div", "text-lang-switch");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", t(locale, "searchLang.label"));
+      [["he", "עברית"], ["en", "English"]].forEach(function (option) {
+        var button = el("button", "text-lang-btn", option[1]);
+        button.type = "button";
+        button.classList.toggle("active", lang === option[0]);
+        button.setAttribute("aria-pressed", lang === option[0] ? "true" : "false");
+        button.addEventListener("click", function () {
+          if (searchLang() === option[0]) return;
+          try { localStorage.setItem(SEARCH_LANG_KEY, option[0]); } catch (err) { /* not remembered */ }
+          syncSearchLang();
+        });
+        group.appendChild(button);
+      });
+      searchLangSwitch.appendChild(group);
+    }
+    var english = lang === "en";
+    input.setAttribute("dir", english ? "ltr" : "rtl");
+    input.placeholder = english
+      ? t(locale, "search.placeholderEn")
+      : t(locale, "search.placeholder", { example: I18N.PLACEHOLDER_EXAMPLE });
+    niqqudBox.hidden = english;
+    examplesBox.hidden = english;
+  }
+
   function runSearch(query, pushHash) {
     query = (query || "").trim();
     if (!query) {
@@ -1928,7 +1990,7 @@
     // Snapshotted so a later "show more" click on this render keeps
     // requesting with the same context/filter, even if the steppers or the
     // tractate filter change in the meantime for the *next* search.
-    var snapshot = { before: before, after: after, tractate: tractateSelect.value, book: selectedBook };
+    var snapshot = { before: before, after: after, tractate: tractateSelect.value, book: selectedBook, lang: searchLang() };
 
     var params = new URLSearchParams({
       q: query,
@@ -1938,6 +2000,7 @@
     });
     if (snapshot.tractate) params.set("tractate", snapshot.tractate);
     if (snapshot.book) params.set("book", snapshot.book);
+    if (snapshot.lang === "en") params.set("lang", "en");
 
     apiFetch("/api/search?" + params.toString(), { signal: controller.signal })
       .then(function (response) {
@@ -3243,7 +3306,7 @@
   var searchTitleEl = document.getElementById("search-title");
 
   function searchSavedKey(query, snapshot) {
-    return "search|" + query + "|" + JSON.stringify([snapshot.tractate || "", snapshot.book || "", snapshot.before, snapshot.after]);
+    return "search|" + query + "|" + JSON.stringify([snapshot.tractate || "", snapshot.book || "", snapshot.before, snapshot.after, snapshot.lang || "he"]);
   }
 
   function searchItem(kept) {
@@ -5335,6 +5398,7 @@
     bookDefault = data.default;
     if (!bookById(selectedBook)) selectedBook = bookDefault;
     populateBookSelect();
+    syncSearchLang();
     syncReaderCommentaries();
     if (readerData) renderReaderPage(readerData);
     // The tractate list was requested before the book list was known; refetch
@@ -5363,6 +5427,7 @@
     saveBook(selectedBook);
     tractateSelect.value = "";
     populateTractateSelect({ tractates: [] });
+    syncSearchLang();
     renderFooterAttribution();
     syncTractateAllLabel();
     loadTractates();

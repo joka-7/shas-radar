@@ -91,6 +91,8 @@ var I18N = (function () {
       "tractate.all": "כל הש״ס",
       "tractate.allInBook": "כל המסכתות",
       "book.label": "ספר",
+      "searchLang.label": "חיפוש ב",
+      "search.placeholderEn": "לדוגמה: love your neighbor",
 
       "howItWorks.title": "איך זה עובד?",
       "howItWorks.p1": "מילה בודדת — נמצאת גם עם אותיות שימוש בתחילתה (ד/ל/ו/כ/ב וכו׳), כגון שחיפוש \"אביי\" מוצא גם \"דאביי\" ו\"לאביי\".",
@@ -393,6 +395,8 @@ var I18N = (function () {
       "tractate.all": "All of Shas",
       "tractate.allInBook": "All tractates",
       "book.label": "Book",
+      "searchLang.label": "Search in",
+      "search.placeholderEn": "e.g. love your neighbor",
 
       "howItWorks.title": "How does this work?",
       "howItWorks.p1": "A single word — also found with an attached clitic (ד/ל/ו/כ/ב, etc.) at the front, so searching \"אביי\" also finds \"דאביי\" and \"לאביי\".",
@@ -695,6 +699,8 @@ var I18N = (function () {
       "tractate.all": "Tout le Chas",
       "tractate.allInBook": "Tous les traités",
       "book.label": "Livre",
+      "searchLang.label": "Chercher en",
+      "search.placeholderEn": "par ex. love your neighbor",
 
       "howItWorks.title": "Comment ça marche ?",
       "howItWorks.p1": "Un seul mot — trouvé aussi avec une lettre de liaison attachée au début (ד/ל/ו/כ/ב, etc.), par exemple une recherche de « אביי » trouve aussi « דאביי » et « לאביי ».",
