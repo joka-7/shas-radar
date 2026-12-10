@@ -1373,12 +1373,16 @@
   var chatMessagesEl = document.getElementById("ai-chat-messages");
   var chatInput = document.getElementById("ai-chat-input");
   var chatSendBtn = document.getElementById("ai-chat-send");
+  var chatSaveBtn = document.getElementById("ai-chat-save");
+  var chatSavedToggle = document.getElementById("ai-chat-saved-toggle");
+  var chatSavedEl = document.getElementById("ai-chat-saved");
 
   var chatGroups = null; // set: a chat about search results; null: a free chat about the open page
   var chatTurns = []; // history sent so far: [{role, content}, ...]
   var chatOpen = false;
   var chatPage = null; // free chat: the page it is about, or null
   var chatSelectionText = ""; // free chat: the passage selected when it was opened
+  var chatSavedId = null; // set once the conversation is kept; every later reply updates the kept copy
   var SEARCH_LINE = /^\s*SEARCH:\s*(.+?)\s*$/;
 
   function chatBubble(role, text) {
@@ -1414,6 +1418,7 @@
 
   function openAiChat(groups, firstAnswer) {
     chatGroups = groups;
+    chatSavedId = null;
     chatTurns = [{ role: "assistant", content: firstAnswer }];
     chatMessagesEl.innerHTML = "";
     chatMessagesEl.appendChild(assistantBubble(firstAnswer));
@@ -1440,6 +1445,7 @@
   // A free chat: asked at any time, about the open page and the selected passage if there are any.
   function openFreeChat() {
     chatGroups = null;
+    chatSavedId = null;
     chatTurns = [];
     chatPage = chatPageContext();
     chatSelectionText = chatSelection();
@@ -1455,6 +1461,9 @@
 
   function showChatDialog() {
     chatOpen = true;
+    chatSavedEl.hidden = true;
+    chatMessagesEl.hidden = false;
+    syncChatSaveButton();
     if (typeof chatDialog.showModal === "function") {
       chatDialog.showModal();
     } else {
@@ -1487,6 +1496,88 @@
     returnPickerToSettings();
   });
 
+
+  // --- Keeping a conversation ----------------------------------------------
+
+  function chatTitle() {
+    var first = chatTurns.filter(function (turn) { return turn.role === "user"; })[0];
+    var text = first ? first.content : chatPage ? chatPage.citation : chatTurns.length ? chatTurns[0].content : "";
+    text = text.replace(/\s+/g, " ").trim();
+    return text.length > 70 ? text.slice(0, 70) + "…" : text || t(locale, "chat.heading");
+  }
+
+  function keepChat() {
+    if (!chatSavedId) chatSavedId = "chat|" + Date.now();
+    return savedPut({
+      id: chatSavedId, kind: "chat", kept: true, savedAt: Date.now(), title: chatTitle(),
+      data: { turns: chatTurns, groups: chatGroups, page: chatPage, selection: chatSelectionText },
+    });
+  }
+
+  function syncChatSaveButton() {
+    var kept = Boolean(chatSavedId);
+    chatSaveBtn.setAttribute("aria-pressed", kept ? "true" : "false");
+    chatSaveBtn.textContent = t(locale, kept ? "chat.saved" : "chat.save");
+    chatSaveBtn.disabled = !chatTurns.length;
+  }
+
+  chatSaveBtn.addEventListener("click", function () {
+    var action = chatSavedId ? savedDelete(chatSavedId).then(function () { chatSavedId = null; }) : keepChat();
+    action.then(syncChatSaveButton).catch(function () {
+      chatSaveBtn.textContent = "!"; // not kept: the browser refused the write
+    });
+  });
+
+  function restoreChat(item) {
+    var data = item.data;
+    chatSavedId = item.id;
+    chatTurns = data.turns;
+    chatGroups = data.groups;
+    chatPage = data.page;
+    chatSelectionText = data.selection;
+    chatMessagesEl.innerHTML = "";
+    chatTurns.forEach(function (turn) {
+      chatMessagesEl.appendChild(turn.role === "user" ? chatBubble("user", turn.content) : assistantBubble(turn.content));
+    });
+    chatSavedEl.hidden = true;
+    chatMessagesEl.hidden = false;
+    syncChatSaveButton();
+    scrollChatToEnd();
+  }
+
+  function renderSavedChats() {
+    savedAll().then(function (items) {
+      var chats = items.filter(function (item) { return item.kind === "chat" && item.kept; });
+      chats.sort(function (a, b) { return b.savedAt - a.savedAt; });
+      chatSavedEl.textContent = "";
+      if (!chats.length) chatSavedEl.appendChild(el("p", "reader-saved-heading", t(locale, "chat.savedEmpty")));
+      chats.forEach(function (item) {
+        var row = el("div", "reader-saved-row");
+        var opener = el("button", "reader-saved-open", item.title);
+        opener.type = "button";
+        opener.addEventListener("click", function () { restoreChat(item); });
+        var remove = el("button", "reader-saved-remove", "✕");
+        remove.type = "button";
+        remove.setAttribute("aria-label", t(locale, "reader.delete"));
+        remove.addEventListener("click", function () {
+          savedDelete(item.id).then(function () {
+            if (chatSavedId === item.id) { chatSavedId = null; syncChatSaveButton(); }
+            renderSavedChats();
+          }).catch(function () { remove.textContent = "!"; });
+        });
+        row.appendChild(opener);
+        row.appendChild(remove);
+        chatSavedEl.appendChild(row);
+      });
+    }).catch(function () {});
+  }
+
+  chatSavedToggle.addEventListener("click", function () {
+    chatSavedEl.hidden = !chatSavedEl.hidden;
+    chatMessagesEl.hidden = !chatSavedEl.hidden;
+    if (!chatSavedEl.hidden) renderSavedChats();
+  });
+
   function sendChatMessage() {
     var question = chatInput.value.trim();
     if (!question || !chatOpen || chatSendBtn.disabled) return;
@@ -1514,6 +1605,8 @@
         pending.remove();
         chatMessagesEl.appendChild(assistantBubble(connection));
         chatTurns = turnsForRequest.concat([{ role: "assistant", content: connection }]);
+        if (chatSavedId) keepChat().catch(function () {});
+        syncChatSaveButton();
       })
       .catch(function (err) {
         pending.remove();
@@ -3096,7 +3189,30 @@
         snapshot: item.snapshot, answer: item.answer && typeof item.answer === "object" ? item.answer : null,
       };
     }
+    if (item.kind === "chat") return validSyncedChat(item, bad);
     return bad();
+  }
+
+  // A kept conversation from Drive: only well-formed turns are taken, and the page and the groups of results
+  // are bounded, so they are safe to send back to the prompt builder.
+  function validSyncedChat(item, bad) {
+    var data = item.data;
+    if (!Array.isArray(data.turns) || data.turns.length > 200) bad();
+    var turns = data.turns.map(function (turn) {
+      if (!turn || (turn.role !== "user" && turn.role !== "assistant") || typeof turn.content !== "string") bad();
+      return { role: turn.role, content: turn.content.slice(0, 20000) };
+    });
+    var page = data.page && typeof data.page.citation === "string" && typeof data.page.text === "string"
+      ? { citation: data.page.citation.slice(0, 200), text: data.page.text.slice(0, 19000) }
+      : null;
+    return {
+      id: item.id, kind: "chat", kept: true, savedAt: 0, title: item.title.slice(0, 200),
+      data: {
+        turns: turns, page: page,
+        groups: Array.isArray(data.groups) ? data.groups.slice(0, 5) : null,
+        selection: typeof data.selection === "string" ? data.selection.slice(0, 3900) : "",
+      },
+    };
   }
 
   var drive = null;
@@ -3133,7 +3249,7 @@
     store: {
       listKept: function () {
         return savedAll().then(function (items) {
-          return items.filter(function (item) { return item.kept === true && !item.ahead && (item.kind === "daf" || item.kind === "search"); });
+          return items.filter(function (item) { return item.kept === true && !item.ahead && (item.kind === "daf" || item.kind === "search" || item.kind === "chat"); });
         });
       },
       put: function (item) { return savedRequest("readwrite", function (store) { return store.put(item); }); },
