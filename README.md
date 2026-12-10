@@ -494,7 +494,7 @@ opens the same dialog without a search first (with no key saved, the AI settings
 (`ai.build_chat_prompt`, pure) puts the open page, and any passage the visitor
 selected, in the prompt as background. A line of the answer that starts with
 `SEARCH:` becomes a button that runs that search. A conversation can be kept with "שמירת השיחה" in the chat dialog: it is stored in the same IndexedDB `saved` store as a `chat` item (`data`: `turns`, `groups`, `page`, `selection`), updated after every later reply, listed under "שיחות שמורות" in the dialog (open to continue, ✕ to delete), and synced to Drive like the other kinds (`validSyncedChat` rebuilds it). So neither
-the key nor the model's answer passes through the server. A visitor without
+the key nor the model's answer passes through the server. If every provider fails because its model has been retired, the browser asks the vendor's own model list (with the visitor's key; `frontend/src/modelDiscovery.ts`), picks its newest fast model, saves it and retries once, so the saved model does not go stale. A visitor without
 a key gets the **"ask an external AI"** links instead (see "No key at all"
 below). The app's runtime stays fully offline: everything else runs off the
 bundled corpus (see "How the Talmud is packaged and loaded" above).
