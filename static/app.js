@@ -2681,7 +2681,15 @@
     }
   }
 
+  // The "learned" count in the position line follows the button.
+  function refreshPositionNote() {
+    var current = readerPageEl.querySelector(".reader-position");
+    var fresh = readerData && current ? positionNote(readerData) : null;
+    if (fresh) current.replaceWith(fresh);
+  }
+
   function syncDoneButton() {
+    refreshPositionNote();
     readerDoneBtn.disabled = !readerData;
     var done = !!readerData && !!readDone()[savedKey(readerData)];
     readerDoneBtn.setAttribute("aria-pressed", done ? "true" : "false");
@@ -4091,6 +4099,31 @@
   // matched by position (the archive is lined up with the page's paragraphs when it is built).
   // Which language the text is read in, where there is a translation: the one the page is in, until
   // the visitor picks the other, which holds until the page language changes.
+  var SHOW_NUMBERS_KEY = "shas-radar:show-numbers";
+
+  // The numbers under a page's title (place, size, reading time) can be switched off in the settings.
+  function showNumbers() {
+    try {
+      return localStorage.getItem(SHOW_NUMBERS_KEY) !== "0";
+    } catch (err) {
+      return true; // storage blocked: the default stands
+    }
+  }
+
+  function syncShowNumbers() {
+    document.body.classList.toggle("hide-numbers", !showNumbers());
+    var box = document.getElementById("show-numbers");
+    if (box) box.checked = showNumbers();
+  }
+
+  document.getElementById("show-numbers").addEventListener("change", function (event) {
+    try {
+      localStorage.setItem(SHOW_NUMBERS_KEY, event.target.checked ? "1" : "0");
+    } catch (err) { /* not remembered */ }
+    syncShowNumbers();
+  });
+  syncShowNumbers();
+
   var TEXT_LANG_KEY = "shas-radar:text-lang";
 
   function textLang() {
@@ -4381,15 +4414,20 @@
     var info = readerTractateInfo(data.tractate.he);
     var parts = [];
     var words;
+    var learnedTotal = 0;
     if (isMishnahData(data)) {
       words = countWords(data.mishnayot.map(function (mishnah) { return mishnah.text; }).join(" "));
-      if (info && info.chapters) parts.push(t(locale, "reader.position.chapter", { n: data.chapter, total: info.chapters }));
+      if (info && info.chapters) {
+        learnedTotal = info.chapters;
+        parts.push(t(locale, "reader.position.chapter", { n: data.chapter, total: info.chapters }));
+      }
       parts.push(t(locale, "reader.position.mishnayot", { n: data.mishnayot.length }));
     } else {
       words = countWords(Array.isArray(data.plainSegments) ? data.plainSegments.join(" ") : "");
       if (info && info.pageRange) {
         var first = pageNumber(info.pageRange.first);
         var total = pageNumber(info.pageRange.last) - first + 1;
+        learnedTotal = total;
         var n = pageNumber(data) - first + 1;
         if (n >= 1 && n <= total) {
           parts.push(t(locale, "reader.position.page", { n: n, total: total }));
@@ -4397,8 +4435,24 @@
         }
       }
     }
-    if (words) parts.push(t(locale, "reader.position.words", { n: words }));
+    if (words) {
+      parts.push(t(locale, "reader.position.words", { n: words }));
+      parts.push(t(locale, "reader.position.minutes", { n: readingMinutes(words) }));
+    }
+    var learned = learnedIn(data.tractate.he);
+    if (learned && learnedTotal) parts.push(t(locale, "reader.position.learned", { n: learned, total: learnedTotal }));
     return parts.length ? el("p", "reader-position", parts.join(" · ")) : null;
+  }
+
+  // A slow, careful reading pace: the text is dense.
+  function readingMinutes(words) {
+    return Math.max(1, Math.round(words / 150));
+  }
+
+  // How many pages (or chapters) of a tractate are marked as learned; the keys are "tractate|page".
+  function learnedIn(tractateHe) {
+    var done = readDone();
+    return Object.keys(done).filter(function (key) { return done[key] && key.indexOf(tractateHe + "|") === 0; }).length;
   }
 
   function appendPositionNote(data) {
