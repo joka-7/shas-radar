@@ -493,7 +493,7 @@ then sends it to the vendor itself with the visitor's own key, using
 opens the same dialog without a search first (with no key saved, the AI settings' key picker appears inside the chat, and "Try again" resends the question): `POST /api/chat/prompt`
 (`ai.build_chat_prompt`, pure) puts the open page, and any passage the visitor
 selected, in the prompt as background. A line of the answer that starts with
-`SEARCH:` becomes a button that runs that search. So neither
+`SEARCH:` becomes a button that runs that search. A conversation can be kept with "שמירת השיחה" in the chat dialog: it is stored in the same IndexedDB `saved` store as a `chat` item (`data`: `turns`, `groups`, `page`, `selection`), updated after every later reply, listed under "שיחות שמורות" in the dialog (open to continue, ✕ to delete), and synced to Drive like the other kinds (`validSyncedChat` rebuilds it). So neither
 the key nor the model's answer passes through the server. A visitor without
 a key gets the **"ask an external AI"** links instead (see "No key at all"
 below). The app's runtime stays fully offline: everything else runs off the

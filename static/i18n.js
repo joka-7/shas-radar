@@ -295,6 +295,10 @@ var I18N = (function () {
       "chat.searchFor": "חיפוש: {term}",
       "chat.placeholder": "שאלו שאלת המשך…",
       "chat.send": "שליחה",
+      "chat.save": "שמירת השיחה",
+      "chat.saved": "נשמר ✓",
+      "chat.savedList": "שיחות שמורות",
+      "chat.savedEmpty": "אין עדיין שיחות שמורות",
       "chat.thinking": "חושב…",
       "chat.error.generic": "לא ניתן היה לשלוח את ההודעה כרגע",
 
@@ -599,6 +603,10 @@ var I18N = (function () {
       "chat.searchFor": "Search: {term}",
       "chat.placeholder": "Ask a follow-up question…",
       "chat.send": "Send",
+      "chat.save": "Save chat",
+      "chat.saved": "Saved ✓",
+      "chat.savedList": "Saved chats",
+      "chat.savedEmpty": "No saved chats yet",
       "chat.thinking": "Thinking…",
       "chat.error.generic": "Couldn't send the message right now",
 
@@ -903,6 +911,10 @@ var I18N = (function () {
       "chat.searchFor": "Chercher : {term}",
       "chat.placeholder": "Posez une question complémentaire…",
       "chat.send": "Envoyer",
+      "chat.save": "Enregistrer",
+      "chat.saved": "Enregistré ✓",
+      "chat.savedList": "Conversations enregistrées",
+      "chat.savedEmpty": "Aucune conversation enregistrée",
       "chat.thinking": "Réflexion…",
       "chat.error.generic": "Impossible d'envoyer le message pour le moment",
 
