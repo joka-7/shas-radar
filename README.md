@@ -248,6 +248,10 @@ marked only in the calendar.
 The month shown and the ones around it are kept on the device, so the tab opens at once even while the
 server sleeps.
 
+### Position line
+
+Under the title of an open page the reader shows a quiet line (`positionNote` in `static/app.js`, `.reader-position`): for a daf, "Page n of N · p% · W words" (the page's place among the tractate's pages from `/api/tractates`' `pageRange`, and the words of `plainSegments`); for a chapter of the Mishnah, "Chapter n of N · M mishnayot · W words". Without the tractate list (a saved copy opened offline before it loaded) only the words show. Outside Hebrew the header title is set smaller (`html:not([lang="he"]) .title`) so it keeps clear of the buttons on both sides.
+
 ### Saving, recent pages, saved searches and download
 
 The Read tab's card has three icon buttons in its header, beside the page's title

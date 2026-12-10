@@ -4375,11 +4375,47 @@
     return wrapper;
   }
 
+  // Where the page sits in its tractate and how much there is to read, as a quiet line under the title.
+  // The pages and chapters of the tractate come from /api/tractates; without them only the size shows.
+  function positionNote(data) {
+    var info = readerTractateInfo(data.tractate.he);
+    var parts = [];
+    var words;
+    if (isMishnahData(data)) {
+      words = countWords(data.mishnayot.map(function (mishnah) { return mishnah.text; }).join(" "));
+      if (info && info.chapters) parts.push(t(locale, "reader.position.chapter", { n: data.chapter, total: info.chapters }));
+      parts.push(t(locale, "reader.position.mishnayot", { n: data.mishnayot.length }));
+    } else {
+      words = countWords(Array.isArray(data.plainSegments) ? data.plainSegments.join(" ") : "");
+      if (info && info.pageRange) {
+        var first = pageNumber(info.pageRange.first);
+        var total = pageNumber(info.pageRange.last) - first + 1;
+        var n = pageNumber(data) - first + 1;
+        if (n >= 1 && n <= total) {
+          parts.push(t(locale, "reader.position.page", { n: n, total: total }));
+          parts.push(t(locale, "reader.position.percent", { n: Math.round((n / total) * 100) }));
+        }
+      }
+    }
+    if (words) parts.push(t(locale, "reader.position.words", { n: words }));
+    return parts.length ? el("p", "reader-position", parts.join(" · ")) : null;
+  }
+
+  function appendPositionNote(data) {
+    var note = positionNote(data);
+    if (note) readerPageEl.appendChild(note);
+  }
+
+  function countWords(text) {
+    return text.split(/\s+/).filter(Boolean).length;
+  }
+
   function renderReaderPage(data) {
     if (isMishnahData(data)) return renderMishnahPage(data);
     readerPageEl.textContent = "";
     syncReaderPrintLink(data);
     readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
+    appendPositionNote(data);
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
     var session = readerDafRange;
     if (session && session.tractate === data.tractate.he && data.daf >= session.from && data.daf <= session.to) {
@@ -4490,6 +4526,7 @@
     readerPageEl.textContent = "";
     syncReaderPrintLink(null);
     readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
+    appendPositionNote(data);
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
     var text = el("div", "reader-text");
     var notes = {}; // mishna number -> where its commentaries' notes go
