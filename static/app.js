@@ -4094,11 +4094,12 @@
   var TEXT_LANG_KEY = "shas-radar:text-lang";
 
   function textLang() {
+    if (locale === "he") return "he";
     try {
       var stored = localStorage.getItem(TEXT_LANG_KEY);
       if (stored === "he" || stored === "en") return stored;
     } catch (err) { /* storage blocked: the default stands */ }
-    return locale === "he" ? "he" : "en";
+    return "en";
   }
 
   function setTextLang(lang) {
@@ -4153,6 +4154,7 @@
   // Where the page has an English translation, a switch between it and the Hebrew; the English
   // replaces each paragraph while it is chosen. A page without one stays in Hebrew.
   function showEnglishGemara(data, text, credits, request) {
+    if (locale === "he") return;
     if (typeof data.daf !== "number") return;
     pageTranslation(data.tractate.he, data.daf, data.amud).then(function (loaded) {
       if (request !== readerRequest || loaded.segments.length !== data.segments.length) return;
