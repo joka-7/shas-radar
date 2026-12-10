@@ -40,7 +40,7 @@ def fetch_day(day: date) -> list[object] | None:
             with urllib.request.urlopen(url, timeout=30) as response:
                 payload = json.load(response)
             break
-        except (urllib.error.URLError, TimeoutError):
+        except OSError:  # URLError, a reset connection and a timeout are all OSErrors
             if attempt == RETRIES - 1:
                 raise
             time.sleep(2**attempt)

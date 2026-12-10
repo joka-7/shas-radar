@@ -70,7 +70,7 @@ class TestEndpoint:
         response = client.get("/api/yerushalmiyomi", params={"month": "2001-01"})
 
         assert response.status_code == 400
-        assert response.json()["detail"]["code"] == "month_out_of_range"
+        assert response.json()["code"] == "month_out_of_range"
 
     @pytest.mark.parametrize("month", ["2026-13", "26-12", "december"])
     def test_refuses_a_malformed_month(self, month):
