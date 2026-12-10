@@ -783,9 +783,6 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .card-translation { margin: .5rem 0 0; font-size: .92rem; line-height: 1.5; color: var(--text-soft); text-align: start; }
 .card-translation-credit { display: block; margin-top: .2rem; font-size: .72rem; color: var(--text-faint); }
 .footer-sefaria { margin: 0 0 .3rem; }
-.footer-apps ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem .9rem; margin: 0 0 .6rem; padding: 0; list-style: none; font-size: .85rem; }
-.footer-apps a { text-decoration: none; }
-.footer-apps a:hover { text-decoration: underline; }
 .footer-credits { margin: 0 0 .6rem; color: var(--text-faint); font-size: .85rem; }
 .footer-credits summary { cursor: pointer; }
 .footer-credits p { margin: .4rem 0 0; }
