@@ -124,6 +124,9 @@ body {
   object-fit: cover;
   background: rgba(255, 255, 255, .18);
 }
+/* "Shas Radar" is wider than the Hebrew name, so outside Hebrew it is a little smaller to leave room
+   for the buttons on both sides. */
+html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-space: nowrap; }
 /* On a laptop the logo is big enough to read its name. */
 @media (min-width: 900px) {
   .app-icon { width: 7rem; height: 7rem; border-radius: 20px; }
@@ -1405,6 +1408,7 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 
 /* A Mishna Yomi day: its mishnayot are marked, the rest of the chapter hidden until asked for. */
 .reader-range-target.reader-segment { background: var(--accent-soft); border-radius: var(--radius-sm); }
+.reader-position { margin: 0 0 .5rem; color: var(--text-soft); font-size: .85rem; }
 .reader-range-note { margin: 0 0 .75rem; color: var(--text-soft); font-size: .9rem; }
 .reader-range-note .copy { margin-inline-start: .4rem; }
 #reader-page:not(.show-whole-chapter) .reader-range-outside { display: none; }
