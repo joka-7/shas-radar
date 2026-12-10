@@ -210,9 +210,9 @@ tab only (`sessionStorage`) and drops it from the address; while it is kept the 
 `window.KAVANU_BASE` (`static/config.js`, a fixed address, never one taken from a link) with
 `#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored. Under every page, a folded "עוד ללימוד באפליקציות ובאתרים" lists apps and sites that go further with the same text, as external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): for a Mishnah chapter the Kehati and Steinsaltz Mishnah/Tanakh apps, for a daf the two Daf Yomi app and site links; both also list Sefaria's site and app. The settings dialog also lists the author's other apps (Ot va-Ot and Az Kavanu) as links that open in a new tab; their addresses are in `static/index.html`. Above a search's results, "Search the Tanakh too" and "Search halakhah and thought too" open Ot va-Ot (`#t=<term>`) and Helech va-Ruach (`#q=<term>`) in a new tab, which run the search on arrival (addresses: `OT_VA_OT_BASE`, `HELECH_BASE` in `static/config.js`); only the first of several comma-separated terms is carried over. In a search's results the count of matches with a prefix letter is a button: it opens those matches below the exact ones (they come after every exact match, often past the first page), as a list with its own "show more", and the main list stops short of them. A grid button in the header opens a menu of the author's other apps, copied from the settings dialog's list (`#settings-apps`) each time it opens.
 
-### The calendar: Daf Yomi and Mishna Yomi
+### The calendar: Daf Yomi, Mishna Yomi and Yerushalmi Yomi
 
-The **לוח שנה** tab shows a month of one of the worldwide cycles, chosen with a **גמרא | משנה** toggle
+The **לוח שנה** tab shows a month of one of the worldwide cycles, chosen with a **גמרא | משנה | ירושלמי** toggle
 (the choice is kept; before one, it follows the book last read). A second toggle, **לועזי | עברי**, chooses
 which months the grid is made of: the Gregorian ones (each day shows its Hebrew date beside it), or the Hebrew
 ones, such as כסלו תשפ״ז (each day shows its Gregorian date beside it, and the arrows step a Hebrew month).
@@ -230,8 +230,16 @@ month names come from the browser's own calendar data, so they need no server.
   chapter in the reader. Rebuild the table with `npm install --no-save @hebcal/learning` and
   `node scripts/build_mishnayomi.mjs`. A Mishna Yomi day is two mishnayot, not a whole chapter, so it is marked only in the calendar (below). Opening one in the reader (from the calendar, or a link such as `#/mishnah/<tractate>/<chapter>/<mishna>-<chapter>:<mishna>`) marks those mishnayot and hides the rest of the chapter behind a "show the whole chapter" button; a day that runs into the next tractate is marked to the end of the first. A link that names several dafim (`#/daf/<tractate>/<daf>/<a|b>-<last daf>`, from an Az Kavanu session of more than one daf) opens the first and says at the top which dafim today covers, for as long as the visitor steps within them.
 
+- **Yerushalmi Yomi** (`app/yerushalmiyomi.py`, `GET /api/yerushalmiyomi`): one daf a day of the Jerusalem
+  Talmud. The schedule is not a formula, so its days are copied from Sefaria's calendar into
+  `data/yerushalmi-yomi.json` (2022-02-01 to 2030-12-31; Tisha B'Av and the other days the cycle rests are
+  `null`) with `python -m scripts.build_yerushalmi_yomi`, which only fetches the days missing from the
+  file. Each day names the tractate and daf and gives its stretch of text as `chapter:halakhah:segment`,
+  the shape of this app's Yerushalmi text. The reader has no Yerushalmi page, so the day's button opens
+  that stretch on Sefaria; "learned" is marked in the calendar only.
+
 **Shipped with the page.** Both calendars' months for 2021 to 2031 are files served with the page,
-`static/calendar-bavli.json` and `static/calendar-mishnah.json` (about 28 and 47 KB gzipped), each
+`static/calendar-bavli.json`, `static/calendar-mishnah.json` and `static/calendar-yerushalmi.json`, each
 mapping `YYYY-MM` to exactly what the API answers for it, so the calendar paints on a first visit
 while the server is asleep or unreachable. Only a month outside them asks `/api/dafyomi` or
 `/api/mishnayomi`, and those answers are kept in `localStorage` as before. Rebuild them with
