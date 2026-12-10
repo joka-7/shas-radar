@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the calendar months the page can show without asking the server.
 
-``static/calendar-bavli.json`` and ``static/calendar-mishnah.json`` map a month (``YYYY-MM``) to
+The files ``static/calendar-<book>.json`` (bavli, mishnah, yerushalmi) map a month (``YYYY-MM``) to
 exactly what ``/api/dafyomi`` and ``/api/mishnayomi`` answer for it, so the page paints the
 calendar from files served with the page itself and only asks the API for a month outside them.
 A month the endpoint refuses (before the cycle's first supported day) is left out.
@@ -19,7 +19,11 @@ from pathlib import Path
 FIRST_YEAR = 2021
 LAST_YEAR = 2031
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
-ENDPOINTS = {"bavli": "/api/dafyomi", "mishnah": "/api/mishnayomi"}
+ENDPOINTS = {
+    "bavli": "/api/dafyomi",
+    "mishnah": "/api/mishnayomi",
+    "yerushalmi": "/api/yerushalmiyomi",
+}
 
 
 def months() -> list[str]:
