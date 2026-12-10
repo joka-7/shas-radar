@@ -640,7 +640,8 @@ revalidates before using a cached copy, rather than a stale `app.js` outliving
 a deploy because its URL never changes.
 
 **Render (the API)** — `render.yaml` is a blueprint; point Render at the repo
-and it builds and starts with a `/api/health` health check. On the free plan
+and it builds and starts with a `/api/health` health check. The blueprint uses the
+paid Starter plan, which stays awake; on the free plan
 the service sleeps after 15 idle minutes, so the first request after a while
 pays a cold start (up to ~a minute); the UI accounts for this itself with the
 "waking the server" notice described above.
