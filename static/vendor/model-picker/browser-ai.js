@@ -1,9 +1,9 @@
 var A = Object.defineProperty;
 var E = (t, e, o) => e in t ? A(t, e, { enumerable: !0, configurable: !0, writable: !0, value: o }) : t[e] = o;
 var m = (t, e, o) => E(t, typeof e != "symbol" ? e + "" : e, o);
-import { i as O, l as v } from "./chunk-config.js";
+import { i as O, l as _ } from "./chunk-currentConfig.js";
 const h = 6e4, y = 600;
-function _(t, e = h) {
+function v(t, e = h) {
   const o = AbortSignal.timeout(e);
   return t ? AbortSignal.any([t, o]) : o;
 }
@@ -13,7 +13,7 @@ function S(t) {
 async function u(t, e, o, n = h) {
   for (let r = 0; ; r++)
     try {
-      const a = await fetch(t, { ...e, signal: _(o, n) });
+      const a = await fetch(t, { ...e, signal: v(o, n) });
       if (r === 0 && S(a.status)) {
         await new Promise((s) => setTimeout(s, y));
         continue;
@@ -36,7 +36,7 @@ function b(t) {
     throw new Error("Remote Ollama must use HTTPS. For local testing, use http://localhost:11434");
   return e.origin;
 }
-async function d(t) {
+async function p(t) {
   var n;
   const e = await t.json().catch(() => ({}));
   return ((n = e == null ? void 0 : e.error) == null ? void 0 : n.message) ?? `HTTP ${t.status}`;
@@ -49,7 +49,7 @@ function $(t, e) {
   var o;
   return e ?? ((o = t.find((n) => n.role === "system")) == null ? void 0 : o.content);
 }
-function k(t, e, o, n) {
+function C(t, e, o, n) {
   const r = $(e, o.systemInstruction);
   return {
     model: t.model,
@@ -58,7 +58,7 @@ function k(t, e, o, n) {
     messages: x(e)
   };
 }
-function C(t) {
+function k(t) {
   return {
     "Content-Type": "application/json",
     "x-api-key": t.apiKey,
@@ -68,9 +68,9 @@ function C(t) {
 }
 async function I(t, e, o = {}) {
   var a, s;
-  const n = await u(j, { method: "POST", headers: C(t), body: JSON.stringify(k(t, e, o)) }, o.signal);
+  const n = await u(j, { method: "POST", headers: k(t), body: JSON.stringify(C(t, e, o)) }, o.signal);
   if (!n.ok)
-    throw new Error(await d(n));
+    throw new Error(await p(n));
   return ((s = (a = (await n.json()).content) == null ? void 0 : a[0]) == null ? void 0 : s.text) ?? "";
 }
 const K = 1024;
@@ -93,15 +93,15 @@ function M(t, e) {
   };
 }
 async function L(t, e, o = {}) {
-  var s, i, c, p, f;
+  var s, i, c, d, f;
   const n = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(t.model)}:generateContent`, r = await u(n, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": t.apiKey },
     body: JSON.stringify(M(e, o))
   }, o.signal);
   if (!r.ok)
-    throw new Error(await d(r));
-  return ((f = (p = (c = (i = (s = (await r.json()).candidates) == null ? void 0 : s[0]) == null ? void 0 : i.content) == null ? void 0 : c.parts) == null ? void 0 : p[0]) == null ? void 0 : f.text) ?? "";
+    throw new Error(await p(r));
+  return ((f = (d = (c = (i = (s = (await r.json()).candidates) == null ? void 0 : s[0]) == null ? void 0 : i.content) == null ? void 0 : c.parts) == null ? void 0 : d[0]) == null ? void 0 : f.text) ?? "";
 }
 const R = 1024;
 function B(t, e) {
@@ -148,7 +148,7 @@ async function Y(t, e, o, n, r) {
     body: JSON.stringify(J(e, o, n))
   }, n.signal);
   if (!a.ok)
-    throw new Error(await d(a));
+    throw new Error(await p(a));
   return a;
 }
 async function G(t, e, o, n = {}) {
@@ -248,7 +248,7 @@ function rt(t) {
     }
   };
 }
-const T = rt(() => v(void 0, Z));
+const T = rt(() => _(Z));
 function it() {
   return T.hasOwnKey();
 }

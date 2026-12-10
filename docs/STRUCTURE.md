@@ -56,6 +56,7 @@ shas-radar/
 ├── frontend/
 │   ├── src/
 │   │   ├── browserAi.ts
+│   │   ├── currentConfig.ts
 │   │   └── main.tsx
 │   ├── .gitignore
 │   ├── .prettierrc
@@ -112,7 +113,7 @@ shas-radar/
 │   │   │   └── daf-renderer.umd.js
 │   │   └── model-picker/
 │   │       ├── browser-ai.js
-│   │       ├── chunk-config.js
+│   │       ├── chunk-currentConfig.js
 │   │       ├── main.css
 │   │       └── main.js
 │   ├── app.js

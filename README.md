@@ -540,7 +540,7 @@ The rest of `static/` stays plain ES2020 with no build step (see Quick
 start above); the one exception is the AI settings dialog's provider/model/key
 picker, which is [`frontend/`](frontend/) — a small Vite + React + TypeScript
 project whose only output is `static/vendor/model-picker/` (`main.js`,
-`main.css`, `browser-ai.js` and a shared `chunk-config.js`), committed like
+`main.css`, `browser-ai.js` and a shared `chunk-currentConfig.js`), committed like
 any other static asset. `static/app.js` never
 statically imports it and knows nothing about React; the two sides only agree
 on the `shas-radar:ai-config` `localStorage` key and a
