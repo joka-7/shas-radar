@@ -11,6 +11,7 @@ from scripts import build_calendar as build
 
 STATIC = Path(build.STATIC_DIR)
 ENDPOINTS = {"bavli": "/api/dafyomi", "mishnah": "/api/mishnayomi"}
+YERUSHALMI_MONTHS = ["2022-02", "2026-11", "2028-02", "2030-12"]
 
 
 class TestMonths:
@@ -38,3 +39,13 @@ class TestShippedFiles:
         shipped = json.loads((STATIC / f"calendar-{book}.json").read_text(encoding="utf-8"))
 
         assert set(build.months()) <= set(shipped)
+
+
+class TestShippedYerushalmi:
+    @pytest.mark.parametrize("month", YERUSHALMI_MONTHS)
+    def test_a_shipped_month_equals_what_the_api_answers(self, month):
+        shipped = json.loads((STATIC / "calendar-yerushalmi.json").read_text(encoding="utf-8"))
+
+        answer = TestClient(app).get("/api/yerushalmiyomi", params={"month": month})
+
+        assert shipped[month] == answer.json()

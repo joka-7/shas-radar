@@ -35,7 +35,8 @@ shas-radar/
 │   ├── mishnah_commentary.py  # Commentaries shown under each mishna but never searched: Bartenura, Rambam, Tosafot Yom Tov.
 │   ├── mishnayomi.py          # The Mishna Yomi calendar: the two mishnayot the worldwide cycle reaches on a date.
 │   ├── reader.py              # Reading one page of the Bavli, or one chapter of the Mishnah: its text and its neighbours.
-│   └── search.py              # Talmud search: exact word, attached-prefix, exact phrase, and KWIC context.
+│   ├── search.py              # Talmud search: exact word, attached-prefix, exact phrase, and KWIC context.
+│   └── yerushalmiyomi.py      # The Yerushalmi Yomi calendar: the daf the cycle reaches on a date, and where it lies in the text.
 ├── data/
 │   ├── bartenura.zip
 │   ├── gemara-en.zip
@@ -48,6 +49,7 @@ shas-radar/
 │   ├── tosafot-yom-tov.zip
 │   ├── tosafot.zip
 │   ├── tosefta.json.gz
+│   ├── yerushalmi-yomi.json
 │   └── yerushalmi.json.gz
 ├── docs/
 │   ├── HLD.md
@@ -74,6 +76,7 @@ shas-radar/
 │   ├── build_mishnah_commentaries.py  # Build the commentaries the reader shows under each mishna but never searches.
 │   ├── build_mishnayomi.mjs
 │   ├── build_pages.py                 # Write the pages the page keeps ready, as files served with it, so they need no server.
+│   ├── build_yerushalmi_yomi.py       # Write ``data/yerushalmi-yomi.json``: the daf of the Yerushalmi Yomi cycle for every day.
 │   ├── gen_tree.py                    # Generate or check the annotated repository tree used in the docs.
 │   └── load_test.py                   # Drive a running server with concurrent visitors and report whether memory and latency hold.
 ├── static/
@@ -120,6 +123,7 @@ shas-radar/
 │   ├── app.js
 │   ├── calendar-bavli.json
 │   ├── calendar-mishnah.json
+│   ├── calendar-yerushalmi.json
 │   ├── config.js
 │   ├── drive-sync.js
 │   ├── i18n.js
@@ -129,30 +133,32 @@ shas-radar/
 │   ├── styles.css
 │   └── sw.js
 ├── tests/
-│   ├── conftest.py                   # Test configuration: every book and commentary is enabled, so the API tests can reach them.
-│   ├── test_ai.py                    # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
-│   ├── test_archive_corpus.py        # Tests for app/archive_corpus.py: a book indexed one tractate at a time from a zip.
-│   ├── test_books.py                 # Tests for app/books.py: the book registry, configuration, and lazy loading.
-│   ├── test_build_calendar.py        # Tests for scripts/build_calendar.py: the calendar months shipped with the page.
-│   ├── test_build_dataset.py         # Tests for scripts/build_dataset.py: the pure helpers, not the network fetches.
-│   ├── test_build_gemara_english.py  # Tests for scripts/build_gemara_english.py, on synthetic data (no network).
-│   ├── test_build_pages.py           # Tests for scripts/build_pages.py: the Mishnah and the coming dafim shipped with the page.
-│   ├── test_citation.py              # Tests for app/citation.py: ref packing and the folio citation scheme.
-│   ├── test_commentary.py            # Tests for app/commentary.py: a commentary's comments on one page, on the real data.
-│   ├── test_commentary_store.py      # Tests for app/commentary_store.py: display-only commentaries, read a tractate at a time.
-│   ├── test_corpus.py                # Tests for app/corpus.py: the compact word index.
-│   ├── test_dafyomi.py               # Tests for app/dafyomi.py and /api/dafyomi: the Daf Yomi calendar.
-│   ├── test_gemara_search.py         # Tests for app/gemara_search.py and /api/search?lang=en, on a small archive and the real one.
-│   ├── test_gemara_translation.py    # Tests for app/gemara_translation.py and /api/daf/translation, on the real archive.
-│   ├── test_health.py                # Tests for app/health.py and the health routes that report memory.
-│   ├── test_hebrew.py                # Tests for the Hebrew/Aramaic normalization primitives.
-│   ├── test_lru.py                   # Tests for app/lru.py: the bounded LRU cache.
-│   ├── test_manifest.py              # Tests for static/manifest.json: what the installed app is allowed to do.
-│   ├── test_memory_guard.py          # Tests for app/memory_guard.py: the RSS watchdog that evicts before a load.
-│   ├── test_mishnah_commentary.py    # Tests for app/mishnah_commentary.py and /api/mishnah-commentary, on the real archives.
-│   ├── test_mishnayomi.py            # Tests for app/mishnayomi.py and /api/mishnayomi: the Mishna Yomi calendar.
-│   ├── test_reader.py                # Tests for app/reader.py: reading one page of the Bavli, on the real data.
-│   └── test_search.py                # Tests for the corpus, matching logic, and API -- against the real committed corpus rather than a fixture, the same way פסוק לשם's tests do.
+│   ├── conftest.py                    # Test configuration: every book and commentary is enabled, so the API tests can reach them.
+│   ├── test_ai.py                     # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
+│   ├── test_archive_corpus.py         # Tests for app/archive_corpus.py: a book indexed one tractate at a time from a zip.
+│   ├── test_books.py                  # Tests for app/books.py: the book registry, configuration, and lazy loading.
+│   ├── test_build_calendar.py         # Tests for scripts/build_calendar.py: the calendar months shipped with the page.
+│   ├── test_build_dataset.py          # Tests for scripts/build_dataset.py: the pure helpers, not the network fetches.
+│   ├── test_build_gemara_english.py   # Tests for scripts/build_gemara_english.py, on synthetic data (no network).
+│   ├── test_build_pages.py            # Tests for scripts/build_pages.py: the Mishnah and the coming dafim shipped with the page.
+│   ├── test_build_yerushalmi_yomi.py  # Tests for scripts/build_yerushalmi_yomi.py: reading a day of Sefaria's calendar.
+│   ├── test_citation.py               # Tests for app/citation.py: ref packing and the folio citation scheme.
+│   ├── test_commentary.py             # Tests for app/commentary.py: a commentary's comments on one page, on the real data.
+│   ├── test_commentary_store.py       # Tests for app/commentary_store.py: display-only commentaries, read a tractate at a time.
+│   ├── test_corpus.py                 # Tests for app/corpus.py: the compact word index.
+│   ├── test_dafyomi.py                # Tests for app/dafyomi.py and /api/dafyomi: the Daf Yomi calendar.
+│   ├── test_gemara_search.py          # Tests for app/gemara_search.py and /api/search?lang=en, on a small archive and the real one.
+│   ├── test_gemara_translation.py     # Tests for app/gemara_translation.py and /api/daf/translation, on the real archive.
+│   ├── test_health.py                 # Tests for app/health.py and the health routes that report memory.
+│   ├── test_hebrew.py                 # Tests for the Hebrew/Aramaic normalization primitives.
+│   ├── test_lru.py                    # Tests for app/lru.py: the bounded LRU cache.
+│   ├── test_manifest.py               # Tests for static/manifest.json: what the installed app is allowed to do.
+│   ├── test_memory_guard.py           # Tests for app/memory_guard.py: the RSS watchdog that evicts before a load.
+│   ├── test_mishnah_commentary.py     # Tests for app/mishnah_commentary.py and /api/mishnah-commentary, on the real archives.
+│   ├── test_mishnayomi.py             # Tests for app/mishnayomi.py and /api/mishnayomi: the Mishna Yomi calendar.
+│   ├── test_reader.py                 # Tests for app/reader.py: reading one page of the Bavli, on the real data.
+│   ├── test_search.py                 # Tests for the corpus, matching logic, and API -- against the real committed corpus rather than a fixture, the same way פסוק לשם's tests do.
+│   └── test_yerushalmiyomi.py         # Tests for app/yerushalmiyomi.py and /api/yerushalmiyomi: the Yerushalmi Yomi calendar.
 ├── .ai
 ├── .env.example
 ├── .gitignore

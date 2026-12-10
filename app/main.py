@@ -71,6 +71,9 @@ from .search import (
 from .search import (
     Query as SearchQuery,
 )
+from .yerushalmiyomi import first_day as yerushalmi_first_day
+from .yerushalmiyomi import last_day as yerushalmi_last_day
+from .yerushalmiyomi import month_days as yerushalmi_month_days
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -564,6 +567,39 @@ def mishnayomi_endpoint(
                     }
                     for ref in day.mishnayot
                 ],
+            }
+            for day in days
+        ],
+    }
+
+
+@app.get("/api/yerushalmiyomi")
+def yerushalmiyomi_endpoint(
+    month: str = Query(
+        ..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="The Gregorian month, YYYY-MM"
+    ),
+) -> dict[str, Any]:
+    """The Yerushalmi Yomi of every day of a month, for the calendar."""
+    year, number = (int(part) for part in month.split("-"))
+    try:
+        days = yerushalmi_month_days(year, number)
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail=error(
+                "month_out_of_range",
+                f"הלוח זמין מ-{yerushalmi_first_day()} עד {yerushalmi_last_day()}",
+            ),
+        ) from None
+    return {
+        "month": month,
+        "days": [
+            {
+                "date": day.date.isoformat(),
+                "tractate": {"he": day.tractate_he, "en": day.tractate_en},
+                "daf": day.daf,
+                "ref": day.ref,
+                "sefariaUrl": day.sefaria_url,
             }
             for day in days
         ],

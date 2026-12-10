@@ -2605,7 +2605,7 @@
     }
     var months = {};
     dates.forEach(function (date) { months[date.slice(0, 7)] = true; });
-    var books = Object.keys(CALENDARS);
+    var books = ["bavli", "mishnah"]; // the Yerushalmi Yomi has no pages of its own to keep ready
     var fetches = [];
     books.forEach(function (book) {
       Object.keys(months).forEach(function (month) {
@@ -4997,6 +4997,7 @@
   var CALENDARS = {
     bavli: { cacheKey: "shas-radar:dafyomi-months", path: "/api/dafyomi" },
     mishnah: { cacheKey: "shas-radar:mishnayomi-months", path: "/api/mishnayomi" },
+    yerushalmi: { cacheKey: "shas-radar:yerushalmiyomi-months", path: "/api/yerushalmiyomi" },
   };
   var CALENDAR_BOOK_KEY = "shas-radar:calendar-book";
   var CALENDAR_KIND_KEY = "shas-radar:calendar-kind";
@@ -5235,7 +5236,7 @@
   function dafyomiDayCell(day, done, today) {
     var cell = el("button", "dafyomi-day");
     cell.type = "button";
-    if (!day.inBavli) cell.title = t(locale, "dafyomi.notInBavli");
+    if (calendarBook === "bavli" && !day.inBavli) cell.title = t(locale, "dafyomi.notInBavli");
     if (day.date === today) cell.classList.add("today");
     if (day.date === calendarSelected) cell.classList.add("selected");
     var isDone = dayIsDone(day, done);
@@ -5322,6 +5323,7 @@
     document.getElementById("calendar-day-title").textContent = calendarDayLearning(selected) + " — " + when;
     var open = document.getElementById("calendar-day-open");
     open.hidden = calendarBook === "bavli" && !selected.inBavli;
+    open.textContent = t(locale, calendarBook === "yerushalmi" ? "calendar.openSefaria" : "calendar.open");
     var learned = dayIsDone(selected, readDone());
     var mark = document.getElementById("calendar-day-done");
     mark.setAttribute("aria-pressed", learned ? "true" : "false");
@@ -5444,6 +5446,12 @@
   document.getElementById("calendar-day-open").addEventListener("click", function () {
     var day = dafyomiData.days.filter(function (candidate) { return candidate.date === calendarSelected; })[0];
     if (!day) return;
+    if (calendarBook === "yerushalmi") {
+      // The Yerushalmi has no page in the reader here: the day's stretch opens on Sefaria.
+      var url = httpsUrl(day.sefariaUrl);
+      if (url !== "#") window.open(url, "_blank", "noopener,noreferrer");
+      return;
+    }
     openLastRead(
       calendarBook === "mishnah" ? mishnahDayPosition(day) : { tractate: day.tractate.he, daf: day.daf, amud: "a" },
       true

@@ -35,6 +35,7 @@ var SHELL = [
   "/manifest.json",
   "/calendar-bavli.json",
   "/calendar-mishnah.json",
+  "/calendar-yerushalmi.json",
 ];
 
 self.addEventListener("install", function (event) {
