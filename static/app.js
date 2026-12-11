@@ -2671,6 +2671,7 @@
     var current = readerPageEl.querySelector(".reader-position");
     var fresh = readerData && current ? positionNote(readerData) : null;
     if (fresh) current.replaceWith(fresh);
+    updateReaderProgress();
   }
 
   function syncDoneButton() {
@@ -4426,8 +4427,76 @@
     }
     var learned = learnedIn(data.tractate.he);
     if (learned && learnedTotal) parts.push(t(locale, "reader.position.learned", { n: learned, total: learnedTotal }));
-    return parts.length ? el("p", "reader-position", parts.join(" · ")) : null;
+    var streak = learningStreak(learnedDays(), new Date());
+    if (streak >= 2) parts.push(t(locale, "reader.position.streak", { n: streak }));
+    if (!parts.length) return null;
+    var note = el("p", "reader-position", parts.join(" · "));
+    note.dataset.words = String(words || 0);
+    note.appendChild(el("span", "reader-left"));
+    return note;
   }
+
+  // The local dates (YYYY-MM-DD) on which a page or a calendar day was marked as learned.
+  function learnedDays() {
+    var days = new Set();
+    [readDone(), readCalendarDone()].forEach(function (marks) {
+      Object.keys(marks).forEach(function (key) {
+        var when = new Date(marks[key]);
+        if (!isNaN(when.getTime())) days.add(localDateKey(when));
+      });
+    });
+    return days;
+  }
+
+  function localDateKey(date) {
+    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+  }
+
+  // Consecutive days with something learned, ending today (or yesterday, while today is still open).
+  function learningStreak(days, today) {
+    var cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    if (!days.has(localDateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+    var streak = 0;
+    while (days.has(localDateKey(cursor))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
+  }
+
+  // A thin bar at the top of the screen showing how far down the open page the visitor is, and the
+  // reading time left in the position line. Both follow the "show numbers" setting.
+  var readerProgressEl = el("div", "reader-progress");
+  readerProgressEl.hidden = true;
+  document.body.appendChild(readerProgressEl);
+  var readerProgressFrame = 0;
+
+  function updateReaderProgress() {
+    readerProgressFrame = 0;
+    var note = readerPageEl.querySelector(".reader-position");
+    var rect = readerPageEl.getBoundingClientRect();
+    var active = !readerEl.hidden && showNumbers() && !!readerData && rect.height > window.innerHeight;
+    readerProgressEl.hidden = !active;
+    var left = note && note.querySelector(".reader-left");
+    if (!active) {
+      if (left) left.textContent = "";
+      return;
+    }
+    // How much of the page has come into view so far: its bottom edge on screen counts as read.
+    var fraction = Math.min(1, Math.max(0, (window.innerHeight - rect.top) / rect.height));
+    readerProgressEl.style.setProperty("--p", fraction.toFixed(3));
+    if (!left) return;
+    var minutesLeft = Math.round((Number(note.dataset.words) * (1 - fraction)) / 150);
+    left.textContent = fraction > 0.02 && minutesLeft >= 1 ? " · " + t(locale, "reader.position.left", { n: minutesLeft }) : "";
+  }
+
+  window.addEventListener(
+    "scroll",
+    function () {
+      if (!readerProgressFrame) readerProgressFrame = window.requestAnimationFrame(updateReaderProgress);
+    },
+    { passive: true }
+  );
 
   // A slow, careful reading pace: the text is dense.
   function readingMinutes(words) {
@@ -4443,6 +4512,7 @@
   function appendPositionNote(data) {
     var note = positionNote(data);
     if (note) readerPageEl.appendChild(note);
+    updateReaderProgress();
   }
 
   function countWords(text) {
