@@ -4089,9 +4089,9 @@
   // The numbers under a page's title (place, size, reading time) can be switched off in the settings.
   function showNumbers() {
     try {
-      return localStorage.getItem(SHOW_NUMBERS_KEY) !== "0";
+      return localStorage.getItem(SHOW_NUMBERS_KEY) === "1";
     } catch (err) {
-      return true; // storage blocked: the default stands
+      return false; // storage blocked: the default stands
     }
   }
 
