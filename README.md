@@ -262,6 +262,8 @@ Under the title of an open page the reader shows a quiet line (`positionNote` in
 
 In the reader a "search this tractate" box (`#reader-search-form`, shown over a daf, hidden over the Mishnah) runs the ordinary search with the tractate filter set.
 
+An ⓘ button in the reader (`#reader-info`, `renderReaderInfo` in `static/app.js`) opens a dialog with the numbers of what is on screen: the open tractate (seder, pages, words) and Shas as a whole by seder with each tractate's page count, all from `/api/tractates`. A "page" there is a side of a daf, as in the position line.
+
 The reader reads four books: the Bavli by daf, and the Mishnah, the Tosefta and the Jerusalem Talmud by chapter (`GET /api/mishnah?book=`, `chapter_text` in `app/reader.py`). A book picker (`#reader-book`) above the tractate list chooses the book, so the list holds one book's tractates and not all of them; it shows the books the server has (`ENABLED_BOOKS`). A chapter book's tractate names begin with the book's name (`CHAPTER_BOOKS` in `static/app.js`), which is how a position knows its book. In the Yerushalmi a section is a halakhah, whose segments are read together, one to a line. A Yerushalmi Yomi day in the calendar opens at its halakhah in the reader.
 
 ### Saving, recent pages, saved searches and download
