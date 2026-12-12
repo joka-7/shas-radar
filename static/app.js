@@ -3030,7 +3030,25 @@
     appendLimited(panel, rows, "notes", renderSavedList);
   }
 
+  // Searching inside the open tractate: it runs the ordinary search with the tractate filter set.
+  // Only the Bavli is searched, so the form is hidden over a chapter of the Mishnah.
+  var readerSearchForm = document.getElementById("reader-search-form");
+  var readerSearchInput = document.getElementById("reader-search-input");
+
+  readerSearchForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var query = readerSearchInput.value.trim();
+    if (!query || !readerData || isMishnahData(readerData)) return;
+    tractateSelect.value = readerData.tractate.he;
+    runSearch(query);
+  });
+
+  function syncReaderSearch() {
+    readerSearchForm.hidden = !readerData || isMishnahData(readerData);
+  }
+
   function syncSaveButton() {
+    syncReaderSearch();
     syncDoneButton();
     syncNoteBox();
     readerSaveBtn.disabled = !readerData;
