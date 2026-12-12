@@ -1587,3 +1587,18 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 .reader-info-seder summary { cursor: pointer; font-weight: 600; }
 .reader-info-list { margin: .3rem 0 .5rem; padding-inline-start: 1.2rem; color: var(--text-soft); }
 .reader-multiline { white-space: pre-line; }
+
+/* On a phone the title gets its own line and the icons sit under it, so a long name is never squeezed. */
+@media (max-width: 560px) {
+  .reader-head { flex-wrap: wrap; }
+  .reader-citation { flex: 1 1 100%; }
+  .reader-icons:not([hidden]) { flex: 1 1 100%; margin-inline-start: 0; }
+  .reader-icons .ibtn { width: 40px; height: 40px; }
+}
+
+/* The picker rows wrap: the book and the tractate share a line, the daf and the side the next, so the
+   tractate name is never cut to a few letters. */
+.reader-controls .reader-row:has(.reader-tractate) { flex-wrap: wrap; }
+.reader-book { flex: 0 0 auto; }
+.reader-tractate { flex: 1 1 12rem; }
+.reader-controls .reader-row:has(.reader-tractate) .reader-daf { flex: 1 1 5rem; }

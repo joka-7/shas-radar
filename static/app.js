@@ -4768,7 +4768,8 @@
     note.appendChild(toggle);
     function sync() {
       readerPageEl.classList.toggle("show-whole-chapter", !!range.showAll);
-      note.firstChild.textContent = t(locale, range.showAll ? "reader.rangeMarked" : "reader.rangeOnly") + " ";
+      var suffix = data.book && data.book.id === "yerushalmi" ? "Halakhot" : "";
+      note.firstChild.textContent = t(locale, (range.showAll ? "reader.rangeMarked" : "reader.rangeOnly") + suffix) + " ";
       toggle.textContent = t(locale, range.showAll ? "reader.rangeOnlyButton" : "reader.rangeWholeButton");
     }
     toggle.addEventListener("click", function () {
