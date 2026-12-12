@@ -1596,9 +1596,12 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
   .reader-icons .ibtn { width: 34px; height: 34px; }
 }
 
-/* The picker rows wrap: the book and the tractate share a line, the daf and the side the next, so the
-   tractate name is never cut to a few letters. */
-.reader-controls .reader-row:has(.reader-tractate) { flex-wrap: wrap; }
+/* Book, tractate, daf and side stay in one row on a phone too: the tractate takes what is left, the
+   daf and the side buttons are small. */
 .reader-book { flex: 0 0 auto; }
-.reader-tractate { flex: 1 1 12rem; }
-.reader-controls .reader-row:has(.reader-tractate) .reader-daf { flex: 1 1 5rem; }
+@media (max-width: 560px) {
+  .reader-controls .reader-row:has(.reader-tractate) { gap: .3rem; }
+  .reader-controls .reader-row:has(.reader-tractate) .select { padding-inline: .4rem; font-size: .9rem; }
+  .reader-controls .reader-row:has(.reader-tractate) .reader-daf { flex: 0 0 3.6rem; }
+  .reader-amud button { flex: 0 0 2rem; }
+}

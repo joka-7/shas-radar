@@ -3757,8 +3757,8 @@
   var readerInfoDialog = document.getElementById("reader-info-dialog");
   var readerInfoBody = document.getElementById("reader-info-body");
 
-  function tractatePages(info) {
-    return info.pageRange ? pageNumber(info.pageRange.last) - pageNumber(info.pageRange.first) + 1 : 0;
+  function tractateDafim(info) {
+    return info.pageRange ? info.pageRange.last.daf - info.pageRange.first.daf + 1 : 0;
   }
 
   function infoLine(label, value) {
@@ -3775,13 +3775,13 @@
       readerInfoBody.appendChild(el("h3", null, localizedName(info.he, info.en)));
       readerInfoBody.appendChild(infoLine(t(locale, "info.seder"), localizedName(info.sederHe, info.sederEn)));
       if (info.chapters) readerInfoBody.appendChild(infoLine(t(locale, "info.chapters"), String(info.chapters)));
-      else readerInfoBody.appendChild(infoLine(t(locale, "info.pages"), String(tractatePages(info))));
+      else readerInfoBody.appendChild(infoLine(t(locale, "info.pages"), String(tractateDafim(info))));
       readerInfoBody.appendChild(infoLine(t(locale, "info.words"), info.words.toLocaleString(locale)));
     }
     if (!readerTractates) return;
     readerInfoBody.appendChild(el("h3", null, t(locale, "info.shas")));
     var tractates = readerTractates.tractates.filter(function (item) { return !item.chapters; });
-    var pages = tractates.reduce(function (sum, item) { return sum + tractatePages(item); }, 0);
+    var pages = tractates.reduce(function (sum, item) { return sum + tractateDafim(item); }, 0);
     var words = tractates.reduce(function (sum, item) { return sum + item.words; }, 0);
     readerInfoBody.appendChild(el("p", "reader-info-line", t(locale, "info.shasTotal", {
       tractates: tractates.length, pages: pages.toLocaleString(locale), words: words.toLocaleString(locale),
@@ -3800,7 +3800,7 @@
       group.appendChild(el("summary", null, localizedName(seder.he, seder.en) + " · " + seder.items.length));
       var list = el("ul", "reader-info-list");
       seder.items.forEach(function (item) {
-        list.appendChild(el("li", null, localizedName(item.he, item.en) + " — " + t(locale, "info.pagesCount", { n: tractatePages(item) })));
+        list.appendChild(el("li", null, localizedName(item.he, item.en) + " — " + t(locale, "info.pagesCount", { n: tractateDafim(item) })));
       });
       group.appendChild(list);
       readerInfoBody.appendChild(group);
@@ -4234,7 +4234,7 @@
   // the visitor picks the other, which holds until the page language changes.
   var SHOW_NUMBERS_KEY = "shas-radar:show-numbers";
 
-  // The numbers under a page's title (place, size, reading time) can be switched off in the settings.
+  // The numbers under a page's title (place, size) can be switched off in the settings.
   function showNumbers() {
     try {
       return localStorage.getItem(SHOW_NUMBERS_KEY) === "1";
@@ -4560,17 +4560,17 @@
       if (info && info.pageRange) {
         var first = pageNumber(info.pageRange.first);
         var total = pageNumber(info.pageRange.last) - first + 1;
-        learnedTotal = total;
+        var firstDaf = info.pageRange.first.daf;
+        learnedTotal = info.pageRange.last.daf - firstDaf + 1;
         var n = pageNumber(data) - first + 1;
         if (n >= 1 && n <= total) {
-          parts.push(t(locale, "reader.position.page", { n: n, total: total }));
+          parts.push(t(locale, "reader.position.page", { n: data.daf, total: info.pageRange.last.daf }));
           parts.push(t(locale, "reader.position.percent", { n: Math.round((n / total) * 100) }));
         }
       }
     }
     if (words) {
       parts.push(t(locale, "reader.position.words", { n: words }));
-      parts.push(t(locale, "reader.position.minutes", { n: readingMinutes(words) }));
     }
     var learned = learnedIn(data.tractate.he);
     if (learned && learnedTotal) parts.push(t(locale, "reader.position.learned", { n: learned, total: learnedTotal }));
@@ -4578,8 +4578,6 @@
     if (streak >= 2) parts.push(t(locale, "reader.position.streak", { n: streak }));
     if (!parts.length) return null;
     var note = el("p", "reader-position", parts.join(" · "));
-    note.dataset.words = String(words || 0);
-    note.appendChild(el("span", "reader-left"));
     return note;
   }
 
@@ -4611,8 +4609,8 @@
     return streak;
   }
 
-  // A thin bar at the top of the screen showing how far down the open page the visitor is, and the
-  // reading time left in the position line. Both follow the "show numbers" setting.
+  // A thin bar at the top of the screen showing how far down the open page the visitor is. It follows
+  // the "show numbers" setting.
   var readerProgressEl = el("div", "reader-progress");
   readerProgressEl.hidden = true;
   document.body.appendChild(readerProgressEl);
@@ -4620,21 +4618,13 @@
 
   function updateReaderProgress() {
     readerProgressFrame = 0;
-    var note = readerPageEl.querySelector(".reader-position");
     var rect = readerPageEl.getBoundingClientRect();
     var active = !readerEl.hidden && showNumbers() && !!readerData && rect.height > window.innerHeight;
     readerProgressEl.hidden = !active;
-    var left = note && note.querySelector(".reader-left");
-    if (!active) {
-      if (left) left.textContent = "";
-      return;
-    }
+    if (!active) return;
     // How much of the page has come into view so far: its bottom edge on screen counts as read.
     var fraction = Math.min(1, Math.max(0, (window.innerHeight - rect.top) / rect.height));
     readerProgressEl.style.setProperty("--p", fraction.toFixed(3));
-    if (!left) return;
-    var minutesLeft = Math.round((Number(note.dataset.words) * (1 - fraction)) / 150);
-    left.textContent = fraction > 0.02 && minutesLeft >= 1 ? " · " + t(locale, "reader.position.left", { n: minutesLeft }) : "";
   }
 
   window.addEventListener(
@@ -4645,15 +4635,14 @@
     { passive: true }
   );
 
-  // A slow, careful reading pace: the text is dense.
-  function readingMinutes(words) {
-    return Math.max(1, Math.round(words / 150));
-  }
-
-  // How many pages (or chapters) of a tractate are marked as learned; the keys are "tractate|page".
+  // How many dafim (or chapters) of a tractate have something marked as learned; the keys are
+  // "tractate|daf+amud" or "tractate|chapter", so the amud is dropped to count a daf once.
   function learnedIn(tractateHe) {
     var done = readDone();
-    return Object.keys(done).filter(function (key) { return done[key] && key.indexOf(tractateHe + "|") === 0; }).length;
+    var units = Object.keys(done)
+      .filter(function (key) { return done[key] && key.indexOf(tractateHe + "|") === 0; })
+      .map(function (key) { return key.slice(tractateHe.length + 1).replace(/[ab]$/, ""); });
+    return new Set(units).size;
   }
 
   function appendPositionNote(data) {
