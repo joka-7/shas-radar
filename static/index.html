@@ -186,6 +186,12 @@
             <button type="button" data-amud="b" aria-pressed="false" data-i18n="reader.amud.b">ב</button>
           </div>
         </div>
+        <form class="reader-row reader-search" id="reader-search-form" role="search" autocomplete="off">
+          <input class="input" id="reader-search-input" type="search" dir="rtl" required
+            data-i18n-aria-label="reader.searchLabel" aria-label="חיפוש במסכת"
+            data-i18n-placeholder="reader.searchPlaceholder" placeholder="חפשו במסכת זו">
+          <button type="submit" class="copy" data-i18n="reader.searchButton">חיפוש</button>
+        </form>
         <div class="reader-row reader-views">
           <div class="seg" id="reader-viewmode" role="group" data-i18n-aria-label="reader.view" aria-label="תצוגה">
             <button type="button" data-view="vocalized" aria-pressed="true" data-i18n="reader.view.vocalized">עם ניקוד</button>

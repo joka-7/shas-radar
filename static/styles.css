@@ -1578,3 +1578,6 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 .credit-fold { margin-top: .8rem; color: var(--text-faint); font-size: .85rem; }
 .credit-fold summary { cursor: pointer; }
 .credit-fold:not(:has(.attribution)) { display: none; }
+.reader-search { display: flex; gap: .5rem; align-items: stretch; }
+.reader-search .input { flex: 1 1 auto; min-width: 0; }
+.reader-search .copy { margin: 0; }
