@@ -176,6 +176,22 @@
     return node;
   }
 
+  // The credit lines under a page sit behind one "credits" button instead of showing as open text.
+  function creditsFold(className) {
+    var fold = el("details", className);
+    fold.appendChild(el("summary", null, t(locale, "footer.creditsTitle")));
+    return fold;
+  }
+
+  function pageCredits(page) {
+    var fold = page.querySelector(".credit-fold");
+    if (!fold) {
+      fold = creditsFold("credit-fold");
+      page.appendChild(fold);
+    }
+    return fold;
+  }
+
   /*
    * A run of Hebrew/Aramaic text (a citation, the search term itself)
    * embedded inside a page that may currently be laid out left-to-right.
@@ -4187,7 +4203,7 @@
         paragraphs[index].lang = "en";
         paragraphs[index].setAttribute("dir", "ltr");
       });
-      credits.insertBefore(el("p", "attribution", t(locale, "reader.translationCredit", { license: loaded.license || "" })), credits.firstChild);
+      credits.insertBefore(el("p", "attribution", t(locale, "reader.translationCredit", { license: loaded.license || "" })), credits.children[1] || null);
     }).catch(function () { /* the Hebrew stays, as it came with the page */ });
   }
 
@@ -4201,7 +4217,7 @@
       text.appendChild(container);
       return container;
     });
-    var credits = el("div", "reader-credits");
+    var credits = creditsFold("credit-fold reader-credits");
     text.appendChild(credits);
     showEnglishGemara(data, text, credits, request);
     chosenCommentaries().forEach(function (commentary, order) {
@@ -4584,7 +4600,7 @@
 
   function appendCreditAndSefaria(data) {
     if (data.license) {
-      readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.credit", { license: data.license })));
+      (readerPageEl.querySelector(".credit-fold") || readerPageEl).appendChild(el("p", "attribution", t(locale, "reader.credit", { license: data.license })));
     }
     if (/^https:\/\//.test(data.sefariaUrl || "")) {
       var link = el("a", "copy", t(locale, "openInSefaria"));
@@ -4649,7 +4665,7 @@
       notes[mishnah.section].dataset.mishnah = String(mishnah.section);
       text.appendChild(notes[mishnah.section]);
     });
-    var credits = el("div", "reader-credits");
+    var credits = creditsFold("credit-fold reader-credits");
     text.appendChild(credits);
     readerPageEl.appendChild(text);
     markMishnahRange(data, text);
