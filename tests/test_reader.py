@@ -21,6 +21,7 @@ from app.reader import (
 )
 
 BERAKHOT = "ברכות"
+YERUSHALMI_BERAKHOT = "תלמוד ירושלמי ברכות"
 
 
 @pytest.fixture(scope="module")
@@ -213,6 +214,14 @@ class TestChapterText:
         assert page.citation == "משנה ברכות א"
         assert page.sefaria_url == "https://www.sefaria.org/Mishnah_Berakhot.1"
 
+    def test_gives_a_yerushalmi_chapter_by_halakhah_with_its_segments_together(self):
+        page = chapter_text(library, "yerushalmi", YERUSHALMI_BERAKHOT, 1)
+        sections = [section for section, _ in page.mishnayot]
+        assert sections == sorted(set(sections))
+        assert sections[0] == 1
+        assert "\n" in page.mishnayot[0][1]  # a halakhah has several segments
+        assert page.sefaria_url == "https://www.sefaria.org/Jerusalem_Talmud_Berakhot.1"
+
     @pytest.mark.parametrize(
         ("chapter", "previous", "next"),
         [(1, None, 2), (5, 4, 6), (9, 8, None)],  # Berakhot has nine chapters
@@ -242,6 +251,28 @@ class TestChapterNumbers:
         assert chapter_numbers(tractates[MISHNAH_BERAKHOT]) == list(range(1, 10))
         bavli = {t.he: t for t in library.corpus("bavli").tractates}
         assert chapter_numbers(bavli[BERAKHOT]) == []
+
+    def test_lists_the_chapters_of_a_yerushalmi_tractate(self):
+        tractates = {t.he: t for t in library.corpus("yerushalmi").tractates}
+        assert chapter_numbers(tractates[YERUSHALMI_BERAKHOT]) == list(range(1, 10))
+
+
+class TestYerushalmiEndpoint:
+    def test_serves_a_chapter_by_halakhah(self, client):
+        response = client.get(
+            "/api/mishnah",
+            params={"book": "yerushalmi", "tractate": YERUSHALMI_BERAKHOT, "chapter": 1},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["book"]["id"] == "yerushalmi"
+        assert body["mishnayot"][0]["section"] == 1
+        assert "\n" in body["mishnayot"][0]["text"]
+
+    def test_lists_its_tractates_with_their_chapters(self, client):
+        body = client.get("/api/tractates", params={"book": "yerushalmi"}).json()
+        berakhot = next(t for t in body["tractates"] if t["he"] == YERUSHALMI_BERAKHOT)
+        assert berakhot["chapters"] == 9
 
 
 class TestMishnahEndpoint:
