@@ -1586,3 +1586,4 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 .reader-info-seder { margin: .3rem 0; }
 .reader-info-seder summary { cursor: pointer; font-weight: 600; }
 .reader-info-list { margin: .3rem 0 .5rem; padding-inline-start: 1.2rem; color: var(--text-soft); }
+.reader-multiline { white-space: pre-line; }

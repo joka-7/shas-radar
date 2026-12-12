@@ -235,8 +235,8 @@ month names come from the browser's own calendar data, so they need no server.
   `data/yerushalmi-yomi.json` (2022-02-01 to 2030-12-31; Tisha B'Av and the other days the cycle rests are
   `null`) with `python -m scripts.build_yerushalmi_yomi`, which only fetches the days missing from the
   file. Each day names the tractate and daf and gives its stretch of text as `chapter:halakhah:segment`,
-  the shape of this app's Yerushalmi text. The reader has no Yerushalmi page, so the day's button opens
-  that stretch on Sefaria; "learned" is marked in the calendar only.
+  the shape of this app's Yerushalmi text. The day's button opens that halakhah in the reader (on
+  Sefaria where the server has no Yerushalmi); "learned" is marked in the calendar only.
 
 **Shipped with the page.** Both calendars' months for 2021 to 2031 are files served with the page,
 `static/calendar-bavli.json`, `static/calendar-mishnah.json` and `static/calendar-yerushalmi.json`, each
@@ -263,6 +263,8 @@ Under the title of an open page the reader shows a quiet line (`positionNote` in
 In the reader a "search this tractate" box (`#reader-search-form`, shown over a daf, hidden over the Mishnah) runs the ordinary search with the tractate filter set.
 
 An ⓘ button in the reader (`#reader-info`, `renderReaderInfo` in `static/app.js`) opens a dialog with the numbers of what is on screen: the open tractate (seder, pages, words) and Shas as a whole by seder with each tractate's page count, all from `/api/tractates`. A "page" there is a side of a daf, as in the position line.
+
+The reader reads four books: the Bavli by daf, and the Mishnah, the Tosefta and the Jerusalem Talmud by chapter (`GET /api/mishnah?book=`, `chapter_text` in `app/reader.py`). A book picker (`#reader-book`) above the tractate list chooses the book, so the list holds one book's tractates and not all of them; it shows the books the server has (`ENABLED_BOOKS`). A chapter book's tractate names begin with the book's name (`CHAPTER_BOOKS` in `static/app.js`), which is how a position knows its book. In the Yerushalmi a section is a halakhah, whose segments are read together, one to a line. A Yerushalmi Yomi day in the calendar opens at its halakhah in the reader.
 
 ### Saving, recent pages, saved searches and download
 

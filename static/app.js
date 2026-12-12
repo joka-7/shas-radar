@@ -2151,6 +2151,7 @@
   var viewTabs = document.getElementById("view-tabs");
   var readerEl = document.getElementById("reader");
   var readerTractateSelect = document.getElementById("reader-tractate");
+  var readerBookSelect = document.getElementById("reader-book");
   var readerDafSelect = document.getElementById("reader-daf");
   var readerAmudGroup = document.getElementById("reader-amud");
   var readerCommentariesEl = document.getElementById("reader-commentaries");
@@ -2169,7 +2170,8 @@
   // GET /api/tractates for the Bavli, loaded the first time the reader opens
   // (the search filter's list is for whichever book is selected there).
   var readerTractates = null;
-  var readerMishnah = null; // /api/tractates for the Mishnah; none where the server has no Mishnah
+  var readerBookShown = null; // the book whose tractates the picker lists now
+  var readerMishnah = null; // /api/tractates of the chapter books (Mishnah, Tosefta, Yerushalmi), each tractate with its book; none where the server has none
   var readerPosition = null; // {tractate, daf, amud} being shown
   var readerData = null; // the last /api/daf response, kept to redraw on a language switch
   // The mishnayot of a day (Mishna Yomi) within the chapter shown: {tractate, from, to, showAll},
@@ -2194,6 +2196,30 @@
 
   function isMishnahData(data) {
     return !!data && Array.isArray(data.mishnayot);
+  }
+
+  // The books read by chapter. Their tractate names start with the book's name, so the book of a
+  // position is known from its tractate (see /api/tractates).
+  var CHAPTER_BOOKS = [
+    { id: "yerushalmi", prefix: "תלמוד ירושלמי " },
+    { id: "tosefta", prefix: "תוספתא " },
+    { id: "mishnah", prefix: "משנה " },
+  ];
+
+  function chapterBookOf(tractateHe) {
+    var found = CHAPTER_BOOKS.filter(function (book) { return tractateHe.indexOf(book.prefix) === 0; })[0];
+    return found ? found.id : "mishnah";
+  }
+
+  // The book a reader position belongs to: the Bavli, or one of the chapter books.
+  function positionBook(position) {
+    return isMishnahPosition(position) ? chapterBookOf(position.tractate) : READER_BOOK;
+  }
+
+  // A tractate's name without its book's name, for a list that is already of one book.
+  function shortTractateName(name) {
+    var book = CHAPTER_BOOKS.filter(function (item) { return name.indexOf(item.prefix) === 0; })[0];
+    return book ? name.slice(book.prefix.length) : name;
   }
 
   function positionKey(position) {
@@ -2592,7 +2618,7 @@
   function aheadRequestFromApi(position) {
     var mishnah = isMishnahPosition(position);
     var params = mishnah
-      ? new URLSearchParams({ book: "mishnah", tractate: position.tractate, chapter: String(position.chapter) })
+      ? new URLSearchParams({ book: chapterBookOf(position.tractate), tractate: position.tractate, chapter: String(position.chapter) })
       : new URLSearchParams({ book: READER_BOOK, tractate: position.tractate, daf: String(position.daf), amud: position.amud });
     return apiFetch((mishnah ? "/api/mishnah?" : "/api/daf?") + params.toString())
       .then(function (response) { if (!response.ok) throw new Error("page " + response.status); return response.json(); });
@@ -3879,31 +3905,54 @@
     });
   }
 
-  // Grouped by book, then by seder: the Bavli's tractates, then the Mishnah's (where the server
-  // has it). A Mishnah option's value starts with "m:". Relabelled on a language switch.
+  // The books the reader can open: the Bavli, then the chapter books the server has, in the order
+  // of the book list the search uses (/api/books).
+  function readerBookIds() {
+    var ids = [READER_BOOK];
+    ["yerushalmi", "mishnah", "tosefta"].forEach(function (id) {
+      if (readerMishnah && readerMishnah.tractates.some(function (tractate) { return tractate.book === id; })) ids.push(id);
+    });
+    return ids;
+  }
+
+  var READER_BOOK_KEYS = { bavli: "reader.bookBavli", mishnah: "reader.bookMishnah", yerushalmi: "reader.bookYerushalmi", tosefta: "reader.bookTosefta" };
+
+  // One book's tractates, by seder. The list of a chapter book is chosen with the book picker, so
+  // it is not as long as all the books together. A chapter book's option value starts with "m:".
   function populateReaderTractates() {
     readerEl.classList.remove("reader-loading");
     readerTractateSelect.disabled = false;
     readerDafSelect.disabled = false;
+    var ids = readerBookIds();
+    readerBookSelect.textContent = "";
+    ids.forEach(function (id) {
+      var option = document.createElement("option");
+      option.value = id;
+      option.textContent = t(locale, READER_BOOK_KEYS[id]);
+      readerBookSelect.appendChild(option);
+    });
+    readerBookSelect.hidden = ids.length < 2;
+    var book = readerPosition ? positionBook(readerPosition) : READER_BOOK;
+    readerBookSelect.value = book;
     readerTractateSelect.textContent = "";
-    function addBook(list, bookKey, prefix) {
-      var groups = {};
-      list.tractates.forEach(function (tr) {
-        var seder = localizedName(tr.sederHe, tr.sederEn);
-        var label = readerMishnah ? t(locale, bookKey) + " · " + seder : seder;
-        if (!groups[seder]) {
-          groups[seder] = document.createElement("optgroup");
-          groups[seder].label = label;
-          readerTractateSelect.appendChild(groups[seder]);
-        }
-        var option = document.createElement("option");
-        option.value = prefix + tr.he;
-        option.textContent = localizedName(tr.he, tr.en);
-        groups[seder].appendChild(option);
-      });
-    }
-    addBook(readerTractates, "reader.bookBavli", "");
-    if (readerMishnah) addBook(readerMishnah, "reader.bookMishnah", "m:");
+    var tractates = book === READER_BOOK
+      ? readerTractates.tractates
+      : readerMishnah.tractates.filter(function (tractate) { return tractate.book === book; });
+    var prefix = book === READER_BOOK ? "" : "m:";
+    var groups = {};
+    tractates.forEach(function (tr) {
+      var seder = localizedName(tr.sederHe, tr.sederEn);
+      if (!groups[seder]) {
+        groups[seder] = document.createElement("optgroup");
+        groups[seder].label = seder;
+        readerTractateSelect.appendChild(groups[seder]);
+      }
+      var option = document.createElement("option");
+      option.value = prefix + tr.he;
+      option.textContent = book === READER_BOOK ? localizedName(tr.he, tr.en) : shortTractateName(localizedName(tr.he, tr.en));
+      groups[seder].appendChild(option);
+    });
+    readerBookShown = book;
     syncReaderPickers();
   }
 
@@ -3914,6 +3963,10 @@
 
   function syncReaderPickers() {
     if (!readerPosition) return;
+    if (readerBookShown !== null && readerBookShown !== positionBook(readerPosition)) {
+      populateReaderTractates();
+      return;
+    }
     var mishnah = isMishnahPosition(readerPosition);
     var changedBook = readerEl.classList.contains("reader-mishnah") !== mishnah;
     readerEl.classList.toggle("reader-mishnah", mishnah);
@@ -3969,7 +4022,7 @@
   // Bavli, Rashi first. A server that predates the list names only Rashi.
   function readerCommentaryList() {
     var mishnah = isMishnahPosition(readerPosition);
-    var host = bookById(mishnah ? "mishnah" : READER_BOOK);
+    var host = bookById(positionBook(readerPosition));
     if (!host) return readerOfflineList;
     if (Array.isArray(host.commentaries)) return host.commentaries;
     return !mishnah && host.commentary ? [{ id: host.commentary, he: "רש״י", en: "Rashi" }] : [];
@@ -4501,7 +4554,7 @@
         learnedTotal = info.chapters;
         parts.push(t(locale, "reader.position.chapter", { n: data.chapter, total: info.chapters }));
       }
-      parts.push(t(locale, "reader.position.mishnayot", { n: data.mishnayot.length }));
+      parts.push(t(locale, data.book && data.book.id === "yerushalmi" ? "reader.position.halakhot" : "reader.position.mishnayot", { n: data.mishnayot.length }));
     } else {
       words = countWords(Array.isArray(data.plainSegments) ? data.plainSegments.join(" ") : "");
       if (info && info.pageRange) {
@@ -4740,6 +4793,7 @@
       paragraph.dataset.mishnah = String(mishnah.section);
       paragraph.appendChild(el("b", "mishnah-number", (locale === "he" ? mishnah.sectionHe : mishnah.section) + " "));
       paragraph.appendChild(document.createTextNode(mishnah.text));
+      if (mishnah.text.indexOf("\n") !== -1) paragraph.classList.add("reader-multiline");
       text.appendChild(paragraph);
       notes[mishnah.section] = el("div", "reader-notes");
       notes[mishnah.section].dataset.mishnah = String(mishnah.section);
@@ -4808,7 +4862,7 @@
 
     var mishnah = isMishnahPosition(position);
     var params = mishnah
-      ? new URLSearchParams({ book: "mishnah", tractate: position.tractate, chapter: String(position.chapter) })
+      ? new URLSearchParams({ book: chapterBookOf(position.tractate), tractate: position.tractate, chapter: String(position.chapter) })
       : new URLSearchParams({
         book: READER_BOOK,
         tractate: position.tractate,
@@ -4884,14 +4938,19 @@
     if (readerTractates) return Promise.resolve();
     var disarm = armWaking();
     // The Mishnah's list is optional: a server without it just has no Mishnah group.
-    var mishnah = fetchTractates("mishnah").catch(function () { return null; });
+    var chapterLists = CHAPTER_BOOKS.map(function (book) {
+      return fetchTractates(book.id).then(function (list) {
+        return list.tractates.map(function (tractate) { return Object.assign({ book: book.id }, tractate); });
+      }).catch(function () { return []; });
+    });
     return fetchTractates(READER_BOOK)
       .then(function (data) {
         readerTractates = data;
-        return mishnah;
+        return Promise.all(chapterLists);
       })
-      .then(function (list) {
-        readerMishnah = list;
+      .then(function (lists) {
+        var tractates = [].concat.apply([], lists);
+        readerMishnah = tractates.length ? { tractates: tractates } : null;
         disarm();
       }, function (error) {
         disarm();
@@ -4976,6 +5035,18 @@
       showView("search");
       history.pushState(null, "", location.pathname + location.search);
     }
+  });
+
+  // Picking a book opens its first tractate; the tractate list then shows only that book.
+  readerBookSelect.addEventListener("change", function () {
+    var book = readerBookSelect.value;
+    if (book === READER_BOOK) {
+      var first = readerTractates.tractates[0];
+      showReaderPage({ tractate: first.he, daf: first.pageRange.first.daf, amud: first.pageRange.first.amud }, true);
+      return;
+    }
+    var tractate = readerMishnah.tractates.filter(function (item) { return item.book === book; })[0];
+    showReaderPage({ tractate: tractate.he, chapter: 1 }, true);
   });
 
   readerTractateSelect.addEventListener("change", function () {
@@ -5489,7 +5560,7 @@
     document.getElementById("calendar-day-title").textContent = calendarDayLearning(selected) + " — " + when;
     var open = document.getElementById("calendar-day-open");
     open.hidden = calendarBook === "bavli" && !selected.inBavli;
-    open.textContent = t(locale, calendarBook === "yerushalmi" ? "calendar.openSefaria" : "calendar.open");
+    open.textContent = t(locale, "calendar.open");
     var learned = dayIsDone(selected, readDone());
     var mark = document.getElementById("calendar-day-done");
     mark.setAttribute("aria-pressed", learned ? "true" : "false");
@@ -5609,13 +5680,25 @@
     calendarSelected = null;
     showDafyomi();
   });
+  // The Yerushalmi day opens at its halakhah in the reader; where the server has no Yerushalmi,
+  // or the tractate is not in it, the stretch opens on Sefaria.
+  function openYerushalmiDay(day) {
+    var start = /(\d+):(\d+)/.exec(day.ref);
+    var name = CHAPTER_BOOKS[0].prefix + day.tractate.he;
+    var inReader = readerMishnah && readerMishnah.tractates.some(function (tractate) { return tractate.he === name; });
+    if (start && inReader) {
+      openLastRead({ tractate: name, chapter: Number(start[1]), mishnah: Number(start[2]) }, true);
+      return;
+    }
+    var url = httpsUrl(day.sefariaUrl);
+    if (url !== "#") window.open(url, "_blank", "noopener,noreferrer");
+  }
+
   document.getElementById("calendar-day-open").addEventListener("click", function () {
     var day = dafyomiData.days.filter(function (candidate) { return candidate.date === calendarSelected; })[0];
     if (!day) return;
     if (calendarBook === "yerushalmi") {
-      // The Yerushalmi has no page in the reader here: the day's stretch opens on Sefaria.
-      var url = httpsUrl(day.sefariaUrl);
-      if (url !== "#") window.open(url, "_blank", "noopener,noreferrer");
+      openYerushalmiDay(day);
       return;
     }
     openLastRead(
