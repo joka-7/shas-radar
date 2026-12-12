@@ -1575,3 +1575,6 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 .text-lang-switch { display: inline-flex; margin: 0 0 .6rem; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .text-lang-btn { font: 500 .8rem var(--font); padding: .3rem .8rem; background: transparent; color: var(--text-soft); border: 0; cursor: pointer; }
 .text-lang-btn.active { background: var(--accent); color: #fff; }
+.credit-fold { margin-top: .8rem; color: var(--text-faint); font-size: .85rem; }
+.credit-fold summary { cursor: pointer; }
+.credit-fold:not(:has(.attribution)) { display: none; }
