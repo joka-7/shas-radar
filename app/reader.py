@@ -258,8 +258,12 @@ class ChapterPage:
 
 
 def is_chaptered(tractate: Tractate) -> bool:
-    """Whether the tractate is numbered by chapter and section, so it can be read by chapter."""
-    return isinstance(tractate.scheme, ChapterScheme) and tractate.scheme.arity == 2
+    """Whether the tractate is numbered by chapter, so it can be read by chapter.
+
+    Chapter and section (the Mishnah, the Tosefta), or chapter, halakhah and segment
+    (the Yerushalmi, whose segments of one halakhah are read together).
+    """
+    return isinstance(tractate.scheme, ChapterScheme) and tractate.scheme.arity in (2, 3)
 
 
 def chapter_numbers(tractate: Tractate) -> list[int]:
@@ -303,7 +307,10 @@ def chapter_text(library: BookLibrary, book_id: str, tractate_he: str, chapter: 
     chapters = chapter_numbers(tractate)
     if chapter not in chapters:
         raise PageNotFoundError(f"{tractate.he} {chapter}")
-    mishnayot = [(ref[1], segment.text) for ref, segment in tractate.segments_under((chapter,))]
+    sections: dict[int, list[str]] = {}
+    for ref, segment in tractate.segments_under((chapter,)):
+        sections.setdefault(ref[1], []).append(segment.text)
+    mishnayot = [(section, "\n".join(parts)) for section, parts in sections.items()]
     index = chapters.index(chapter)
     return ChapterPage(
         book=book,

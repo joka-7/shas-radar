@@ -1581,3 +1581,4 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 .reader-search { display: flex; gap: .5rem; align-items: stretch; }
 .reader-search .input { flex: 1 1 auto; min-width: 0; }
 .reader-search .copy { margin: 0; }
+.reader-multiline { white-space: pre-line; }
