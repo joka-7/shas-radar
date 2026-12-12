@@ -235,8 +235,8 @@ month names come from the browser's own calendar data, so they need no server.
   `data/yerushalmi-yomi.json` (2022-02-01 to 2030-12-31; Tisha B'Av and the other days the cycle rests are
   `null`) with `python -m scripts.build_yerushalmi_yomi`, which only fetches the days missing from the
   file. Each day names the tractate and daf and gives its stretch of text as `chapter:halakhah:segment`,
-  the shape of this app's Yerushalmi text. The reader has no Yerushalmi page, so the day's button opens
-  that stretch on Sefaria; "learned" is marked in the calendar only.
+  the shape of this app's Yerushalmi text. The day's button opens that halakhah in the reader (on
+  Sefaria where the server has no Yerushalmi); "learned" is marked in the calendar only.
 
 **Shipped with the page.** Both calendars' months for 2021 to 2031 are files served with the page,
 `static/calendar-bavli.json`, `static/calendar-mishnah.json` and `static/calendar-yerushalmi.json`, each
@@ -261,6 +261,8 @@ server sleeps.
 Under the title of an open page the reader shows a quiet line (`positionNote` in `static/app.js`, `.reader-position`): for a daf, "Page n of N · p% · W words" (the page's place among the tractate's pages from `/api/tractates`' `pageRange`, and the words of `plainSegments`); for a chapter of the Mishnah, "Chapter n of N · M mishnayot · W words". The line also gives a reading time (words / 150 a minute) and, once any page of the tractate is marked learned, "n of N learned". The "הצג מספרים" checkbox in the settings (`shas-radar:show-numbers`, off by default) shows it. Without the tractate list (a saved copy opened offline before it loaded) only the words show. Outside Hebrew the header title is set smaller (`html:not([lang="he"]) .title`) so it keeps clear of the buttons on both sides. The line also shows a learning streak ("n-day streak", from the dates of the learned marks, once it is two days or more) and, while scrolling, the reading time left (`updateReaderProgress`); a thin bar at the top of the screen (`.reader-progress`) shows how far down the page the visitor has come. Both follow the same checkbox.
 
 In the reader a "search this tractate" box (`#reader-search-form`, shown over a daf, hidden over the Mishnah) runs the ordinary search with the tractate filter set.
+
+The reader reads four books: the Bavli by daf, and the Mishnah, the Tosefta and the Jerusalem Talmud by chapter (`GET /api/mishnah?book=`, `chapter_text` in `app/reader.py`). A book picker (`#reader-book`) above the tractate list chooses the book, so the list holds one book's tractates and not all of them; it shows the books the server has (`ENABLED_BOOKS`). A chapter book's tractate names begin with the book's name (`CHAPTER_BOOKS` in `static/app.js`), which is how a position knows its book. In the Yerushalmi a section is a halakhah, whose segments are read together, one to a line. A Yerushalmi Yomi day in the calendar opens at its halakhah in the reader.
 
 ### Saving, recent pages, saved searches and download
 
