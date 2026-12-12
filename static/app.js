@@ -3726,6 +3726,66 @@
     return page.daf * 2 + (page.amud === "b" ? 1 : 0);
   }
 
+  // What is on screen, in numbers: the open page and its tractate, then Shas as a whole by seder.
+  // Everything comes from /api/tractates, which the reader already holds.
+  var readerInfoDialog = document.getElementById("reader-info-dialog");
+  var readerInfoBody = document.getElementById("reader-info-body");
+
+  function tractatePages(info) {
+    return info.pageRange ? pageNumber(info.pageRange.last) - pageNumber(info.pageRange.first) + 1 : 0;
+  }
+
+  function infoLine(label, value) {
+    var line = el("p", "reader-info-line");
+    line.appendChild(el("strong", null, label + ": "));
+    line.appendChild(document.createTextNode(value));
+    return line;
+  }
+
+  function renderReaderInfo() {
+    readerInfoBody.textContent = "";
+    var info = readerData ? readerTractateInfo(readerData.tractate.he) : null;
+    if (info) {
+      readerInfoBody.appendChild(el("h3", null, localizedName(info.he, info.en)));
+      readerInfoBody.appendChild(infoLine(t(locale, "info.seder"), localizedName(info.sederHe, info.sederEn)));
+      if (info.chapters) readerInfoBody.appendChild(infoLine(t(locale, "info.chapters"), String(info.chapters)));
+      else readerInfoBody.appendChild(infoLine(t(locale, "info.pages"), String(tractatePages(info))));
+      readerInfoBody.appendChild(infoLine(t(locale, "info.words"), info.words.toLocaleString(locale)));
+    }
+    if (!readerTractates) return;
+    readerInfoBody.appendChild(el("h3", null, t(locale, "info.shas")));
+    var tractates = readerTractates.tractates.filter(function (item) { return !item.chapters; });
+    var pages = tractates.reduce(function (sum, item) { return sum + tractatePages(item); }, 0);
+    var words = tractates.reduce(function (sum, item) { return sum + item.words; }, 0);
+    readerInfoBody.appendChild(el("p", "reader-info-line", t(locale, "info.shasTotal", {
+      tractates: tractates.length, pages: pages.toLocaleString(locale), words: words.toLocaleString(locale),
+    })));
+    var seders = [];
+    tractates.forEach(function (item) {
+      var last = seders[seders.length - 1];
+      if (!last || last.he !== item.sederHe) {
+        last = { he: item.sederHe, en: item.sederEn, items: [] };
+        seders.push(last);
+      }
+      last.items.push(item);
+    });
+    seders.forEach(function (seder) {
+      var group = el("details", "reader-info-seder");
+      group.appendChild(el("summary", null, localizedName(seder.he, seder.en) + " · " + seder.items.length));
+      var list = el("ul", "reader-info-list");
+      seder.items.forEach(function (item) {
+        list.appendChild(el("li", null, localizedName(item.he, item.en) + " — " + t(locale, "info.pagesCount", { n: tractatePages(item) })));
+      });
+      group.appendChild(list);
+      readerInfoBody.appendChild(group);
+    });
+  }
+
+  document.getElementById("reader-info").addEventListener("click", function () {
+    renderReaderInfo();
+    readerInfoDialog.showModal();
+  });
+
   var GEMATRIA = [
     [400, "ת"], [300, "ש"], [200, "ר"], [100, "ק"], [90, "צ"], [80, "פ"], [70, "ע"], [60, "ס"],
     [50, "נ"], [40, "מ"], [30, "ל"], [20, "כ"], [10, "י"], [9, "ט"], [8, "ח"], [7, "ז"], [6, "ו"],
@@ -4587,11 +4647,13 @@
   var STUDY_LINKS = {
     mishnah: [
       ["sefariaApp", "https://www.sefaria.org/app"],
+      ["hebrewBooks", "https://hebrewbooks.org"],
       ["kehati", "https://play.google.com/store/apps/details?id=com.nocker.kehati"],
       ["steinsaltzStudy", "https://play.google.com/store/apps/details?id=app.steinsaltz.study"],
     ],
     bavli: [
       ["sefariaApp", "https://www.sefaria.org/app"],
+      ["hebrewBooks", "https://hebrewbooks.org"],
       ["dafYomiApp", "https://play.google.com/store/apps/details?id=com.mogy.dafyomi"],
       ["dafYomiSite", "https://daf-yomi.com/dafYomi.aspx"],
     ],

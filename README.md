@@ -262,6 +262,8 @@ Under the title of an open page the reader shows a quiet line (`positionNote` in
 
 In the reader a "search this tractate" box (`#reader-search-form`, shown over a daf, hidden over the Mishnah) runs the ordinary search with the tractate filter set.
 
+An ⓘ button in the reader (`#reader-info`, `renderReaderInfo` in `static/app.js`) opens a dialog with the numbers of what is on screen: the open tractate (seder, pages, words) and Shas as a whole by seder with each tractate's page count, all from `/api/tractates`. A "page" there is a side of a daf, as in the position line.
+
 ### Saving, recent pages, saved searches and download
 
 The Read tab's card has three icon buttons in its header, beside the page's title
