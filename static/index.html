@@ -189,9 +189,14 @@
         </div>
         <form class="reader-row reader-search" id="reader-search-form" role="search" autocomplete="off">
           <input class="input" id="reader-search-input" type="search" dir="rtl" required
-            data-i18n-aria-label="reader.searchLabel" aria-label="חיפוש במסכת"
-            data-i18n-placeholder="reader.searchPlaceholder" placeholder="חפשו במסכת זו">
+            data-i18n-aria-label="reader.searchLabel" aria-label="חיפוש">
           <button type="submit" class="copy" data-i18n="reader.searchButton">חיפוש</button>
+          <div class="seg reader-search-scope" id="reader-search-scope" role="group" data-i18n-aria-label="reader.search.scope" aria-label="היקף החיפוש">
+            <button type="button" data-scope="page" aria-pressed="true" data-i18n="reader.search.scope.page">בעמוד</button>
+            <button type="button" data-scope="daf" aria-pressed="false" data-i18n="reader.search.scope.daf">בדף</button>
+            <button type="button" data-scope="tractate" aria-pressed="false" data-i18n="reader.search.scope.tractate">במסכת</button>
+          </div>
+          <p class="reader-find-status" id="reader-find-status" role="status" hidden></p>
         </form>
         <div class="reader-row reader-views">
           <div class="seg" id="reader-viewmode" role="group" data-i18n-aria-label="reader.view" aria-label="תצוגה">
