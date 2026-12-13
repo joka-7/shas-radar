@@ -1587,3 +1587,21 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 .reader-info-seder summary { cursor: pointer; font-weight: 600; }
 .reader-info-list { margin: .3rem 0 .5rem; padding-inline-start: 1.2rem; color: var(--text-soft); }
 .reader-multiline { white-space: pre-line; }
+
+/* On a phone the title gets its own line and the icons sit under it, so a long name is never squeezed. */
+@media (max-width: 560px) {
+  .reader-head { gap: .35rem; }
+  .reader-citation { font-size: 1rem; overflow-wrap: anywhere; }
+  .reader-icons:not([hidden]) { gap: .2rem; }
+  .reader-icons .ibtn { width: 34px; height: 34px; }
+}
+
+/* Book, tractate, daf and side stay in one row on a phone too: the tractate takes what is left, the
+   daf and the side buttons are small. */
+.reader-book { flex: 0 0 auto; }
+@media (max-width: 560px) {
+  .reader-controls .reader-row:has(.reader-tractate) { gap: .3rem; }
+  .reader-controls .reader-row:has(.reader-tractate) .select { padding-inline: .4rem; font-size: .9rem; }
+  .reader-controls .reader-row:has(.reader-tractate) .reader-daf { flex: 0 0 3.6rem; }
+  .reader-amud button { flex: 0 0 2rem; }
+}
