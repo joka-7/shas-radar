@@ -399,6 +399,8 @@ reported as its own result group — up to 5 at once. There's no letter-matching
 custom here the way פסוק לשם has for Tanakh verses; the Talmud has no
 equivalent tradition, so this is a plain concordance/KWIC search.
 
+Tapping a word in a result's text (`searchTappedWord` in `static/app.js`) searches for that word as printed, with its niqqud and without its cantillation, the same as in the Tanakh app.
+
 **Proximity** (bonus, `/api/proximity`) — two words occurring within N tokens
 of each other, either order, same tractate.
 
