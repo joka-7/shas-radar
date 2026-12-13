@@ -255,6 +255,30 @@ class TestMultiQuery:
         filtered = search(corpus, [query], tractate_filter="ברכות")["groups"][0]["total"]
         assert 0 < filtered < unfiltered
 
+    def test_a_seder_filter_covers_all_its_tractates(self, corpus):
+        query = Query.parse("אביי")
+        single = search(corpus, [query], tractate_filter="בבא קמא")["groups"][0]["total"]
+        seder = search(corpus, [query], tractate_filter="סדר נזיקין")["groups"][0]
+        unfiltered = search(corpus, [query])["groups"][0]["total"]
+        assert single < seder["total"] < unfiltered
+        assert {r["seder"]["he"] for r in seder["results"]} == {"סדר נזיקין"}
+
+
+class TestCorpusTractatesInScope:
+    @pytest.mark.parametrize(
+        ("name", "first", "count"),
+        [
+            ("ברכות", "ברכות", 1),
+            ("סדר זרעים", "ברכות", 1),
+            ("סדר מועד", "שבת", 11),
+            ("סדר אין", None, 0),
+            ("אין", None, 0),
+        ],
+    )
+    def test_gives_the_tractate_or_all_of_a_seder_in_book_order(self, corpus, name, first, count):
+        found = corpus.tractates_in_scope(name)
+        assert (found[0].he if found else None, len(found)) == (first, count)
+
 
 class TestApi:
     def test_health(self, client):
