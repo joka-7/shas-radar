@@ -82,7 +82,7 @@ class TestEnglishSearchIndex:
         assert hits == [EnglishHit("Berakhot", 2, 0, 2)]
 
     def test_can_be_limited_to_one_tractate(self, index):
-        total, hits = index.search(("love",), "Shabbat", 10, 0)
+        total, hits = index.search(("love",), ["Shabbat"], 10, 0)
         assert (total, [hit.tractate_en for hit in hits]) == (1, ["Shabbat"])
 
     @pytest.mark.parametrize("words", [(), ("nothing", "like", "this")])
@@ -165,6 +165,17 @@ class TestEnglishSearchEndpoint:
         assert len(body["groups"]) == 2
         for group in body["groups"]:
             assert {r["tractate"]["en"] for r in group["results"]} <= {"Berakhot"}
+
+    def test_a_seder_covers_all_its_tractates(self, client):
+        def group(name):
+            return client.get(
+                "/api/search", params={"q": "Shabbat", "lang": "en", "tractate": name, "limit": 50}
+            ).json()["groups"][0]
+
+        moed = group("סדר מועד")
+        assert moed["total"] > group("שבת")["total"] > 0
+        assert {r["seder"]["he"] for r in moed["results"]} == {"סדר מועד"}
+        assert group("סדר אין")["total"] == 0
 
     def test_finds_nothing_in_a_book_without_a_translation(self, client):
         body = client.get(

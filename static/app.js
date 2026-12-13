@@ -3056,23 +3056,27 @@
     appendLimited(panel, rows, "notes", renderSavedList);
   }
 
-  // Searching from the reader, in three reaches: this page (the amud, or the chapter), the whole daf
-  // (both amudim; the other one is only counted, with a button to go there) and the whole tractate,
-  // which runs the ordinary search with the tractate filter set. The first two look in the text on
-  // screen, ignoring niqqud and cantillation, and mark every match. A match stays within one text node.
+  // Searching from the reader, in three reaches picked on the button beside the box: this page (the
+  // amud, or the chapter), the whole daf (both amudim; the other one is only counted, with a button
+  // to go there) and the whole tractate, which runs the ordinary search with the tractate filter set.
+  // The first two look in the text on screen and mark every match; a match stays within one text node.
   var readerSearchForm = document.getElementById("reader-search-form");
   var readerSearchInput = document.getElementById("reader-search-input");
-  var readerSearchScope = document.getElementById("reader-search-scope");
+  var readerScopeButton = document.getElementById("reader-scope-button");
+  var readerScopeMenu = document.getElementById("reader-scope-menu");
   var readerFindStatus = document.getElementById("reader-find-status");
-  var findScope = "page"; // "page", "daf" or "tractate"
-  var findState = { query: "", hits: [], index: -1 };
+  var readerFindCount = document.getElementById("reader-find-count");
+  var readerFindPrev = document.getElementById("reader-find-prev");
+  var readerFindNext = document.getElementById("reader-find-next");
+  var findScope = "page";
+  var findState = { query: "", hits: [], index: -1, anchor: null };
   var pendingFind = ""; // a query to run again once the page it was sent to has drawn
 
   function foldMarks(text) {
     var folded = "";
     var map = [];
     for (var i = 0; i < text.length; i += 1) {
-      if (/[\u0591-\u05C7]/.test(text[i])) continue;
+      if (/[֑-ׇ]/.test(text[i])) continue;
       folded += text[i].toLowerCase();
       map.push(i);
     }
@@ -3085,7 +3089,8 @@
       parent.replaceChild(document.createTextNode(mark.textContent), mark);
       parent.normalize();
     });
-    findState = { query: "", hits: [], index: -1 };
+    findState = { query: "", hits: [], index: -1, anchor: null };
+    showFindControls();
   }
 
   function markMatches(query) {
@@ -3108,7 +3113,7 @@
       starts.reverse().forEach(function (at) {
         var from = seen.map[at];
         var to = seen.map[at + needle.length - 1] + 1;
-        while (to < node.data.length && /[\u0591-\u05C7]/.test(node.data[to])) to += 1;
+        while (to < node.data.length && /[֑-ׇ]/.test(node.data[to])) to += 1;
         var range = document.createRange();
         range.setStart(node, from);
         range.setEnd(node, to);
@@ -3122,15 +3127,13 @@
     return hits;
   }
 
-  function countMatches(segments, query) {
-    var needle = foldMarks(query).folded.trim();
-    if (!needle) return 0;
-    return segments.reduce(function (sum, text) {
-      var folded = foldMarks(text).folded;
-      var count = 0;
-      for (var at = folded.indexOf(needle); at !== -1; at = folded.indexOf(needle, at + needle.length)) count += 1;
-      return sum + count;
-    }, 0);
+  // The count and the two arrows sit inside the search box, and only once a search has found something.
+  function showFindControls() {
+    var found = findState.hits.length > 0;
+    readerFindCount.hidden = !found;
+    readerFindPrev.hidden = !found;
+    readerFindNext.hidden = !found;
+    readerFindCount.textContent = found ? (findState.index + 1) + "/" + findState.hits.length : "";
   }
 
   function showFindStatus(text, action) {
@@ -3153,20 +3156,102 @@
     var mark = hits[findState.index];
     mark.classList.add("current");
     mark.scrollIntoView({ block: "center" });
+    showFindControls();
+  }
+
+  // Finds a word or a phrase in the text on screen, ignoring niqqud and cantillation; the same query
+  // again steps to the next match.
+  function findOnScreen(query) {
+    if (findState.query === query && findState.hits.length && findState.anchor === readerData) {
+      stepToHit(1);
+      return;
+    }
+    var hits = markMatches(query);
+    findState = { query: query, hits: hits, index: -1, anchor: readerData };
+    showFindStatus(hits.length ? "" : t(locale, "reader.find.none"));
+    stepToHit(1);
+    showFindControls();
+  }
+
+  // A page turned or redrawn: the marks went with the old text, so what was said about them goes too.
+  new MutationObserver(function () {
+    if (findState.anchor !== readerData) {
+      findState = { query: "", hits: [], index: -1, anchor: null };
+      showFindControls();
+      showFindStatus("");
+    }
+  }).observe(readerPageEl, { childList: true });
+
+  readerFindPrev.addEventListener("click", function () { stepToHit(-1); });
+  readerFindNext.addEventListener("click", function () { stepToHit(1); });
+
+  // The reach of the search is chosen from a small menu on the button beside the box.
+  function setFindScope(scope) {
+    findScope = scope;
+    clearFindMarks();
+    showFindStatus("");
+    syncReaderSearch();
+  }
+
+  function closeScopeMenu() {
+    readerScopeMenu.hidden = true;
+    readerScopeButton.setAttribute("aria-expanded", "false");
+  }
+
+  readerScopeButton.addEventListener("click", function () {
+    var open = readerScopeMenu.hidden;
+    readerScopeMenu.hidden = !open;
+    readerScopeButton.setAttribute("aria-expanded", String(open));
+  });
+  Array.prototype.forEach.call(readerScopeMenu.querySelectorAll("[data-scope]"), function (item) {
+    item.addEventListener("click", function () {
+      closeScopeMenu();
+      setFindScope(item.dataset.scope);
+    });
+  });
+  document.addEventListener("click", function (event) {
+    if (!readerScopeMenu.hidden && !event.target.closest(".reader-scope")) closeScopeMenu();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !readerScopeMenu.hidden) {
+      closeScopeMenu();
+      readerScopeButton.focus();
+    }
+  });
+
+  function syncScopeMenu(hiddenScopes) {
+    Array.prototype.forEach.call(readerScopeMenu.querySelectorAll("[data-scope]"), function (item) {
+      item.hidden = hiddenScopes.indexOf(item.dataset.scope) !== -1;
+      item.setAttribute("aria-selected", String(item.dataset.scope === findScope));
+    });
+    document.getElementById("reader-scope-label").textContent = t(locale, "reader.search.scope." + findScope);
+    readerSearchInput.placeholder = t(locale, "reader.search.placeholder." + findScope);
   }
 
   function otherAmud(data) {
     return { tractate: data.tractate.he, daf: data.daf, amud: data.amud === "a" ? "b" : "a" };
   }
 
-  function findInDaf(query, data, base) {
+  function countMatches(segments, query) {
+    var needle = foldMarks(query).folded.trim();
+    if (!needle) return 0;
+    return segments.reduce(function (sum, text) {
+      var folded = foldMarks(text).folded;
+      var count = 0;
+      for (var at = folded.indexOf(needle); at !== -1; at = folded.indexOf(needle, at + needle.length)) count += 1;
+      return sum + count;
+    }, 0);
+  }
+
+  function findInDaf(query, data) {
     var other = otherAmud(data);
     return aheadRequest(other)
       .then(function (page) {
         var count = countMatches(page.plainSegments || [], query);
         if (!count) return;
         var side = t(locale, "reader.amud." + other.amud);
-        showFindStatus(base + " " + t(locale, "reader.find.other", { side: side, n: count }), {
+        var base = readerFindStatus.textContent;
+        showFindStatus((base ? base + " " : "") + t(locale, "reader.find.other", { side: side, n: count }), {
           label: t(locale, "reader.find.go", { side: side }),
           run: function () {
             pendingFind = query;
@@ -3179,22 +3264,12 @@
       });
   }
 
-  function findOnScreen(query, scope) {
-    var hits = markMatches(query);
-    findState = { query: query, hits: hits, index: -1 };
-    var base = t(locale, hits.length ? "reader.find.found" : scope === "daf" ? "reader.find.noneHere" : "reader.find.none", { n: hits.length });
-    showFindStatus(base);
-    if (hits.length) stepToHit(1);
-    if (scope === "daf" && readerData && !isMishnahData(readerData)) return findInDaf(query, readerData, base);
-    return Promise.resolve();
-  }
-
   function applyPendingFind() {
     if (!pendingFind) return;
     var query = pendingFind;
     pendingFind = "";
     readerSearchInput.value = query;
-    findOnScreen(query, "page");
+    findOnScreen(query);
   }
 
   readerSearchForm.addEventListener("submit", function (event) {
@@ -3207,36 +3282,16 @@
       runSearch(query);
       return;
     }
-    if (findState.query === query && findState.hits.length) {
-      stepToHit(1);
-      return;
-    }
-    findOnScreen(query, findScope);
-  });
-
-  Array.prototype.forEach.call(readerSearchScope.querySelectorAll("button"), function (button) {
-    button.addEventListener("click", function () {
-      findScope = button.dataset.scope;
-      syncReaderSearch();
-    });
+    findOnScreen(query);
+    if (findScope === "daf" && !isMishnahData(readerData)) findInDaf(query, readerData);
   });
 
   function syncReaderSearch() {
     readerSearchForm.hidden = !readerData;
+    // A chapter has no second side, and the tractate search is the Bavli's alone.
     var chaptered = !!readerData && isMishnahData(readerData);
-    // A chapter has no second side and the tractate search is the Bavli's alone.
-    Array.prototype.forEach.call(readerSearchScope.querySelectorAll("button"), function (button) {
-      button.hidden = chaptered && button.dataset.scope !== "page";
-    });
     if (chaptered) findScope = "page";
-    Array.prototype.forEach.call(readerSearchScope.querySelectorAll("button"), function (button) {
-      button.setAttribute("aria-pressed", String(button.dataset.scope === findScope));
-    });
-    readerSearchInput.placeholder = t(locale, "reader.search.placeholder." + findScope);
-    if (findScope === "tractate") {
-      clearFindMarks();
-      showFindStatus("");
-    }
+    syncScopeMenu(chaptered ? ["daf", "tractate"] : []);
   }
 
   function syncSaveButton() {
@@ -5046,7 +5101,6 @@
         rememberRecent(data);
         syncSaveButton();
         if (pendingFind) applyPendingFind();
-        else showFindStatus("");
         readerEl.scrollIntoView({ block: "start" });
       })
       .catch(function (error) {
@@ -5934,6 +5988,14 @@
     order.forEach(function (seder) {
       var group = document.createElement("optgroup");
       group.label = seder;
+      // The whole seder first (the Bavli only: another book's tractates are searched one at a time).
+      // Its value is the seder's Hebrew name, which the search takes as a scope.
+      if (!selectedBook || selectedBook === bookDefault) {
+        var whole = document.createElement("option");
+        whole.value = bySeder[seder][0].sederHe;
+        whole.textContent = t(locale, "tractate.wholeSeder", { seder: seder });
+        group.appendChild(whole);
+      }
       bySeder[seder].forEach(function (tr) {
         var option = document.createElement("option");
         option.value = tr.he;

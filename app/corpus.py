@@ -321,6 +321,17 @@ class Corpus:
     def tractate_by_name(self, name_he: str) -> Tractate | None:
         return next((t for t in self.tractates if t.he == name_he), None)
 
+    def tractates_in_scope(self, name_he: str) -> list[Tractate]:
+        """The tractate called ``name_he``, or all of a seder's tractates when it names a seder.
+
+        Args:
+            name_he: A tractate's Hebrew name, or a seder's (e.g. ``"סדר זרעים"``).
+
+        Returns:
+            The tractates it covers, in book order; empty if it names neither.
+        """
+        return [t for t in self.tractates if name_he in (t.he, t.seder_he)]
+
     def tractate_by_en(self, name_en: str) -> Tractate | None:
         return next((t for t in self.tractates if t.en == name_en), None)
 
