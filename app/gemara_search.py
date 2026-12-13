@@ -17,7 +17,7 @@ import sqlite3
 import tempfile
 import threading
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -151,14 +151,14 @@ class EnglishSearchIndex:
         return segments[hit.index] if hit.index < len(segments) else None
 
     def search(
-        self, words: tuple[str, ...], tractate_en: str | None, limit: int, offset: int
+        self, words: tuple[str, ...], tractates_en: Sequence[str] | None, limit: int, offset: int
     ) -> tuple[int, list[EnglishHit]]:
         """The paragraphs that hold ``words`` as a phrase, in reading order.
 
         Args:
             words: The query's words, from :func:`query_words`; a word matches its other
                 forms too ("love" finds "loves").
-            tractate_en: Only this tractate's English name, or ``None`` for all.
+            tractates_en: Only these tractates' English names, or ``None`` for all.
             limit: How many hits to return.
             offset: How many hits to skip first.
 
@@ -171,10 +171,11 @@ class EnglishSearchIndex:
         if not words or not self.available:
             return 0, []
         self._ensure()
-        where = "fts MATCH ?" + (" AND para.tractate = ?" if tractate_en else "")
+        where = "fts MATCH ?"
         args: list[object] = [_match_expression(words)]
-        if tractate_en:
-            args.append(tractate_en)
+        if tractates_en:
+            where += f" AND para.tractate IN ({', '.join('?' * len(tractates_en))})"
+            args.extend(tractates_en)
         join = "FROM fts JOIN para ON para.id = fts.rowid"
         try:
             with sqlite3.connect(f"file:{self._path}?mode=ro", uri=True) as db:
@@ -251,17 +252,18 @@ def english_group(
         before: Words of context before the match.
         after: Words of context after it.
         limit: Results to return.
-        tractate_he: Only this tractate (Hebrew name), or ``None``.
+        tractate_he: Only this tractate (Hebrew name) or this seder's tractates (e.g.
+            ``"סדר זרעים"``), or ``None``.
         offset: Results to skip first.
 
     Raises:
         EnglishSearchError: If the index cannot be built or read.
     """
     words = query_words(raw)
-    scope = corpus.tractate_by_name(tractate_he) if tractate_he else None
-    if tractate_he and scope is None:
+    scope = corpus.tractates_in_scope(tractate_he) if tractate_he else None
+    if tractate_he and not scope:
         return empty_group(raw)
-    total, hits = index.search(words, scope.en if scope else None, limit, offset)
+    total, hits = index.search(words, [tr.en for tr in scope] if scope else None, limit, offset)
     results = []
     for hit in hits:
         tractate = corpus.tractate_by_en(hit.tractate_en)

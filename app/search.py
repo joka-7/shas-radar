@@ -283,7 +283,8 @@ def search_one(
         )
 
     if tractate_filter:
-        matches = [m for m in matches if m.tractate.he == tractate_filter]
+        # A tractate's Hebrew name, or a seder's ("סדר זרעים") for all of its tractates.
+        matches = [m for m in matches if tractate_filter in (m.tractate.he, m.tractate.seder_he)]
 
     # Exact matches first, then attached-prefix forms; stable within each tier
     # so results read in a consistent order across repeated searches.

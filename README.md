@@ -260,7 +260,7 @@ server sleeps.
 
 Under the title of an open page the reader shows a quiet line (`positionNote` in `static/app.js`, `.reader-position`): for a daf, "Daf n of N · p% · W words" (the daf's place among the tractate's dafim, and the percentage by side of a daf, both from `/api/tractates`' `pageRange`; the words of `plainSegments`); for a chapter of the Mishnah, "Chapter n of N · M mishnayot · W words". Once any daf of the tractate is marked learned, the line also gives "n of N learned" (a daf counts once whichever side was marked). The "הצג מספרים" checkbox in the settings (`shas-radar:show-numbers`, off by default) shows it. Without the tractate list (a saved copy opened offline before it loaded) only the words show. Outside Hebrew the header title is set smaller (`html:not([lang="he"]) .title`) so it keeps clear of the buttons on both sides. The line also shows a learning streak ("n-day streak", from the dates of the learned marks, once it is two days or more); a thin bar at the top of the screen (`.reader-progress`) shows how far down the page the visitor has come. It follows the same checkbox.
 
-In the reader a "search this tractate" box (`#reader-search-form`, shown over a daf, hidden over the Mishnah) runs the ordinary search with the tractate filter set.
+In the reader a search box (`#reader-search-form`) has three reaches, chosen on the button beside it (`#reader-scope-button`, a small menu): "this side" and "this daf" look in the text on screen, ignoring niqqud and cantillation, mark every match and step through them with Enter (a count and two arrows appear inside the box once a search has found something; for the daf, the other amud is only counted, with a button that opens it and marks the matches there; a match inside one text node only); "tractate" runs the ordinary search with the tractate filter set. Over a chapter of the Mishnah, Yerushalmi or Tosefta only the first reach is offered.
 
 An ⓘ button in the reader (`#reader-info`, `renderReaderInfo` in `static/app.js`) opens a dialog with the numbers of what is on screen: the open tractate (seder, dafim, words) and Shas as a whole by seder with each tractate's count of dafim, all from `/api/tractates`.
 
@@ -618,7 +618,7 @@ Hebrew/English. There's no separate set of French tractate names to source,
 so the French UI falls back to the English name (`localizedName()` in
 `static/app.js`) rather than leave just that one label in Hebrew. The tractate filter's `<option>` *value* is always the Hebrew name
 regardless of locale, since that's what the API filters on — only the
-displayed label changes.
+displayed label changes. Each seder also has an "all of seder …" option at the head of its group of the Bavli's list, whose value is the seder's Hebrew name (e.g. `סדר נזיקין`): `/api/search`'s `tractate` takes a tractate's name or a seder's (`Corpus.tractates_in_scope`), in Hebrew and in English search alike.
 
 Switching language re-renders the current results from the last response
 already in hand, with no new request to the server — the same as פסוק לשם.
