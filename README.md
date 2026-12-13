@@ -605,6 +605,10 @@ LTR for English/French.
 - A "waking the server" notice if a request is still pending after 2.5s
   (`armWaking`/`disarmWaking` in `static/app.js`) — see **Deploying** below.
 
+### Appearance
+
+The settings dialog has a light / dark / device choice (`#theme-switch`; the device's own is the default). The choice is kept in `localStorage` (key `shas-radar:theme`, set in `static/theme.js`, loaded in the `<head>` right after the stylesheet so the page is drawn once). The stylesheet's dark colours are `@media (prefers-color-scheme: dark)` rules: `theme.js` makes them always apply or never apply, and sets `color-scheme` for the browser's own controls and the `theme-color` meta tags; with no choice it touches nothing.
+
 ### Language
 
 Two things never translate, on purpose, the same as in פסוק לשם: **the
