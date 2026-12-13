@@ -260,7 +260,7 @@ server sleeps.
 
 Under the title of an open page the reader shows a quiet line (`positionNote` in `static/app.js`, `.reader-position`): for a daf, "Daf n of N · p% · W words" (the daf's place among the tractate's dafim, and the percentage by side of a daf, both from `/api/tractates`' `pageRange`; the words of `plainSegments`); for a chapter of the Mishnah, "Chapter n of N · M mishnayot · W words". Once any daf of the tractate is marked learned, the line also gives "n of N learned" (a daf counts once whichever side was marked). The "הצג מספרים" checkbox in the settings (`shas-radar:show-numbers`, off by default) shows it. Without the tractate list (a saved copy opened offline before it loaded) only the words show. Outside Hebrew the header title is set smaller (`html:not([lang="he"]) .title`) so it keeps clear of the buttons on both sides. The line also shows a learning streak ("n-day streak", from the dates of the learned marks, once it is two days or more); a thin bar at the top of the screen (`.reader-progress`) shows how far down the page the visitor has come. It follows the same checkbox.
 
-In the reader a search box (`#reader-search-form`) has three reaches, chosen on the button beside it (`#reader-scope-button`, a small menu): "this side" and "this daf" look in the text on screen, ignoring niqqud and cantillation, mark every match and step through them with Enter (a count and two arrows appear inside the box once a search has found something; for the daf, the other amud is only counted, with a button that opens it and marks the matches there; a match inside one text node only); "tractate" runs the ordinary search with the tractate filter set. Over a chapter of the Mishnah, Yerushalmi or Tosefta only the first reach is offered.
+In the reader a search box (`#reader-search-form`) has three reaches, chosen on the button beside it (`#reader-scope-button`, a small menu): "this side" and "this daf" look in the text on screen, ignoring niqqud and cantillation, mark every match and step through them with Enter (a count and two arrows appear inside the box once a search has found something, and the search row sticks to the top of the screen, so the arrows stay under the finger while the page scrolls to each match, and the match stays marked when the page turns (the new page is searched for the same words); for the daf, the other amud is only counted, with a button that opens it and marks the matches there; a match inside one text node only); "tractate" runs the ordinary search with the tractate filter set. Over a chapter of the Mishnah, Yerushalmi or Tosefta only the first reach is offered.
 
 An ⓘ button in the reader (`#reader-info`, `renderReaderInfo` in `static/app.js`) opens a dialog with the numbers of what is on screen: the open tractate (seder, dafim, words) and Shas as a whole by seder with each tractate's count of dafim, all from `/api/tractates`.
 
@@ -604,6 +604,10 @@ LTR for English/French.
   Sefaria link.
 - A "waking the server" notice if a request is still pending after 2.5s
   (`armWaking`/`disarmWaking` in `static/app.js`) — see **Deploying** below.
+
+### Appearance
+
+The settings dialog has a light / dark / device choice (`#theme-switch`; the device's own is the default). The choice is kept in `localStorage` (key `shas-radar:theme`, set in `static/theme.js`, loaded in the `<head>` right after the stylesheet so the page is drawn once). The stylesheet's dark colours are `@media (prefers-color-scheme: dark)` rules: `theme.js` makes them always apply or never apply, and sets `color-scheme` for the browser's own controls and the `theme-color` meta tags; with no choice it touches nothing.
 
 ### Language
 
