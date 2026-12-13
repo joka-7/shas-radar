@@ -1693,6 +1693,9 @@
 
   function render(data, snapshot) {
     results.innerHTML = "";
+    if (searchLang() === "he" && data.groups.length) {
+      results.appendChild(el("p", "tap-hint", t(locale, "results.tapWordHint")));
+    }
     if (searchShowingSaved) results.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
     // One selection, shared by reference between the connections section
     // and every card in every group (including cards from a later "show
@@ -2054,6 +2057,68 @@
     niqqudBox.hidden = english;
     examplesBox.hidden = english;
   }
+
+  // Tapping a word of a result searches for that word, with its niqqud (the same as in the Tanakh
+  // app). The result's DOM is left as the server built it (spans around the match), so the tapped
+  // point is mapped back to an offset in the paragraph's plain text.
+
+  // Letters and niqqud. Maqaf, paseq and sof pasuq are left out, so they end a word.
+  var WORD_CHAR = /[\u05D0-\u05EA\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/;
+  // Cantillation: shown in the text, not typed into the search box.
+  var CANTILLATION = /[\u0591-\u05AF\u05BD\u05C0\u05C3-\u05C6]/g;
+
+  function caretAt(x, y) {
+    if (document.caretPositionFromPoint) {
+      var pos = document.caretPositionFromPoint(x, y);
+      return pos ? { node: pos.offsetNode, offset: pos.offset } : null;
+    }
+    if (document.caretRangeFromPoint) {
+      var range = document.caretRangeFromPoint(x, y);
+      return range ? { node: range.startContainer, offset: range.startOffset } : null;
+    }
+    return null;
+  }
+
+  function textOffsetIn(container, node, offset) {
+    if (node.nodeType !== Node.TEXT_NODE || !container.contains(node)) return -1;
+    var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    var before = 0;
+    while (walker.nextNode()) {
+      if (walker.currentNode === node) return before + offset;
+      before += walker.currentNode.nodeValue.length;
+    }
+    return -1;
+  }
+
+  function wordAt(text, offset) {
+    var start = offset;
+    var end = offset;
+    while (start > 0 && WORD_CHAR.test(text.charAt(start - 1))) start--;
+    while (end < text.length && WORD_CHAR.test(text.charAt(end))) end++;
+    return text.slice(start, end);
+  }
+
+  function searchTappedWord(word) {
+    // A Hebrew word is searched in the Hebrew, even when the search was in the English.
+    if (searchLangAvailable() && searchLang() !== "he") {
+      try { localStorage.setItem(SEARCH_LANG_KEY, "he"); } catch (err) { /* not remembered */ }
+      syncSearchLang();
+    }
+    runSearch(word);
+  }
+
+  results.addEventListener("click", function (event) {
+    var text = event.target.closest(".kwic:not([lang='en']), .paragraph-text");
+    if (!text) return;
+    var selection = window.getSelection();
+    if (selection && !selection.isCollapsed) return; // selecting text to copy, not tapping
+    var caret = caretAt(event.clientX, event.clientY);
+    if (!caret) return;
+    var at = textOffsetIn(text, caret.node, caret.offset);
+    if (at < 0) return;
+    var word = wordAt(text.textContent, at).replace(CANTILLATION, "");
+    if (word) searchTappedWord(word);
+  });
 
   function runSearch(query, pushHash) {
     query = (query || "").trim();

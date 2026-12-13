@@ -80,6 +80,7 @@ var I18N = (function () {
 
       "search.label": "מילה בודדת, מילים ברצף או מופרדות בפסיק",
       "search.placeholder": "לדוגמה: {example}",
+      "results.tapWordHint": "לחיצה על מילה בטקסט מחפשת את הצורה המדויקת שלה, עם הניקוד.",
       "search.button": "חיפוש",
       "search.clearAriaLabel": "ניקוי החיפוש",
 
@@ -429,6 +430,7 @@ var I18N = (function () {
 
       "search.label": "Word, name, phrase, or several separated by a comma",
       "search.placeholder": "e.g. {example}",
+      "results.tapWordHint": "Tap a word in the text to search for its exact form, with its niqqud.",
       "search.button": "Search",
       "search.clearAriaLabel": "Clear search",
 
@@ -778,6 +780,7 @@ var I18N = (function () {
 
       "search.label": "Mot, nom, expression, ou plusieurs séparés par une virgule",
       "search.placeholder": "par ex. {example}",
+      "results.tapWordHint": "Touchez un mot du texte pour chercher sa forme exacte, avec ses voyelles.",
       "search.button": "Rechercher",
       "search.clearAriaLabel": "Effacer la recherche",
 
