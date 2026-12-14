@@ -3620,6 +3620,7 @@
       remove: function (id) { return savedRequest("readwrite", function (store) { return store["delete"](id); }); },
     },
     validate: validSyncedItem,
+    onRenewing: function () { toast(t(locale, "drive.renewing")); },
     onPulled: function () {
       renderSavedList();
       if (typeof renderSearchSavedList === "function") renderSearchSavedList();
