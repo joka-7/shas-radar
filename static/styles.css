@@ -1514,8 +1514,8 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 24px;
-  height: 2px;
+  width: 16px;
+  height: 1.5px;
   background: currentColor;
   transform: translate(-50%, -50%) rotate(45deg);
   pointer-events: none;
