@@ -15,6 +15,12 @@
 (function () {
   "use strict";
 
+  // An older link names the page in the hash (#/daf/...): make it the address before anything reads it.
+  (function adoptLegacyAddress() {
+    var url = PageRouter.legacyHashToUrl(location.hash, location.search);
+    if (url) history.replaceState(null, "", url);
+  })();
+
   // Mobile browsers skip :active/tap-highlight rendering on pages with no
   // touch listeners (treated as passively scrollable) -- this one-time
   // no-op listener makes tap feedback on the footer icon links actually
@@ -451,8 +457,9 @@
     }
   }
 
-  function pageUrl(hash) {
-    return location.origin + location.pathname + hash;
+  // The address of a page (a path) or of a search (a #q= hash on the home page), to hand to someone.
+  function pageUrl(target) {
+    return location.origin + (target.charAt(0) === "#" ? "/" : "") + target;
   }
 
   /*
@@ -1725,8 +1732,7 @@
   function applyStaticTranslations() {
     document.documentElement.lang = locale;
     document.documentElement.dir = DIR[locale];
-    document.title = t(locale, "doc.title");
-    document.getElementById("meta-description").setAttribute("content", t(locale, "meta.description"));
+    applyPageMeta();
 
     var nodes = document.querySelectorAll("[data-i18n]");
     for (var i = 0; i < nodes.length; i++) {
@@ -1928,7 +1934,7 @@
     results.innerHTML = "";
     results.setAttribute("aria-busy", "false");
     submit.disabled = false;
-    history.replaceState(null, "", location.pathname + location.search);
+    history.replaceState(null, "", "/");
     syncClearButton();
     focusWhereTypingIsLikely(input);
   }
@@ -2152,7 +2158,7 @@
     showView("search");
     if (pushHash !== false) {
       var encoded = "#q=" + encodeURIComponent(query);
-      if (location.hash !== encoded) history.pushState(null, "", encoded);
+      if (location.hash !== encoded || location.pathname !== "/") history.pushState(null, "", "/" + encoded);
     }
 
     if (inFlight) inFlight.abort();
@@ -2847,7 +2853,10 @@
         /* no return button, nothing else is lost */
       }
     }
-    history.replaceState(null, "", location.pathname + location.hash);
+    // The tab a shared link names is the one other part of the query worth keeping.
+    var kept = new URLSearchParams();
+    if (query.has("view")) kept.set("view", query.get("view"));
+    history.replaceState(null, "", location.pathname + (kept.toString() ? "?" + kept : "") + location.hash);
   })();
 
   function readKavanuContext() {
@@ -3463,7 +3472,7 @@
     renderReaderPage(data);
     syncSaveButton();
     readerPageEl.setAttribute("aria-busy", "false");
-    if (!keepAddress) history.pushState(null, "", readerHash(readerPosition));
+    if (!keepAddress) history.pushState(null, "", readerPath(readerPosition));
     readerSavedEl.open = false;
     readerEl.scrollIntoView({ block: "start" });
   }
@@ -3899,7 +3908,7 @@
     render(item.data, item.snapshot);
     results.setAttribute("aria-busy", "false");
     // No "#q=": back, forward or a reload would run that search live and replace the saved copy.
-    history.pushState(null, "", location.pathname + location.search);
+    history.pushState(null, "", "/");
     searchSavedEl.open = false;
     syncSearchSaveButton();
     syncClearButton();
@@ -3981,51 +3990,28 @@
     });
   }
 
-  function readerHash(position) {
-    if (isMishnahPosition(position)) {
-      var base = "#/mishnah/" + encodeURIComponent(position.tractate) + "/" + position.chapter;
-      if (!position.mishnah) return base;
-      return base + "/" + position.mishnah + (position.to ? "-" + position.to.chapter + ":" + position.to.mishnah : "");
-    }
-    return "#/daf/" + encodeURIComponent(position.tractate) + "/" + position.daf + "/" + position.amud +
-      (position.toDaf ? "-" + position.toDaf : "");
+  function readerPath(position) {
+    return PageRouter.readerPath(position);
   }
 
   var READER_VIEWS = ["vocalized", "steinsaltz", "page", "scan"];
-  var VIEW_IN_HASH = /\?view=([a-z]+)$/;
 
   // The shared link names the tab the sender was looking at; the address bar does not.
-  function sharedReaderHash(position) {
-    return readerHash(position) + "?view=" + effectiveReaderView();
+  function sharedReaderPath(position) {
+    return readerPath(position) + "?view=" + effectiveReaderView();
   }
 
   // A link's tab applies to this visit only: it does not overwrite the visitor's own saved choice.
-  function applyViewFromHash() {
-    var named = VIEW_IN_HASH.exec(location.hash);
-    if (!named || READER_VIEWS.indexOf(named[1]) === -1) return;
-    readerView = named[1];
+  function applyViewFromAddress() {
+    var named = new URLSearchParams(location.search).get("view");
+    if (READER_VIEWS.indexOf(named) === -1) return;
+    readerView = named;
     syncReaderViewButtons();
     syncReaderCommentaries();
   }
 
-  function readerPositionFromHash() {
-    var hash = location.hash.replace(VIEW_IN_HASH, "");
-    var mishnah = /^#\/mishnah\/([^/]+)\/(\d+)(?:\/(\d+)(?:-(\d+):(\d+))?)?$/.exec(hash);
-    var match = mishnah || /^#\/daf\/([^/]+)\/(\d+)\/([ab])(?:-(\d+))?$/.exec(hash);
-    if (!match) return null;
-    try {
-      if (!mishnah) {
-        var page = { tractate: decodeURIComponent(match[1]), daf: Number(match[2]), amud: match[3] };
-        if (match[4] && Number(match[4]) > page.daf) page.toDaf = Number(match[4]);
-        return page;
-      }
-      var position = { tractate: decodeURIComponent(match[1]), chapter: Number(match[2]) };
-      if (match[3]) position.mishnah = Number(match[3]);
-      if (match[4]) position.to = { chapter: Number(match[4]), mishnah: Number(match[5]) };
-      return position;
-    } catch (err) {
-      return null; // a malformed %-escape
-    }
+  function readerPositionFromAddress() {
+    return PageRouter.parseReaderPath(location.pathname);
   }
 
   function updateDafRange(position) {
@@ -4202,7 +4188,7 @@
   function readerLink(result) {
     var position = { tractate: result.tractate.he, daf: result.daf, amud: result.amud };
     var link = el("a", "copy", t(locale, "reader.openInReader"));
-    link.href = readerHash(position);
+    link.href = readerPath(position);
     link.addEventListener("click", function (event) {
       event.preventDefault();
       openReader(position, true);
@@ -4210,7 +4196,55 @@
     return link;
   }
 
+  // What a search engine and a shared link show for the page on screen: its title, description and
+  // address. Null is the home page's own.
+  var pageMeta = null;
+
+  function applyPageMeta() {
+    var title = pageMeta ? pageMeta.title : t(locale, "doc.title");
+    var description = pageMeta ? pageMeta.description : t(locale, "meta.description");
+    var address = window.SITE_BASE + (pageMeta ? pageMeta.path : "/");
+    document.title = title;
+    document.getElementById("meta-description").setAttribute("content", description);
+    document.getElementById("canonical").setAttribute("href", address);
+    document.getElementById("og-title").setAttribute("content", title);
+    document.getElementById("og-description").setAttribute("content", description);
+    document.getElementById("og-url").setAttribute("content", address);
+  }
+
+  function setPageMeta(meta) {
+    pageMeta = meta;
+    applyPageMeta();
+  }
+
+  function tractateName(tractate) {
+    return locale === "he" ? tractate.he : tractate.en;
+  }
+
+  function dafPageMeta(data) {
+    var vars = {
+      tractate: tractateName(data.tractate),
+      daf: dafLabel(data.daf),
+      amud: t(locale, data.amud === "a" ? "reader.amud.a" : "reader.amud.b"),
+    };
+    return {
+      title: t(locale, "meta.dafTitle", vars),
+      description: t(locale, "meta.dafDescription", vars),
+      path: readerPath({ tractate: data.tractate.he, daf: data.daf, amud: data.amud }),
+    };
+  }
+
+  function mishnahPageMeta(data) {
+    var vars = { tractate: tractateName(data.tractate), chapter: String(data.chapter) };
+    return {
+      title: t(locale, "meta.mishnahTitle", vars),
+      description: t(locale, "meta.mishnahDescription", vars),
+      path: readerPath({ tractate: data.tractate.he, chapter: data.chapter }),
+    };
+  }
+
   function showView(name) {
+    if (name !== "read") setPageMeta(null);
     var searching = name === "search";
     form.hidden = !searching;
     results.hidden = !searching;
@@ -5007,6 +5041,7 @@
 
   function renderReaderPage(data) {
     if (isMishnahData(data)) return renderMishnahPage(data);
+    setPageMeta(dafPageMeta(data));
     readerPageEl.textContent = "";
     syncReaderPrintLink(data);
     readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
@@ -5124,6 +5159,7 @@
 
   // One chapter of the Mishnah: its mishnayot, numbered, in the page's usual layout.
   function renderMishnahPage(data) {
+    setPageMeta(mishnahPageMeta(data));
     readerPageEl.textContent = "";
     syncReaderPrintLink(null);
     readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
@@ -5196,8 +5232,8 @@
     syncReaderPickers();
     syncReaderNav(null);
     syncReaderPrintLink(null);
-    if (pushHash && location.hash !== readerHash(position)) {
-      history.pushState(null, "", readerHash(position));
+    if (pushHash && location.pathname !== readerPath(position)) {
+      history.pushState(null, "", readerPath(position));
     }
 
     if (!keepCopy) showReaderSkeleton();
@@ -5353,7 +5389,7 @@
           openSaved(kept, true);
           deviceCopyKey = key;
           // The address is set now, not once the server answers, so back and reload work without it.
-          if (pushHash && wanted && location.hash !== readerHash(wanted)) history.pushState(null, "", readerHash(wanted));
+          if (pushHash && wanted && location.pathname !== readerPath(wanted)) history.pushState(null, "", readerPath(wanted));
         }
         openReader(wanted || null, !!pushHash, true);
       });
@@ -5377,7 +5413,7 @@
       openDafyomi(true);
     } else if (!readerEl.hidden || !dafyomiEl.hidden) {
       showView("search");
-      history.pushState(null, "", location.pathname + location.search);
+      history.pushState(null, "", "/");
     }
   });
 
@@ -5496,7 +5532,7 @@
   readerDoneBtn.addEventListener("click", toggleDone);
   readerDownloadBtn.addEventListener("click", downloadReaderPage);
   readerShareBtn.addEventListener("click", function () {
-    if (readerPosition) shareLink(pageUrl(sharedReaderHash(readerPosition)), readerCitationEl.textContent);
+    if (readerPosition) shareLink(pageUrl(sharedReaderPath(readerPosition)), readerCitationEl.textContent);
   });
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#reader-saved")) readerSavedEl.open = false;
@@ -6016,7 +6052,7 @@
 
   function openDafyomi(pushHash) {
     showView("dafyomi");
-    if (pushHash && location.hash !== "#/dafyomi") history.pushState(null, "", "#/dafyomi");
+    if (pushHash && !PageRouter.isDafyomiPath(location.pathname)) history.pushState(null, "", "/dafyomi");
     showDafyomi();
   }
 
@@ -6181,12 +6217,12 @@
   });
 
   window.addEventListener("popstate", function () {
-    var position = readerPositionFromHash();
+    var position = readerPositionFromAddress();
     if (position) {
       openReader(position, false);
       return;
     }
-    if (location.hash === "#/dafyomi") {
+    if (PageRouter.isDafyomiPath(location.pathname)) {
       openDafyomi(false);
       return;
     }
@@ -6356,12 +6392,12 @@
   // Once the page has settled, keep the coming days' pages ready on the device.
   setTimeout(function () { keepAheadReady(0); }, 3000);
 
-  var initialPosition = readerPositionFromHash();
+  var initialPosition = readerPositionFromAddress();
   var initial = fromHash();
   if (initialPosition) {
-    applyViewFromHash();
+    applyViewFromAddress();
     openLastRead(initialPosition);
-  } else if (location.hash === "#/dafyomi") openDafyomi(false);
+  } else if (PageRouter.isDafyomiPath(location.pathname)) openDafyomi(false);
   else if (initial) runSearch(initial, false);
   // No link and no search: open where the visitor left off, or at the first page of the Bavli.
   else openLastRead();
@@ -6423,7 +6459,7 @@
     } catch (err) {
       return;
     }
-    if ((location.hash && location.hash !== "#") || location.search) return;
+    if ((location.hash && location.hash !== "#") || location.search || location.pathname !== "/") return;
     setTimeout(openTour, 1200);
   }
 

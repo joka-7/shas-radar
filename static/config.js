@@ -39,6 +39,10 @@
   // sync settings.
   window.GOOGLE_CLIENT_ID = "888725284768-ssfh4g03mhm4usudabg46lft1fhmc5r5.apps.googleusercontent.com";
 
+  // The address search engines should index: the canonical and og:url of every page point here,
+  // whichever copy of the app is open.
+  window.SITE_BASE = "https://shas-radar.vercel.app";
+
   window.KAVANU_BASE = "https://kavanu-yahad.vercel.app";
 
   // Ot va-Ot, the Tanakh search that a search here can be carried over to. Fixed, like the
