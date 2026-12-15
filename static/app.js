@@ -6082,7 +6082,13 @@
     var shown = readerDay && readerDay.days[readerDay.showing];
     if (!shown) return null;
     var date = new Date(shown.date + "T00:00:00");
-    var full = date.toLocaleDateString(dafyomiLocale(), { weekday: "long", day: "numeric", month: "long" });
+    var hebrew = hebrewDateParts(date);
+    // Non-breaking spaces keep the date on one line: it wraps to the next line whole, never in the middle.
+    var full = [
+      date.toLocaleDateString(dafyomiLocale(), { weekday: "long" }),
+      hebrewDayLabel(hebrew.day) + " " + hebrew.month,
+      date.toLocaleDateString(dafyomiLocale(), { day: "numeric", month: "long" }),
+    ].join(", ").replace(/ /g, "\u00a0");
     var today = new Date();
     var relative = shown.date === dafyomiIso(today) ? "reader.dayToday" : shown.date === dafyomiIso(dayBefore(today)) ? "reader.dayYesterday" : null;
     if (relative && short) return t(locale, relative);
