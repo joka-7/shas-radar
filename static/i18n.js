@@ -133,7 +133,7 @@ var I18N = (function () {
       "install.genericStep1": "פתחו את תפריט הדפדפן (⋮ או ≡)",
       "install.genericStep2": "בחרו ״התקנת אפליקציה״ או ״הוספה למסך הבית״",
 
-      "waking.message": "מעיר את השרת… בפעם הראשונה אחרי זמן מנוחה זה עלול לקחת כדקה.",
+      "waking.message": "טוען… אחרי הפסקה, הפעם הראשונה לוקחת קצת יותר זמן.",
       "busy.message": "השרת עמוס כרגע… מנסה שוב אוטומטית.",
 
       "result.empty.title": 'לא נמצאו תוצאות עבור "{query}"',
@@ -227,7 +227,7 @@ var I18N = (function () {
       "drive.statusSyncing": "מסנכרן…",
       "drive.statusSynced": "סונכרן לאחרונה: {time}.",
       "drive.statusNeedsSignIn": "צריך להתחבר מחדש כדי להמשיך לסנכרן.",
-      "drive.renewing": "מתחבר מחדש ל-Google Drive כדי להמשיך לסנכרן…",
+      "drive.renewing": "מתחבר ל-Google Drive כדי לסנכרן…",
       "drive.statusNetwork": "אין חיבור. הסנכרון יימשך כשיהיה.",
       "drive.statusError": "הסנכרון נכשל. אפשר לנסות שוב.",
       "drive.statusSkipped": "{n} פריטים מהדרייב לא תקינים ודולגו.",
@@ -489,7 +489,7 @@ var I18N = (function () {
       "install.genericStep1": "Open your browser's menu (⋮ or ≡)",
       "install.genericStep2": "Choose \"Install app\" or \"Add to Home Screen\"",
 
-      "waking.message": "Waking up the server… the first request after a while can take up to a minute.",
+      "waking.message": "Loading… the first request after a pause takes a little longer.",
       "busy.message": "The server is busy right now… retrying automatically.",
 
       "result.empty.title": 'No results found for "{query}"',
@@ -583,7 +583,7 @@ var I18N = (function () {
       "drive.statusSyncing": "Syncing…",
       "drive.statusSynced": "Last synced: {time}.",
       "drive.statusNeedsSignIn": "Sign in again to keep syncing.",
-      "drive.renewing": "Signing in to Google Drive again to keep syncing…",
+      "drive.renewing": "Signing in to Google Drive to sync…",
       "drive.statusNetwork": "No connection. Syncing continues when there is one.",
       "drive.statusError": "Sync failed. You can try again.",
       "drive.statusSkipped": "{n} items from Drive were not valid and were skipped.",
@@ -845,7 +845,7 @@ var I18N = (function () {
       "install.genericStep1": "Ouvrez le menu du navigateur (⋮ ou ≡)",
       "install.genericStep2": "Choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil »",
 
-      "waking.message": "Réveil du serveur… la première requête après une pause peut prendre jusqu'à une minute.",
+      "waking.message": "Chargement… la première requête après une pause prend un peu plus de temps.",
       "busy.message": "Le serveur est occupé… nouvelle tentative automatique.",
 
       "result.empty.title": 'Aucun résultat trouvé pour « {query} »',
@@ -939,7 +939,7 @@ var I18N = (function () {
       "drive.statusSyncing": "Synchronisation…",
       "drive.statusSynced": "Dernière synchronisation : {time}.",
       "drive.statusNeedsSignIn": "Reconnectez-vous pour continuer à synchroniser.",
-      "drive.renewing": "Reconnexion à Google Drive pour continuer à synchroniser…",
+      "drive.renewing": "Connexion à Google Drive pour synchroniser…",
       "drive.statusNetwork": "Pas de connexion. La synchronisation reprendra dès qu’il y en a une.",
       "drive.statusError": "La synchronisation a échoué. Vous pouvez réessayer.",
       "drive.statusSkipped": "{n} éléments de Drive n’étaient pas valides et ont été ignorés.",
