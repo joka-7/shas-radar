@@ -5105,8 +5105,11 @@
     function sync() {
       readerPageEl.classList.toggle("show-whole-chapter", !!range.showAll);
       var suffix = data.book && data.book.id === "yerushalmi" ? "Halakhot" : "";
-      note.firstChild.textContent = t(locale, (range.showAll ? "reader.rangeMarked" : "reader.rangeOnly") + suffix) + " ";
-      toggle.textContent = t(locale, range.showAll ? "reader.rangeOnlyButton" : "reader.rangeWholeButton");
+      var day = suffix ? null : readerDayPhrase();
+      var vars = { day: day };
+      var buttonVars = { day: suffix ? null : readerDayPhrase(true) };
+      note.firstChild.textContent = t(locale, (range.showAll ? "reader.rangeMarked" : "reader.rangeOnly") + suffix + (day ? "Day" : ""), vars) + " ";
+      toggle.textContent = t(locale, range.showAll ? "reader.rangeOnlyButton" + (day ? "Day" : "") : "reader.rangeWholeButton", buttonVars);
     }
     toggle.addEventListener("click", function () {
       range.showAll = !range.showAll;
@@ -6070,6 +6073,20 @@
       });
     }
     return look(1).catch(function () { return null; });
+  }
+
+  // Which day the page on screen is, for the note above a day's mishnayot: "yesterday (Monday, 14
+  // December)", or just the date for a day that is neither today nor yesterday. Null outside a day
+  // opened from the calendar.
+  function readerDayPhrase(short) {
+    var shown = readerDay && readerDay.days[readerDay.showing];
+    if (!shown) return null;
+    var date = new Date(shown.date + "T00:00:00");
+    var full = date.toLocaleDateString(dafyomiLocale(), { weekday: "long", day: "numeric", month: "long" });
+    var today = new Date();
+    var relative = shown.date === dafyomiIso(today) ? "reader.dayToday" : shown.date === dafyomiIso(dayBefore(today)) ? "reader.dayYesterday" : null;
+    if (relative && short) return t(locale, relative);
+    return relative ? t(locale, relative) + " (" + full + ")" : full;
   }
 
   function startReaderDay(book, day, position) {
