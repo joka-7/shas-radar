@@ -20,7 +20,7 @@
  * The API is deliberately excluded: a search result is not the app, and a stale
  * one would be worse than an honest error.
  */
-var CACHE = "shas-radar-shell-v1";
+var CACHE = "shas-radar-shell-v2";
 
 // Enough to render the page and have it ask for data. Fonts and icons are not
 // listed -- they get cached opportunistically below if and when they are used.
@@ -28,6 +28,7 @@ var SHELL = [
   "/",
   "/index.html",
   "/config.js",
+  "/router.js",
   "/i18n.js",
   "/drive-sync.js",
   "/app.js",
@@ -81,22 +82,24 @@ self.addEventListener("fetch", function (event) {
     return;
   }
 
+  // Every address of a page (/daf/..., /dafyomi, the home page) is the same document, so a
+  // navigation is kept once, as /index.html, instead of once per page the visitor opened.
+  var key = request.mode === "navigate" ? "/index.html" : request;
+
   event.respondWith(
     fetch(request)
       .then(function (response) {
         if (response && response.ok) {
           var copy = response.clone();
-          caches.open(CACHE).then(function (cache) { cache.put(request, copy); });
+          caches.open(CACHE).then(function (cache) { cache.put(key, copy); });
         }
         return response;
       })
       .catch(function () {
-        return caches.match(request).then(function (hit) {
-          if (hit) return hit;
-          // A navigation with nothing cached for that exact URL still deserves
-          // the app rather than the browser's offline page.
-          if (request.mode === "navigate") return caches.match("/index.html");
-          return Response.error();
+        // A navigation with nothing cached still deserves the app rather than the
+        // browser's offline page.
+        return caches.match(key).then(function (hit) {
+          return hit || Response.error();
         });
       })
   );

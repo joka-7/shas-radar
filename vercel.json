@@ -5,7 +5,11 @@
   "installCommand": null,
   "outputDirectory": "static",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://shas-radar.onrender.com/api/:path*" }
+    { "source": "/api/:path*", "destination": "https://shas-radar.onrender.com/api/:path*" },
+    { "source": "/daf/:tractate/:daf(\\d+)/:amud([ab][-0-9]*)", "destination": "/index.html" },
+    { "source": "/mishnah/:tractate/:chapter(\\d+)", "destination": "/index.html" },
+    { "source": "/mishnah/:tractate/:chapter(\\d+)/:mishnah([-0-9:]+)", "destination": "/index.html" },
+    { "source": "/dafyomi", "destination": "/index.html" }
   ],
   "headers": [
     {
