@@ -1314,7 +1314,10 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .daf-hint { margin: 0 0 .6rem; font-size: .85rem; color: var(--text-faint); }
 
 /* --- Daf Yomi calendar ----------------------------------------------------- */
-.cal-top { display: flex; align-items: center; gap: .4rem; margin-bottom: .6rem; }
+/* The book picker takes a row of its own; the calendar kind and "today" share the next, as in the other apps. */
+.cal-top { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .4rem; margin-bottom: .6rem; }
+.cal-top #calendar-book { flex: 1 1 100%; }
+.cal-top #calendar-book button { flex: 1; }
 .cal-top .cal-today { margin-inline-start: auto; flex: none; padding: .4rem .7rem; }
 /* Tighter than the shared control, so the two pickers and "today" stay on one row on a phone. */
 .cal-top .seg { flex: 0 1 auto; min-width: 0; }
