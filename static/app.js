@@ -2809,6 +2809,7 @@
     readerDoneLabel.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
     readerKavanuBtn.hidden = !readKavanuContext() || !readerData;
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
+    syncReaderDayButton();
   }
 
   // What "done" means for a page sent back to Az Kavanu: both sides of its daf, or the chapter.
@@ -5104,8 +5105,11 @@
     function sync() {
       readerPageEl.classList.toggle("show-whole-chapter", !!range.showAll);
       var suffix = data.book && data.book.id === "yerushalmi" ? "Halakhot" : "";
-      note.firstChild.textContent = t(locale, (range.showAll ? "reader.rangeMarked" : "reader.rangeOnly") + suffix) + " ";
-      toggle.textContent = t(locale, range.showAll ? "reader.rangeOnlyButton" : "reader.rangeWholeButton");
+      var day = suffix ? null : readerDayPhrase();
+      var vars = { day: day };
+      var buttonVars = { day: suffix ? null : readerDayPhrase(true) };
+      note.firstChild.textContent = t(locale, (range.showAll ? "reader.rangeMarked" : "reader.rangeOnly") + suffix + (day ? "Day" : ""), vars) + " ";
+      toggle.textContent = t(locale, range.showAll ? "reader.rangeOnlyButton" + (day ? "Day" : "") : "reader.rangeWholeButton", buttonVars);
     }
     toggle.addEventListener("click", function () {
       range.showAll = !range.showAll;
@@ -6038,10 +6042,92 @@
       openYerushalmiDay(day);
       return;
     }
-    openLastRead(
-      calendarBook === "mishnah" ? mishnahDayPosition(day) : { tractate: day.tractate.he, daf: day.daf, amud: "a" },
-      true
-    );
+    var position = calendarDayPosition(calendarBook, day);
+    startReaderDay(calendarBook, day, position);
+    openLastRead(position, true);
+  });
+
+  // --- Repeat the day before ---------------------------------------------------
+  // A page opened from the calendar offers one button: the study of the day before, and then back to
+  // the day that was opened. Mishnah days are two mishnayot, so each day is opened by its own range.
+  var PREVIOUS_DAY_SEARCH = 7; // days to look back for one that has a page in the reader
+  var readerDay = null; // { book, days: [opened, before], showing: 0 | 1, seen }
+  var readerDayBtn = document.getElementById("reader-day-switch");
+  var readerDayLabel = document.getElementById("reader-day-switch-label");
+
+  function calendarDayPosition(book, day) {
+    if (book === "mishnah") return mishnahDayPosition(day);
+    return day.inBavli ? { tractate: day.tractate.he, daf: day.daf, amud: "a" } : null;
+  }
+
+  // The nearest earlier day of the cycle that has a page; null when the server cannot say.
+  function previousCalendarDay(book, date) {
+    var cursor = new Date(date + "T00:00:00");
+    function look(step) {
+      cursor = dayBefore(cursor);
+      if (step > PREVIOUS_DAY_SEARCH) return Promise.resolve(null);
+      var iso = dafyomiIso(cursor);
+      return fetchCalendarMonth(book, dafyomiMonthKey(cursor.getFullYear(), cursor.getMonth())).then(function (month) {
+        var found = month.days.filter(function (candidate) { return candidate.date === iso; })[0];
+        return found && calendarDayPosition(book, found) ? { date: iso, position: calendarDayPosition(book, found) } : look(step + 1);
+      });
+    }
+    return look(1).catch(function () { return null; });
+  }
+
+  // Which day the page on screen is, for the note above a day's mishnayot: "yesterday (Monday, 14
+  // December)", or just the date for a day that is neither today nor yesterday. Null outside a day
+  // opened from the calendar.
+  function readerDayPhrase(short) {
+    var shown = readerDay && readerDay.days[readerDay.showing];
+    if (!shown) return null;
+    var date = new Date(shown.date + "T00:00:00");
+    var hebrew = hebrewDateParts(date);
+    // Non-breaking spaces keep the date on one line: it wraps to the next line whole, never in the middle.
+    var full = [
+      date.toLocaleDateString(dafyomiLocale(), { weekday: "long" }),
+      hebrewDayLabel(hebrew.day) + " " + hebrew.month,
+      date.toLocaleDateString(dafyomiLocale(), { day: "numeric", month: "long" }),
+    ].join(", ").replace(/ /g, "\u00a0");
+    var today = new Date();
+    var relative = shown.date === dafyomiIso(today) ? "reader.dayToday" : shown.date === dafyomiIso(dayBefore(today)) ? "reader.dayYesterday" : null;
+    if (relative && short) return t(locale, relative);
+    return relative ? t(locale, relative) + " (" + full + ")" : full;
+  }
+
+  function startReaderDay(book, day, position) {
+    if (!position) {
+      readerDay = null;
+      return syncReaderDayButton();
+    }
+    var current = { book: book, days: [{ date: day.date, position: position }], showing: 0, seen: false };
+    readerDay = current;
+    previousCalendarDay(book, day.date).then(function (before) {
+      if (readerDay !== current || !before) return;
+      current.days.push(before);
+      syncReaderDayButton();
+    });
+  }
+
+  // Shown while the reader is on one of the two days; leaving them (another tractate or page) ends it.
+  function syncReaderDayButton() {
+    if (!readerDayBtn) return;
+    var shown = readerDay && readerDay.days[readerDay.showing];
+    var onDay = Boolean(shown && readerPosition && positionKey(readerPosition) === positionKey(shown.position));
+    if (onDay) readerDay.seen = true;
+    else if (readerDay && readerDay.seen) readerDay = null;
+    readerDayBtn.hidden = !(onDay && readerDay.days.length === 2);
+    if (readerDayBtn.hidden) return;
+    var opened = readerDay.days[0].date === dafyomiIso(new Date());
+    var key = readerDay.showing === 0 ? (opened ? "reader.dayPrev" : "reader.dayPrevOther") : (opened ? "reader.dayBack" : "reader.dayBackOther");
+    readerDayLabel.textContent = t(locale, key);
+  }
+
+  readerDayBtn.addEventListener("click", function () {
+    if (!readerDay || readerDay.days.length < 2) return;
+    readerDay.showing = 1 - readerDay.showing;
+    readerDay.seen = false; // the reader is on the old page until the new one is drawn
+    openLastRead(readerDay.days[readerDay.showing].position, true);
   });
   document.getElementById("calendar-day-done").addEventListener("click", function () {
     var day = dafyomiData.days.filter(function (candidate) { return candidate.date === calendarSelected; })[0];
