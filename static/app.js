@@ -5143,11 +5143,11 @@
     function sync() {
       readerPageEl.classList.toggle("show-whole-chapter", !!range.showAll);
       var suffix = data.book && data.book.id === "yerushalmi" ? "Halakhot" : "";
-      var day = suffix ? null : readerDayPhrase();
+      var day = readerDayPhrase();
       var vars = { day: day };
-      var buttonVars = { day: suffix ? null : readerDayPhrase(true) };
+      var buttonVars = { day: readerDayPhrase(true) };
       note.firstChild.textContent = t(locale, (range.showAll ? "reader.rangeMarked" : "reader.rangeOnly") + suffix + (day ? "Day" : ""), vars) + " ";
-      toggle.textContent = t(locale, range.showAll ? "reader.rangeOnlyButton" + (day ? "Day" : "") : "reader.rangeWholeButton", buttonVars);
+      toggle.textContent = t(locale, range.showAll ? "reader.rangeOnlyButton" + (day ? suffix + "Day" : "") : "reader.rangeWholeButton", buttonVars);
     }
     toggle.addEventListener("click", function () {
       range.showAll = !range.showAll;
@@ -6075,12 +6075,19 @@
   });
   // The Yerushalmi day opens at its halakhah in the reader; where the server has no Yerushalmi,
   // or the tractate is not in it, the stretch opens on Sefaria.
-  function openYerushalmiDay(day) {
+  // Where a Yerushalmi day opens in the reader; null where this edition lacks the tractate.
+  function yerushalmiDayPosition(day) {
     var start = /(\d+):(\d+)/.exec(day.ref);
     var name = CHAPTER_BOOKS[0].prefix + day.tractate.he;
     var inReader = readerMishnah && readerMishnah.tractates.some(function (tractate) { return tractate.he === name; });
-    if (start && inReader) {
-      openLastRead({ tractate: name, chapter: Number(start[1]), mishnah: Number(start[2]) }, true);
+    return start && inReader ? { tractate: name, chapter: Number(start[1]), mishnah: Number(start[2]) } : null;
+  }
+
+  function openYerushalmiDay(day) {
+    var position = yerushalmiDayPosition(day);
+    startReaderDay("yerushalmi", day, position);
+    if (position) {
+      openLastRead(position, true);
       return;
     }
     var url = httpsUrl(day.sefariaUrl);
@@ -6091,7 +6098,8 @@
     var day = dafyomiData.days.filter(function (candidate) { return candidate.date === calendarSelected; })[0];
     if (!day) return;
     if (calendarBook === "yerushalmi") {
-      openYerushalmiDay(day);
+      // Whether the tractate is in the reader is known only once its list is loaded.
+      ensureReaderTractates().catch(function () { /* no list: the day opens on Sefaria */ }).then(function () { openYerushalmiDay(day); });
       return;
     }
     var position = calendarDayPosition(calendarBook, day);
@@ -6109,6 +6117,7 @@
 
   function calendarDayPosition(book, day) {
     if (book === "mishnah") return mishnahDayPosition(day);
+    if (book === "yerushalmi") return yerushalmiDayPosition(day);
     return day.inBavli ? { tractate: day.tractate.he, daf: day.daf, amud: "a" } : null;
   }
 
