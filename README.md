@@ -136,7 +136,7 @@ The tractate list in the Read tab has two groups of sedarim: **בבלי** and **
 the Mishnah). Choosing a Mishnah tractate turns the second picker from daf into **chapter**, hides the
 side buttons, the page layout and the printed scan (a mishnah has none), and shows the chapter's
 mishnayot, numbered, with the same save, download and done buttons. The chapter is in the address
-as `#/mishnah/<tractate>/<chapter>` and is kept as the last place read like a daf. It comes from
+as `/mishnah/<tractate>/<chapter>` and is kept as the last place read like a daf. It comes from
 `GET /api/mishnah` (`chapter_text` in `app/reader.py`).
 
 The **פירושים** menu in Mishnah mode lists three commentaries, shown as a note under each mishna they
