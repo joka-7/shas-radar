@@ -1363,6 +1363,14 @@ button.dafyomi-day:hover { background: var(--surface-2); }
   .dafyomi-ref { font-size: .66rem; }
 }
 
+/* On a wide screen the day's card sits beside the month instead of far below it, out of sight. */
+@media (min-width: 1000px) {
+  #main:has(> #dafyomi:not([hidden])) { max-width: 64rem; }
+  #dafyomi:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; column-gap: 1.5rem; align-items: start; }
+  #dafyomi > * { grid-column: 1; }
+  #dafyomi > .cal-day { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 1rem; margin-top: 0; }
+}
+
 /* --- Mishnah in the reader: no sides, no page layout or print scan ---- */
 #reader.reader-mishnah .reader-amud,
 #reader.reader-mishnah .reader-views { display: none; }
