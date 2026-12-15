@@ -2884,6 +2884,9 @@
       flashFailed(readerDoneBtn, "reader.saveFailed", syncDoneButton);
       return;
     }
+    // A page opened from the calendar's day is that day's study: the calendar shows it too.
+    var day = activeReaderDay();
+    if (day) markCalendarDay(readerDay.book, day.date, !!done[key]);
     syncDoneButton();
   }
 
@@ -5786,11 +5789,21 @@
     return calendarBook === "bavli" && day.inBavli && bavliSides(day).every(function (key) { return readerDone[key]; });
   }
 
-  function setDayDone(day, learned) {
+  // The calendar's own mark for a day of one cycle: true when it was written.
+  function markCalendarDay(book, date, learned) {
     var marks = readCalendarDone();
+    if (learned) marks[book + "|" + date] = new Date().toISOString();
+    else delete marks[book + "|" + date];
+    try {
+      localStorage.setItem(CALENDAR_DONE_KEY, JSON.stringify(marks));
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function setDayDone(day, learned) {
     var when = new Date().toISOString();
-    if (learned) marks[calendarBook + "|" + day.date] = when;
-    else delete marks[calendarBook + "|" + day.date];
     var readerDone = readDone();
     if (calendarBook === "bavli" && day.inBavli) {
       bavliSides(day).forEach(function (key) {
@@ -5799,9 +5812,12 @@
       });
     }
     try {
-      localStorage.setItem(CALENDAR_DONE_KEY, JSON.stringify(marks));
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(readerDone));
     } catch (err) {
+      flashFailed(document.getElementById("calendar-day-done"), "reader.saveFailed", renderCalendarDay);
+      return;
+    }
+    if (!markCalendarDay(calendarBook, day.date, learned)) {
       flashFailed(document.getElementById("calendar-day-done"), "reader.saveFailed", renderCalendarDay);
     }
   }
@@ -6107,6 +6123,12 @@
       current.days.push(before);
       syncReaderDayButton();
     });
+  }
+
+  // The calendar day the reader is on, or null once the visitor has moved to another page.
+  function activeReaderDay() {
+    var shown = readerDay && readerDay.days[readerDay.showing];
+    return shown && readerPosition && positionKey(readerPosition) === positionKey(shown.position) ? shown : null;
   }
 
   // Shown while the reader is on one of the two days; leaving them (another tractate or page) ends it.
