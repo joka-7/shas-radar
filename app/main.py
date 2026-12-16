@@ -13,6 +13,7 @@ the CORS allowlist a cross-origin caller has to pass.
 from __future__ import annotations
 
 import os
+import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -21,7 +22,7 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -909,6 +910,48 @@ def memory_pressure_handler(request: Request, exc: MemoryPressureError) -> JSONR
         headers={"Retry-After": "30"},
         content={"error": "The server is short of memory; try again shortly.", "code": "memory"},
     )
+
+
+# The reader's pages have clean addresses (static/router.js), so a link or a reload on one must get
+# the app itself. Only addresses the page can parse are answered: anything else under /daf is a
+# real 404, not a soft one a search engine would index. Vercel serves the same set through
+# vercel.json's rewrites.
+_DAF_SIDE = re.compile(r"[ab](?:-\d+)?")
+_MISHNAH_RANGE = re.compile(r"\d+(?:-\d+:\d+)?")
+
+
+def _app_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+
+
+@app.get("/daf/{tractate}/{daf}/{amud}", include_in_schema=False)
+def daf_page(tractate: str, daf: str, amud: str) -> FileResponse:
+    """Serve the app at the address of one Gemara page, ``/daf/<tractate>/<daf>/<a|b>``."""
+    if not daf.isdecimal() or int(daf) < 1 or not _DAF_SIDE.fullmatch(amud):
+        raise HTTPException(status_code=404)
+    return _app_page()
+
+
+@app.get("/mishnah/{tractate}/{chapter}", include_in_schema=False)
+def mishnah_chapter_page(tractate: str, chapter: str) -> FileResponse:
+    """Serve the app at the address of one Mishnah chapter."""
+    if not chapter.isdecimal() or int(chapter) < 1:
+        raise HTTPException(status_code=404)
+    return _app_page()
+
+
+@app.get("/mishnah/{tractate}/{chapter}/{mishnah}", include_in_schema=False)
+def mishnah_page(tractate: str, chapter: str, mishnah: str) -> FileResponse:
+    """Serve the app at the address of one Mishnah, or a range of them."""
+    if not chapter.isdecimal() or int(chapter) < 1 or not _MISHNAH_RANGE.fullmatch(mishnah):
+        raise HTTPException(status_code=404)
+    return _app_page()
+
+
+@app.get("/dafyomi", include_in_schema=False)
+def dafyomi_page() -> FileResponse:
+    """Serve the app at the Daf Yomi calendar's address."""
+    return _app_page()
 
 
 # Mounted last so that /api/* routes win; html=True serves index.html at "/".

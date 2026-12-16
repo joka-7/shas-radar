@@ -28,6 +28,10 @@ var I18N = (function () {
     he: {
       "meta.description": "חיפוש ולימוד בכל הש״ס: מילים, ביטויים ומשפטים עם הקשר מתכוונן, וקריאת הדף עם רש״י.",
       "doc.title": "ש״ס רדאר — חיפוש ולימוד",
+      "meta.dafTitle": "{tractate} דף {daf} עמוד {amud}׳ | ש״ס רדאר",
+      "meta.dafDescription": "{tractate} דף {daf} עמוד {amud}: קריאת הדף עם רש״י ותוספות, וחיפוש בכל הש״ס.",
+      "meta.mishnahTitle": "משנה {tractate} פרק {chapter} | ש״ס רדאר",
+      "meta.mishnahDescription": "משנה {tractate} פרק {chapter}: קריאה עם הפרשנים, וחיפוש בכל הש״ס.",
 
       "header.title": "ש״ס רדאר",
       // A literal newline: .subtitle renders it with white-space: pre-line
@@ -402,6 +406,10 @@ var I18N = (function () {
     en: {
       "meta.description": "Search and study the Babylonian Talmud: find words, names, and phrases with adjustable context, and read any page with Rashi.",
       "doc.title": "Shas Radar — Search & Study",
+      "meta.dafTitle": "{tractate} {daf}{amud} | Shas Radar",
+      "meta.dafDescription": "Read {tractate} {daf}{amud} with Rashi and Tosafot, and search all of the Talmud.",
+      "meta.mishnahTitle": "Mishnah {tractate} chapter {chapter} | Shas Radar",
+      "meta.mishnahDescription": "Read Mishnah {tractate} chapter {chapter} with commentaries, and search all of the Talmud.",
 
       "header.title": "Shas Radar",
       "header.subtitle": "Search and study all of Shas\nwords, names, and phrases — with context",
@@ -773,6 +781,10 @@ var I18N = (function () {
     fr: {
       "meta.description": "Recherchez et étudiez le Talmud de Babylone : mots, noms et expressions avec contexte ajustable, et lecture de chaque page avec Rachi.",
       "doc.title": "Shas Radar — Recherche et étude",
+      "meta.dafTitle": "{tractate} {daf}{amud} | Shas Radar",
+      "meta.dafDescription": "Lisez {tractate} {daf}{amud} avec Rachi et les Tossafot, et recherchez dans tout le Talmud.",
+      "meta.mishnahTitle": "Michna {tractate} chapitre {chapter} | Shas Radar",
+      "meta.mishnahDescription": "Lisez la Michna {tractate} chapitre {chapter} avec les commentaires, et recherchez dans tout le Talmud.",
 
       "header.title": "Shas Radar",
       "header.subtitle": "Recherche et étude dans tout le Chas\nmots, noms et expressions — avec contexte",
