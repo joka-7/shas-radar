@@ -9,7 +9,9 @@ Each simulated visitor loops over a realistic mix: reading a Bavli page with its
     python scripts/load_test.py --base-url http://localhost:8000 --users 20 --duration 60
 
 Exits 1 if the peak RSS passes ``--max-rss-mb``, a response is a 5xx other than the memory 503,
-or a request fails outright. The 503 is the guard doing its job and is counted, not failed.
+a request fails outright, or more than ``--max-refused-share`` of requests got the memory 503.
+An occasional 503 is the guard doing its job; a steady stream of them is a server that does not
+fit its memory.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from dataclasses import dataclass, field
 TERMS = ["שלום", "תורה", "מצוה", "עולם", "אדם", "ברכה", "דין", "חכמים"]
 COMMENTARIES = ["steinsaltz", "tosafot"]
 REQUEST_TIMEOUT_S = 60
+DEFAULT_MAX_REFUSED_SHARE = 0.01
 
 
 @dataclass
@@ -166,7 +169,9 @@ def percentile(values: list[float], fraction: float) -> float:
     return ordered[min(len(ordered) - 1, int(len(ordered) * fraction))]
 
 
-def report(tally: Tally, max_rss_mb: float) -> int:
+def report(
+    tally: Tally, max_rss_mb: float, max_refused_share: float = DEFAULT_MAX_REFUSED_SHARE
+) -> int:
     """Print the outcome; return the process exit code."""
     failures = 0
     print(
@@ -194,6 +199,11 @@ def report(tally: Tally, max_rss_mb: float) -> int:
         f"{memory.get('forcedEvictions')}, refused loads {memory.get('refusedLoads')}, "
         f"book evictions {books.get('evictions')}, loaded {memory.get('loadedBooks')}"
     )
+    refused = sum(r.status == 503 for r in tally.results)
+    share = refused / len(tally.results) if tally.results else 0.0
+    if share > max_refused_share:
+        print(f"FAIL: {share:.1%} of requests refused with 503, over {max_refused_share:.1%}")
+        failures += 1
     if peak > max_rss_mb:
         print(f"FAIL: peak RSS {peak:.0f} MB passed {max_rss_mb:.0f} MB")
         failures += 1
@@ -207,6 +217,12 @@ def main() -> int:
     parser.add_argument("--users", type=int, default=20, help="concurrent visitors")
     parser.add_argument("--duration", type=int, default=60, help="seconds to run")
     parser.add_argument("--max-rss-mb", type=float, default=480, help="fail above this peak RSS")
+    parser.add_argument(
+        "--max-refused-share",
+        type=float,
+        default=DEFAULT_MAX_REFUSED_SHARE,
+        help="fail when more than this share of requests get the memory 503",
+    )
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument(
         "--default-share",
@@ -236,7 +252,7 @@ def main() -> int:
                 args.default_share,
             )
     sampler.join(timeout=3)
-    return report(tally, args.max_rss_mb)
+    return report(tally, args.max_rss_mb, args.max_refused_share)
 
 
 if __name__ == "__main__":
