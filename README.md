@@ -732,7 +732,8 @@ it only keeps the API usable directly from another origin.
 
 **Docker** — the corpus is baked into the image, so the container needs no
 network access to run the core search (only the optional AI connections
-feature above ever calls out, and only once a provider key is set):
+feature above ever calls out, and only once a provider key is set). It runs as an
+unprivileged user (`app`, uid 10001) that writes only its search index, under `/tmp`:
 
 ```bash
 docker build -t shas-radar .

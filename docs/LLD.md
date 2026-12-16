@@ -203,14 +203,14 @@ One place a query matched: `tractate`, `start` (token position), `length`
 | Function | Returns | Cost |
 | --- | --- | --- |
 | `find_exact_word(corpus, word)` | Every position for `word` | One `by_word` binary search per tractate |
-| `find_with_prefix(corpus, word)` | Positions where a word *ends with* `word` but isn't it | Linear scan of each tractate's distinct vocabulary |
+| `find_with_prefix(corpus, word)` | Positions where a word *ends with* `word` but isn't it | One `by_word.suffix_matches` binary search per tractate |
 | `find_phrase(corpus, words)` | Consecutive-position matches for a multi-word query | `by_word` lookup of the first word, then a positional check |
-| `find_phrase_with_prefix(corpus, words)` | Same, but the phrase's first word also gets attached-prefix treatment | Vocabulary scan + positional check |
+| `find_phrase_with_prefix(corpus, words)` | Same, but the phrase's first word also gets attached-prefix treatment | `suffix_matches` + positional check |
 | `find_proximity(corpus, a, b, within)` | `{tractate, posA, posB}` pairs within `within` tokens, either order | `by_word` hits on both, then a bounded double loop |
 
 The four `find_*` functions take an optional `pointed` tuple (a `Query`'s `pointed`). `_pointing_agrees` then keeps a candidate only if each pointed word equals the printed word's `pointed_form` (the first word of a with-prefix match: ends with it); unpointed words match any vocalization.
 
-**Why "prefix" search is really a suffix scan.** Hebrew/Aramaic clitics
+**Why "prefix" search is really a suffix lookup.** Hebrew/Aramaic clitics
 (ו/ה/ב/כ/ל/מ/ש, and combinations) attach to the *front* of a word, so a
 search for אביי also has to find דאביי. The rule that expresses that is "the
 candidate word ends with the query" — `find_with_prefix` is named for the
