@@ -13,7 +13,8 @@ shas-radar/
 │   │   └── feature.yml
 │   ├── workflows/
 │   │   ├── ci.yml
-│   │   └── security.yml
+│   │   ├── security.yml
+│   │   └── shared-files.yml
 │   ├── copilot-instructions.md
 │   └── dependabot.yml
 ├── app/
@@ -78,6 +79,7 @@ shas-radar/
 │   ├── build_mishnayomi.mjs
 │   ├── build_pages.py                 # Write the pages the page keeps ready, as files served with it, so they need no server.
 │   ├── build_yerushalmi_yomi.py       # Write ``data/yerushalmi-yomi.json``: the daf of the Yerushalmi Yomi cycle for every day.
+│   ├── check_shared_files.py          # Check the files these sibling apps copy from one another for drift.
 │   ├── gen_tree.py                    # Generate or check the annotated repository tree used in the docs.
 │   └── load_test.py                   # Drive a running server with concurrent visitors and report whether memory and latency hold.
 ├── static/
@@ -144,6 +146,7 @@ shas-radar/
 │   ├── test_build_gemara_english.py   # Tests for scripts/build_gemara_english.py, on synthetic data (no network).
 │   ├── test_build_pages.py            # Tests for scripts/build_pages.py: the Mishnah and the coming dafim shipped with the page.
 │   ├── test_build_yerushalmi_yomi.py  # Tests for scripts/build_yerushalmi_yomi.py: reading a day of Sefaria's calendar.
+│   ├── test_check_shared_files.py     # Tests for scripts/check_shared_files.py: drift between the files the sibling apps share.
 │   ├── test_citation.py               # Tests for app/citation.py: ref packing and the folio citation scheme.
 │   ├── test_commentary.py             # Tests for app/commentary.py: a commentary's comments on one page, on the real data.
 │   ├── test_commentary_store.py       # Tests for app/commentary_store.py: display-only commentaries, read a tractate at a time.
@@ -181,6 +184,7 @@ shas-radar/
 ├── render.yaml
 ├── requirements-dev.txt
 ├── requirements.txt
+├── shared-files.sha256
 └── vercel.json
 ```
 <!-- END GENERATED TREE -->

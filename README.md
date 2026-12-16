@@ -652,6 +652,20 @@ and a mark range wide enough to accidentally swallow maqaf. The AI
 connections feature's server side is only the prompt (`tests/test_ai.py`),
 so the suite never makes a network call or needs an API key.
 
+## Shared files
+
+shas-radar, helech-va-ruach and ot-va-ot copy some files from one another byte for
+byte: the Drive sync (`static/drive-sync.js`), the model picker's logic
+(`frontend/src/currentConfig.ts`, `modelDiscovery.ts`), the rate limiter
+(`app/rate_limit.py`) and others. `shared-files.sha256` lists them with their SHA-256.
+To change one, make the same change in every app that lists it, then run
+`python scripts/check_shared_files.py --write` in each and commit the list with the
+change. CI fails a pull request whose shared file no longer matches the list, and
+`.github/workflows/shared-files.yml` compares the three apps' lists after every merge
+and weekly, failing while a shared change has reached some apps and not others. Files
+Dependabot edits (`requirements*.txt`, the workflows) stay off the list, since it bumps
+each repository on its own.
+
 ## Deploying
 
 `static/*.js`, `*.css` and `/` are served with `Cache-Control: no-cache`
@@ -765,6 +779,7 @@ shas-radar/
 ├── render.yaml
 ├── requirements-dev.txt
 ├── requirements.txt
+├── shared-files.sha256
 └── vercel.json
 ```
 <!-- END GENERATED TREE -->
