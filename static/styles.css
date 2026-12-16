@@ -284,7 +284,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   min-height: 48px;
   padding-inline: 1.35rem;
   font: 700 1rem var(--font);
-  color: #fff;
+  color: var(--seg-on-text);
   background: var(--accent);
   border: 0;
   border-radius: var(--radius-sm);
@@ -889,7 +889,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .ai-settings-dialog .lang-switch { background: var(--surface-2); }
 .ai-settings-dialog .lang-btn { color: var(--text-soft); }
 .ai-settings-dialog .lang-btn:hover { opacity: 1; color: var(--text); }
-.ai-settings-dialog .lang-btn.active { background: var(--accent); color: #fff; }
+.ai-settings-dialog .lang-btn.active { background: var(--accent); color: var(--seg-on-text); }
 
 /* Install: a full-width row, same shell as .connections-btn below --
    moved here from a fixed corner FAB (see the HTML comment above it in
@@ -904,7 +904,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   width: 100%;
   min-height: 44px;
   font: 600 .9rem var(--font);
-  color: #fff;
+  color: var(--seg-on-text);
   background: var(--accent);
   border: 0;
   border-radius: var(--radius-sm);
@@ -1601,7 +1601,7 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 
 .text-lang-switch { display: inline-flex; margin: 0 0 .6rem; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .text-lang-btn { font: 500 .8rem var(--font); padding: .3rem .8rem; background: transparent; color: var(--text-soft); border: 0; cursor: pointer; }
-.text-lang-btn.active { background: var(--accent); color: #fff; }
+.text-lang-btn.active { background: var(--accent); color: var(--seg-on-text); }
 .credit-fold { margin-top: .8rem; color: var(--text-faint); font-size: .85rem; }
 .credit-fold summary { cursor: pointer; }
 .credit-fold:not(:has(.attribution)) { display: none; }
