@@ -12,6 +12,7 @@ the CORS allowlist a cross-origin caller has to pass.
 
 from __future__ import annotations
 
+import logging
 import os
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -20,6 +21,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -95,6 +97,9 @@ mishnah_commentary_stores = MishnahCommentaryStores.from_environ(os.environ, mem
 library = BookLibrary.from_environ(os.environ, memory_guard)
 gemara_translation = GemaraTranslation()
 english_index = EnglishSearchIndex()
+
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -899,6 +904,22 @@ def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse
     else:
         content = {"error": detail, "code": None}
     return JSONResponse(status_code=exc.status_code, content=content)
+
+
+@app.exception_handler(RequestValidationError)
+def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Return FastAPI's own 422s in the ``{error, code}`` shape every other error uses.
+
+    ``code`` is null, as for any error without a stable code, so the page shows its generic
+    message; ``error`` names each invalid field for a direct API caller. The submitted values
+    are left out: they are the caller's input, not ours to echo.
+    """
+    problems = "; ".join(
+        f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}" for error in exc.errors()
+    )
+    return JSONResponse(
+        status_code=422, content={"error": f"Invalid request: {problems}", "code": None}
+    )
 
 
 @app.exception_handler(MemoryPressureError)
