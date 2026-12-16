@@ -168,6 +168,7 @@ shas-radar/
 │   ├── test_search.py                 # Tests for the corpus, matching logic, and API -- against the real committed corpus rather than a fixture, the same way פסוק לשם's tests do.
 │   └── test_yerushalmiyomi.py         # Tests for app/yerushalmiyomi.py and /api/yerushalmiyomi: the Yerushalmi Yomi calendar.
 ├── .ai
+├── .ai-sync-state.json
 ├── .env.example
 ├── .gitignore
 ├── .gitmodules
