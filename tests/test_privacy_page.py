@@ -47,6 +47,7 @@ COVERED_BY = {
     "shas-radar:drive-ledger": DRIVE,
     "shas-radar:drive-account": ACCOUNT,
     "shas-radar:tour-seen": MARKS,
+    "shas-radar:installed": MARKS,
     "shas-radar:storage-persist-asked": MARKS,
     "shas-radar:locale-changed": MARKS,
     "shas-radar:recent-limit": MARKS,
