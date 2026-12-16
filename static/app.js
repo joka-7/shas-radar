@@ -2667,7 +2667,11 @@
       return day.mishnayot.map(function (ref) { return { tractate: ref.tractate.he, chapter: ref.chapter }; });
     }
     if (!day.inBavli) return [];
-    return ["a", "b"].map(function (amud) { return { tractate: day.tractate.he, daf: day.daf, amud: amud }; });
+    // A tractate can end on the first side of its last daf (Arakhin 34a): skip a side it does not have.
+    var info = readerTractateInfo(day.tractate.he);
+    return ["a", "b"]
+      .filter(function (amud) { return !(info && info.pageRange) || pageInRange(info, day.daf, amud); })
+      .map(function (amud) { return { tractate: day.tractate.he, daf: day.daf, amud: amud }; });
   }
 
   // The Mishnah and the coming months' dafim are also files served with the page (scripts/build_pages.py):
@@ -2706,7 +2710,21 @@
       ? new URLSearchParams({ book: chapterBookOf(position.tractate), tractate: position.tractate, chapter: String(position.chapter) })
       : new URLSearchParams({ book: READER_BOOK, tractate: position.tractate, daf: String(position.daf), amud: position.amud });
     return apiFetch((mishnah ? "/api/mishnah?" : "/api/daf?") + params.toString())
-      .then(function (response) { if (!response.ok) throw new Error("page " + response.status); return response.json(); });
+      .then(function (response) {
+        if (!response.ok) {
+          var error = new Error("page " + response.status);
+          error.status = response.status;
+          throw error;
+        }
+        return response.json();
+      });
+  }
+
+  // A page the server says is not there is skipped, so it cannot stop the pages after it from being kept.
+  // Anything else (a waking server, the rate limit) still fails the run, which is then tried again.
+  function skipMissingPage(error) {
+    if (error && error.status >= 400 && error.status < 500 && error.status !== 429) return;
+    throw error;
   }
 
   function aheadRequest(position) {
@@ -2759,7 +2777,7 @@
       return dropStaleAhead(wanted.map(positionKey)).then(function () {
         // One at a time: the server may be waking, and the reader's own request should not queue behind many.
         return missing.reduce(function (done, position) {
-          return done.then(function () { return aheadRequest(position).then(keepAhead); });
+          return done.then(function () { return aheadRequest(position).then(keepAhead, skipMissingPage); });
         }, Promise.resolve()).then(function () { if (missing.length) askPersistentStorage(); });
       });
     });
