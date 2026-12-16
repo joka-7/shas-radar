@@ -106,7 +106,9 @@ logger = logging.getLogger(__name__)
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Load and index the default book at boot, rather than on the first request."""
     corpus = library.corpus(library.default)
-    print(f"Loaded {len(corpus):,} tokens from {len(corpus.tractates)} tractates.")
+    # uvicorn configures only its own loggers; without this the app's INFO lines are dropped.
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
+    logger.info("Loaded %s tokens from %d tractates.", f"{len(corpus):,}", len(corpus.tractates))
     yield
 
 
