@@ -197,10 +197,12 @@ without waiting on them.
 
 Matching never scans the whole ~1.86M-token corpus for the common cases:
 `Tractate.build_index()` builds `by_word` (normalized word → positions, a
-`WordIndex` of three flat arrays), so exact-word lookups are binary searches. The attached-prefix modes (`find_with_
-prefix`, `find_phrase_with_prefix`) scan each tractate's distinct vocabulary
-instead — tens of thousands of words, not the token stream — measured at
-~18ms across the whole corpus.
+`WordIndex` of flat arrays), so exact-word lookups are binary searches. The attached-prefix modes (`find_with_
+prefix`, `find_phrase_with_prefix`) need every word that ends with the searched
+word; `WordIndex` keeps its word ids sorted by reversed spelling, so those words
+form one run found by binary search instead of a scan of the vocabulary. Measured
+in-process on the full Bavli, this took the median search request from 53 ms to
+11 ms, for 4 bytes more per distinct word (about 2.6 MB across all books).
 
 The Render-cold-start problem is why the frontend is deployed twice rather
 than once: served only from Render, the *page itself* would wait on the
