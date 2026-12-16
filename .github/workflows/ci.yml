@@ -62,6 +62,41 @@ jobs:
           python scripts/gen_tree.py --project . --output docs/STRUCTURE.md --check
           python scripts/gen_tree.py --project . --output README.md --max-depth 1 --check
 
+  static-js:
+    name: Static page scripts
+    runs-on: ubuntu-latest
+    steps:
+      # static/router.js is plain JavaScript with no build step; its tests use
+      # Node's built-in runner, so nothing is installed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 22
+
+      - name: Run the router tests
+        run: node --test tests/static/*.test.js
+
+  sitemap-drift:
+    name: Sitemap is current
+    runs-on: ubuntu-latest
+    steps:
+      # static/sitemap.xml lists every Bavli page and is generated from the
+      # tractate index, so a changed index must come with a regenerated file.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the app
+        run: pip install -r requirements-dev.txt
+
+      - name: Rebuild the sitemap and compare
+        run: |
+          python -m scripts.build_sitemap
+          git diff --exit-code -- static/sitemap.xml
+
   # Some files are copied byte for byte between shas-radar, helech-va-ruach and ot-va-ot
   # and listed with their hashes in shared-files.sha256. A change to one of them fails
   # here until the list is updated (scripts/check_shared_files.py --write), so it can't

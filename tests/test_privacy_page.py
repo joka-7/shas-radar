@@ -55,7 +55,7 @@ COVERED_BY = {
     "shas-radar:mishnayomi-months": OFFLINE,
     "shas-radar:yerushalmiyomi-months": OFFLINE,
     "shas-radar": SAVED,
-    "shas-radar-shell-v1": OFFLINE,
+    "shas-radar-shell-v2": OFFLINE,
     "kavanu-return": RETURN,
 }
 
