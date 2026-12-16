@@ -285,7 +285,7 @@ minute); a page opened that way is not replaced when the server answers.
 - **Recent**: each page read is also remembered, the last 10 by default (5, 10, 20 or 50, or any whole number from 1 to 500 typed into the same box, chosen in the settings; the explanation under each setting waits behind one button at the top of the dialog), listed under "נקראו לאחרונה",
   unless it was saved. The read and the write of one record are a single transaction, so a
   save made while a recent copy is being updated is never undone.
-- **Load test**: `python scripts/load_test.py --base-url http://localhost:8000 --users 20 --duration 60` drives a running server with concurrent visitors (page reads with commentary, searches and proximity searches across the enabled books; `--default-share` sets how much of the search goes to the Bavli) and prints status counts, latency percentiles and the peak memory from `/api/health/memory`. It exits 1 if the peak passes `--max-rss-mb` or any response is a 5xx other than the guard's 503.
+- **Load test**: `python scripts/load_test.py --base-url http://localhost:8000 --users 20 --duration 60` drives a running server (start it with `RATE_LIMIT_PER_MINUTE=0`: every simulated visitor comes from one address, which the rate limit would otherwise throttle) with concurrent visitors (page reads with commentary, searches and proximity searches across the enabled books; `--default-share` sets how much of the search goes to the Bavli) and prints status counts, latency percentiles and the peak memory from `/api/health/memory`. It exits 1 if the peak passes `--max-rss-mb`, any response is a 5xx other than the guard's 503, or more than `--max-refused-share` (default 1%) of requests got that 503.
 - **Long lists**: each list (saved, recent, notes) shows its newest 10; the rest wait behind a "הצג עוד N" button that opens them, and "הצג פחות" folds them again.
 - **Download** writes the page as it is shown, every note open, into one self-contained
   `.html` file (`Berakhot_2a.html`), styled with the app's stylesheet.
@@ -652,12 +652,35 @@ and a mark range wide enough to accidentally swallow maqaf. The AI
 connections feature's server side is only the prompt (`tests/test_ai.py`),
 so the suite never makes a network call or needs an API key.
 
+## Shared files
+
+shas-radar, helech-va-ruach and ot-va-ot copy some files from one another byte for
+byte: the Drive sync (`static/drive-sync.js`), the model picker's logic
+(`frontend/src/currentConfig.ts`, `modelDiscovery.ts`), the rate limiter
+(`app/rate_limit.py`) and others. `shared-files.sha256` lists them with their SHA-256.
+To change one, make the same change in every app that lists it, then run
+`python scripts/check_shared_files.py --write` in each and commit the list with the
+change. CI fails a pull request whose shared file no longer matches the list, and
+`.github/workflows/shared-files.yml` compares the three apps' lists after every merge
+and weekly, failing while a shared change has reached some apps and not others. Files
+Dependabot edits (`requirements*.txt`, the workflows) stay off the list, since it bumps
+each repository on its own.
+
 ## Deploying
 
 `static/*.js`, `*.css` and `/` are served with `Cache-Control: no-cache`
 (`app/main.py`), so every deploy takes effect immediately — a browser always
 revalidates before using a cached copy, rather than a stale `app.js` outliving
 a deploy because its URL never changes.
+
+Every response, page and API alike, also carries a Content-Security-Policy and
+`X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy` headers
+(`SECURITY_HEADERS` in `app/main.py`). Scripts may come only from this origin and
+Google's sign-in, and no other site may frame the page: the browser holds the
+visitor's AI keys and Drive token, so an injected script is the one thing that must
+not run. `vercel.json` sends the same headers for the copy on Vercel, and
+`tests/test_search.py` fails if the two differ. A new third-party script, font or
+frame source has to be added to both.
 
 **Render (the API)** — `render.yaml` is a blueprint; point Render at the repo
 and it builds and starts with a `/api/health` health check. The blueprint uses the
@@ -709,7 +732,8 @@ it only keeps the API usable directly from another origin.
 
 **Docker** — the corpus is baked into the image, so the container needs no
 network access to run the core search (only the optional AI connections
-feature above ever calls out, and only once a provider key is set):
+feature above ever calls out, and only once a provider key is set). It runs as an
+unprivileged user (`app`, uid 10001) that writes only its search index, under `/tmp`:
 
 ```bash
 docker build -t shas-radar .
@@ -756,6 +780,7 @@ shas-radar/
 ├── render.yaml
 ├── requirements-dev.txt
 ├── requirements.txt
+├── shared-files.sha256
 └── vercel.json
 ```
 <!-- END GENERATED TREE -->

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -49,6 +50,7 @@ from .mishnah_commentary import (
 )
 from .mishnayomi import FIRST_SUPPORTED_DAY as MISHNA_FIRST_DAY
 from .mishnayomi import month_days as mishna_month_days
+from .rate_limit import RateLimitConfig, RateLimiter, client_address, retry_after_header
 from .reader import (
     NotChapteredBookError,
     NotPagedBookError,
@@ -114,6 +116,29 @@ app = FastAPI(
 )
 
 
+# Registered before CORS and the security headers so that they wrap it: a refused
+# request still carries both. Only the API is limited; the page and its assets are not.
+rate_limiter = RateLimiter(RateLimitConfig.from_environ(os.environ), time.monotonic)
+
+
+@app.middleware("http")
+async def limit_api_rate(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Answer 429, with Retry-After, to a client past its share of API requests."""
+    if not request.url.path.startswith("/api/"):
+        return await call_next(request)
+    peer = request.client.host if request.client else None
+    wait = rate_limiter.retry_after(client_address(request.headers.get("x-forwarded-for"), peer))
+    if wait > 0:
+        return JSONResponse(
+            status_code=429,
+            headers={"Retry-After": retry_after_header(wait)},
+            content={"error": "Too many requests; try again shortly.", "code": "rate_limited"},
+        )
+    return await call_next(request)
+
+
 # Who may call this API from a browser on another origin.
 #
 # An explicit allowlist rather than "*", so an unrelated page can't use this
@@ -167,6 +192,50 @@ async def no_cache_static_assets(
     path = request.url.path
     if path == "/" or path.endswith((".html", ".js", ".css")):
         response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+# The page keeps the visitor's AI keys and Google Drive token in localStorage, so no
+# script but ours may run on it: scripts come only from this origin and Google's
+# sign-in. Styles may be inline because the page injects <style> (the HTML exports,
+# and the vendored daf renderer in shas-radar). connect-src stays open to any https
+# origin and to localhost, because the AI settings take any provider's address,
+# Ollama on this machine included. vercel.json sends the same headers for the copy
+# on Vercel; a test keeps the two equal.
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self' https://accounts.google.com/gsi/client",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com"
+        " https://accounts.google.com/gsi/style",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https:",
+        "connect-src 'self' https: http://localhost:* http://127.0.0.1:*",
+        "frame-src https://accounts.google.com/gsi/",
+        "worker-src 'self'",
+        "manifest-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+}
+
+
+@app.middleware("http")
+async def security_headers(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Send ``SECURITY_HEADERS`` with every response, the API's included."""
+    response = await call_next(request)
+    response.headers.update(SECURITY_HEADERS)
     return response
 
 

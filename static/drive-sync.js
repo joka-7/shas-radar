@@ -34,7 +34,7 @@
   var RENEW_AHEAD_MS = 5 * 60 * 1000;
   // How long the notice shows before Google's window opens. Well inside the few seconds a browser
   // allows between a tap and a window opened for it.
-  var NOTICE_MS = 1200;
+  var NOTICE_MS = 2500;
   var PARALLEL = 4;
 
   function SyncError(code, message) {
@@ -114,14 +114,13 @@
 
   // options: clientId, prefix (storage keys), store {listKept, put, remove}, validate(item) -> item
   // (throws on a bad one), onPulled() after the local store changed, and for tests fetch, subtle,
-  // local, session, now.
+  // local, now.
   function create(options) {
     var clientId = options.clientId || "";
     var store = options.store;
     var fetchFn = options.fetch || function () { return root.fetch.apply(root, arguments); };
     var subtle = options.subtle || (root.crypto && root.crypto.subtle);
     var local = options.local || root.localStorage;
-    var session = options.session || root.localStorage;
     var now = options.now || Date.now;
     var enabledKey = options.prefix + ":drive-on";
     var ledgerKey = options.prefix + ":drive-ledger";
@@ -138,6 +137,7 @@
     var pendingToken = null;
     var renewalDeclined = false;
     var asking = false;
+    var expiryTimer = null;
     var lastSyncAt = 0;
 
     function setStatus(phase, detail, extra) {
@@ -165,7 +165,7 @@
 
     function cachedToken() {
       try {
-        var stored = JSON.parse(read(session, tokenKey) || "null");
+        var stored = JSON.parse(read(local, tokenKey) || "null");
         if (stored && typeof stored.token === "string" && stored.exp - 60000 > now()) return stored.token;
       } catch (err) { /* a damaged value is the same as none */ }
       return null;
@@ -208,10 +208,11 @@
             pending.reject(SyncError("auth", response.error || "no token"));
             return;
           }
-          write(session, tokenKey, JSON.stringify({
+          write(local, tokenKey, JSON.stringify({
             token: response.access_token,
             exp: now() + Number(response.expires_in || 3600) * 1000,
           }));
+          armExpiry();
           pending.resolve(response.access_token);
         },
         error_callback: function (failure) {
@@ -223,9 +224,22 @@
       return tokenClient;
     }
 
+    // A page left open past the hour: when the sign-in is nearly up, say so (the strip at the top) without
+    // waiting for a failed sync, so the next tap renews it and no reload is needed.
+    function armExpiry() {
+      clearTimeout(expiryTimer);
+      var stored = null;
+      try { stored = JSON.parse(read(local, tokenKey) || "null"); } catch (err) { return; }
+      if (!stored || typeof stored.exp !== "number") return;
+      var wait = Math.min(Math.max(stored.exp - RENEW_AHEAD_MS - now(), 0), 2147483647);
+      expiryTimer = setTimeout(function () {
+        if (read(local, enabledKey) === "1" && needsRenewal() && status.phase !== "syncing") setStatus("needsSignIn");
+      }, wait);
+    }
+
     function needsRenewal() {
       try {
-        var stored = JSON.parse(read(session, tokenKey) || "null");
+        var stored = JSON.parse(read(local, tokenKey) || "null");
         if (stored && typeof stored.token === "string") return stored.exp - RENEW_AHEAD_MS <= now();
       } catch (err) { /* a damaged value is the same as none */ }
       return true;
@@ -279,7 +293,7 @@
       request.headers = Object.assign({ Authorization: "Bearer " + token }, init && init.headers);
       return fetchFn(url, request).then(function (response) {
         if (response.status === 401) {
-          write(session, tokenKey, null);
+          write(local, tokenKey, null);
           throw SyncError("auth", "token rejected");
         }
         if (!response.ok) throw SyncError("drive", "Drive answered " + response.status);
@@ -434,7 +448,12 @@
       // Start from the page load: a connected visitor with a live token syncs without asking.
       resume: function () {
         if (!clientId || read(local, enabledKey) !== "1") return Promise.resolve();
-        if (cachedToken()) return syncNow();
+        if (cachedToken()) {
+          // Loaded now so a tap after the hour can renew the sign-in without a reload.
+          loadGsi().catch(function () { /* the next tap retries */ });
+          armExpiry();
+          return syncNow();
+        }
         setStatus("needsSignIn");
         return loadGsi().catch(function () { /* the button retries */ });
       },
@@ -446,7 +465,7 @@
         if (!clientId || read(local, enabledKey) !== "1" || renewalDeclined || pendingToken || asking) return;
         if (!needsRenewal() || !root.google || !root.google.accounts) return;
         requestAfterNotice().then(function () {
-          if (read(local, enabledKey) !== "1") write(session, tokenKey, null); // disconnected meanwhile
+          if (read(local, enabledKey) !== "1") write(local, tokenKey, null); // disconnected meanwhile
           return syncNow();
         }, function () { renewalDeclined = true; });
       },
@@ -467,7 +486,7 @@
       disconnect: function () {
         var token = cachedToken();
         if (token && root.google && root.google.accounts) root.google.accounts.oauth2.revoke(token);
-        write(session, tokenKey, null);
+        write(local, tokenKey, null);
         write(local, enabledKey, null);
         write(local, ledgerKey, null);
         write(local, accountKey, null);

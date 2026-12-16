@@ -131,9 +131,8 @@ def find_with_prefix(
 ) -> list[Match]:
     """Words that end with the query but aren't the query outright.
 
-    A linear scan over each tractate's distinct vocabulary (tens of thousands
-    of words, not the ~1.9M-token corpus itself) -- measured at ~18ms across
-    the whole corpus for a real query, fast enough to run inline.
+    Each tractate's ``WordIndex`` finds those words by binary search over its
+    vocabulary sorted by reversed spelling, so no vocabulary is scanned.
     """
     matches: list[Match] = []
     for tr in corpus.tractates:
@@ -171,10 +170,8 @@ def find_phrase_with_prefix(
 
     Same "ends with" clitic rule as :func:`find_with_prefix`, applied only
     to the phrase's first word -- every word after it still has to match
-    exactly, the same way :func:`find_phrase` requires. A linear scan over
-    each tractate's distinct vocabulary, same cost profile as
-    :func:`find_with_prefix` (tens of thousands of words, not the whole
-    corpus), with a phrase check tacked on per candidate position.
+    exactly, the same way :func:`find_phrase` requires. Same cost profile as
+    :func:`find_with_prefix`, with a phrase check per candidate position.
     """
     first, rest = words_norm[0], words_norm[1:]
     matches = []

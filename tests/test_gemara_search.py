@@ -1,6 +1,8 @@
 """Tests for app/gemara_search.py and /api/search?lang=en, on a small archive and the real one."""
 
+import gc
 import json
+import warnings
 import zipfile
 from pathlib import Path
 
@@ -111,6 +113,22 @@ class TestEnglishSearchIndex:
         with zipfile.ZipFile(archive, "a") as out:
             out.writestr("Shabbat/4.0.json", json.dumps({"segments": ["Another love."]}))
         assert EnglishSearchIndex(archive, cache).search(("love",), None, 10, 0)[0] == 4
+
+    def test_closes_every_database_connection_it_opens(self, archive, tmp_path):
+        # Arrange: a cache the second index finds already built, so building, checking and
+        # searching all open a connection.
+        cache = tmp_path / "cache"
+        make = lambda: EnglishSearchIndex(archive, cache)  # noqa: E731
+
+        # Act
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            make().search(("love",), None, 1, 0)
+            make().search(("love",), None, 1, 0)
+            gc.collect()
+
+        # Assert
+        assert [w for w in caught if issubclass(w.category, ResourceWarning)] == []
 
     def test_raises_when_the_archive_is_not_readable(self, tmp_path):
         broken = tmp_path / "broken.zip"

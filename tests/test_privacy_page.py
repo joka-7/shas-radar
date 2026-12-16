@@ -1,0 +1,88 @@
+"""Tests for static/privacy.html: it names every kind of data the app keeps in the browser."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+PRIVACY_PAGE = ROOT / "static" / "privacy.html"
+
+# The phrase on the privacy page that covers each kind of data.
+SETTINGS = "הגדרות התצוגה"
+STUDY = "הלימוד שלכם"
+SAVED = "דפים וחיפושים ששמרתם"
+AI = "מפתחות API"
+DRIVE = "אישור הגישה של Google"
+ACCOUNT = "כתובת הדוא״ל של החשבון"
+MARKS = "סימונים טכניים"
+OFFLINE = "עותק של קבצי האפליקציה"
+RETURN = "אז קבענו"
+
+# Every name the code stores data under in this browser (localStorage, sessionStorage, IndexedDB
+# and the service worker's cache), with the phrase that covers it. A new name fails
+# test_every_stored_name_is_covered until it is added here: the moment to check that the privacy
+# page still says what stays on the device.
+COVERED_BY = {
+    "shas-radar:locale": SETTINGS,
+    "shas-radar:book": SETTINGS,
+    "shas-radar:search-lang": SETTINGS,
+    "shas-radar:text-lang": SETTINGS,
+    "shas-radar:show-numbers": SETTINGS,
+    "shas-radar:theme": SETTINGS,
+    "shas-radar:reader-commentaries": SETTINGS,
+    "shas-radar:mishnah-commentaries": SETTINGS,
+    "shas-radar:reader-rashi": SETTINGS,
+    "shas-radar:reader-view": SETTINGS,
+    "shas-radar:calendar-book": SETTINGS,
+    "shas-radar:calendar-kind": SETTINGS,
+    "shas-radar:notes": STUDY,
+    "shas-radar:done": STUDY,
+    "shas-radar:calendar-done": STUDY,
+    "shas-radar:reader-position": STUDY,
+    "shas-radar:ai-config": AI,
+    "shas-radar:ai-external-chat-favorite": AI,
+    "shas-radar:drive-on": DRIVE,
+    "shas-radar:drive-token": DRIVE,
+    "shas-radar:drive-ledger": DRIVE,
+    "shas-radar:drive-account": ACCOUNT,
+    "shas-radar:tour-seen": MARKS,
+    "shas-radar:installed": MARKS,
+    "shas-radar:storage-persist-asked": MARKS,
+    "shas-radar:locale-changed": MARKS,
+    "shas-radar:recent-limit": MARKS,
+    "shas-radar:dafyomi-months": OFFLINE,
+    "shas-radar:mishnayomi-months": OFFLINE,
+    "shas-radar:yerushalmiyomi-months": OFFLINE,
+    "shas-radar": SAVED,
+    "shas-radar-shell-v2": OFFLINE,
+    "kavanu-return": RETURN,
+}
+
+# A storage name written out as a string, and the keys drive-sync.js builds from its prefix. A name
+# assembled any other way (`KEY.replace(...)`) is not seen; give such names their own literal.
+STORED_NAME = re.compile(r"[\"'`]((?:shas-radar)(?:[:-][\w.-]+)?|kavanu-return)[\"'`]")
+DRIVE_KEY = re.compile(r'prefix \+ ":([\w-]+)"')
+
+
+def stored_names() -> set[str]:
+    """Every storage name in the page's code (static/*.js and the React sources)."""
+    sources = [*(ROOT / "static").glob("*.js"), *(ROOT / "frontend" / "src").rglob("*.ts*")]
+    names: set[str] = set()
+    for path in sources:
+        code = path.read_text(encoding="utf-8")
+        names |= set(STORED_NAME.findall(code))
+        names |= {f"shas-radar:{suffix}" for suffix in DRIVE_KEY.findall(code)}
+    return names
+
+
+class TestPrivacyPage:
+    def test_every_stored_name_is_covered(self):
+        assert stored_names() - COVERED_BY.keys() == set()
+
+    def test_lists_no_name_the_code_no_longer_uses(self):
+        assert COVERED_BY.keys() - stored_names() == set()
+
+    @pytest.mark.parametrize("phrase", sorted(set(COVERED_BY.values())))
+    def test_names_each_kind_of_stored_data(self, phrase):
+        assert phrase in PRIVACY_PAGE.read_text(encoding="utf-8")

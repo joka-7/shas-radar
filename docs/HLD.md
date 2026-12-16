@@ -68,6 +68,15 @@ what links a set of results the visitor has selected.
   The guard bounds memory but does not make five books fit 512MB for a crowd: a book dropped
   from the cache is not always returned to the OS (RSS stayed at 450MB with only the Bavli loaded),
   so the sure ways to serve more at once are fewer enabled books or a larger instance.
+- *Two malloc arenas.* Most of that growth was not data. Measured on one core with the guard's
+  limits raised out of the way, all five books loaded and idle took 249MB, yet 20 visitors drove
+  the process to 576MB and 50 to 629MB; page reads alone reached 548MB. Sync endpoints run on a
+  thread pool, glibc gives each thread its own malloc arena, and the memory freed after every
+  commentary tractate is parsed (the cache keeps four of 37, so a random page usually misses)
+  stays spread over them. `render.yaml` sets `MALLOC_ARENA_MAX=2`; with the production limits
+  (420/480MB), all five books and both commentaries, the peak was 336MB at 20 visitors, 364MB at
+  50 and 368MB at 100, with no refusals and no book dropped, at the same throughput. What limits
+  a crowd now is CPU: at 100 visitors on one core, p95 of a page read was 6.2s.
   `MAX_CACHED_BOOKS` and `MAX_CACHED_TRACTATES` bound the caches by count as well
   (`app/lru.py`); `/api/health/memory` reports RSS, what is loaded and hit and
   eviction counts.
@@ -188,10 +197,12 @@ without waiting on them.
 
 Matching never scans the whole ~1.86M-token corpus for the common cases:
 `Tractate.build_index()` builds `by_word` (normalized word → positions, a
-`WordIndex` of three flat arrays), so exact-word lookups are binary searches. The attached-prefix modes (`find_with_
-prefix`, `find_phrase_with_prefix`) scan each tractate's distinct vocabulary
-instead — tens of thousands of words, not the token stream — measured at
-~18ms across the whole corpus.
+`WordIndex` of flat arrays), so exact-word lookups are binary searches. The attached-prefix modes (`find_with_
+prefix`, `find_phrase_with_prefix`) need every word that ends with the searched
+word; `WordIndex` keeps its word ids sorted by reversed spelling, so those words
+form one run found by binary search instead of a scan of the vocabulary. Measured
+in-process on the full Bavli, this took the median search request from 53 ms to
+11 ms, for 4 bytes more per distinct word (about 2.6 MB across all books).
 
 The Render-cold-start problem is why the frontend is deployed twice rather
 than once: served only from Render, the *page itself* would wait on the
@@ -242,7 +253,10 @@ service is redeploying the image.
 Search itself needs no configuration beyond `$PORT` (supplied by the
 platform), `ALLOWED_ORIGINS` (the CORS allowlist — a plain list of
 hostnames, not a secret) and `ENABLED_BOOKS` (comma-separated book ids, default
-`bavli`; a typo or a missing data file stops the server at startup). The
+`bavli`; a typo or a missing data file stops the server at startup).
+`RATE_LIMIT_PER_MINUTE` and `RATE_LIMIT_BURST` (defaults 600 and 200; `0` turns the
+limit off) set how many `/api/` requests one client may make before getting a 429 — see
+[`LLD.md`](LLD.md). The
 optional AI feature needs no server configuration: there is no server AI
 key. A visitor's own key ("bring your own key") never reaches the server;
 the browser sends it straight to the vendor, and `POST /api/analyze/prompt`

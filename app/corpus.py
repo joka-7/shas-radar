@@ -68,17 +68,19 @@ class Segment:
 
 
 class WordIndex:
-    """Where each word occurs, kept as three flat arrays.
+    """Where each word occurs, kept as flat arrays.
 
     A dict of one ``array.array`` per distinct word costs about 100 bytes of
     object overhead per word before it holds a single position -- more than
     the positions themselves, since over half of a tractate's distinct words
     occur exactly once. Here the sorted distinct words sit in one list, each
     word's slice of one shared positions array is found through an offsets
-    array, and a lookup is a binary search.
+    array, and a lookup is a binary search. Two more arrays serve suffix
+    lookups: word ids sorted by reversed spelling, and each word's rank in
+    order of first appearance.
     """
 
-    __slots__ = ("_first_seen", "_offsets", "_positions", "_words")
+    __slots__ = ("_by_suffix", "_offsets", "_positions", "_rank", "_words")
 
     def __init__(self, tokens: Sequence[str]):
         """
@@ -96,10 +98,18 @@ class WordIndex:
         for index in ids:
             counts[index + 1] += 1
         self._offsets: array.array[int] = array.array("I", itertools.accumulate(counts))
-        # Word ids in order of first appearance: the order suffix_matches reports in,
+        # Each word's rank in order of first appearance: the order suffix_matches reports in,
         # so results page the same way they did when this was a dict built in reading order.
-        self._first_seen: array.array[int] = array.array(
-            "I", sorted(range(len(self._words)), key=lambda i: self._positions[self._offsets[i]])
+        first_seen = sorted(
+            range(len(self._words)), key=lambda i: self._positions[self._offsets[i]]
+        )
+        self._rank: array.array[int] = array.array("I", [0]) * len(self._words)
+        for rank, index in enumerate(first_seen):
+            self._rank[index] = rank
+        # Word ids sorted by their reversed spelling: the words sharing a suffix then
+        # sit in one contiguous run, found by binary search instead of a full scan.
+        self._by_suffix: array.array[int] = array.array(
+            "I", sorted(range(len(self._words)), key=lambda i: self._words[i][::-1])
         )
 
     def get(self, word: str, default: Sequence[int] = ()) -> Sequence[int]:
@@ -112,12 +122,21 @@ class WordIndex:
     def suffix_matches(self, suffix: str) -> Iterator[tuple[str, Sequence[int]]]:
         """Every distinct word that ends with ``suffix`` but is not ``suffix`` itself.
 
-        Words come in order of first appearance. A linear scan over the distinct
-        words, not over the token stream.
+        Words come in order of first appearance.
         """
-        for index in self._first_seen:
+        reversed_suffix = suffix[::-1]
+        start = bisect.bisect_left(
+            self._by_suffix, reversed_suffix, key=lambda i: self._words[i][::-1]
+        )
+        matches = list(
+            itertools.takewhile(
+                lambda i: self._words[i].endswith(suffix),
+                itertools.islice(self._by_suffix, start, None),
+            )
+        )
+        for index in sorted(matches, key=self._rank.__getitem__):
             word = self._words[index]
-            if word != suffix and word.endswith(suffix):
+            if word != suffix:
                 yield word, self._positions[self._offsets[index] : self._offsets[index + 1]]
 
 

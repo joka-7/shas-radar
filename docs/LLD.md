@@ -203,14 +203,14 @@ One place a query matched: `tractate`, `start` (token position), `length`
 | Function | Returns | Cost |
 | --- | --- | --- |
 | `find_exact_word(corpus, word)` | Every position for `word` | One `by_word` binary search per tractate |
-| `find_with_prefix(corpus, word)` | Positions where a word *ends with* `word` but isn't it | Linear scan of each tractate's distinct vocabulary |
+| `find_with_prefix(corpus, word)` | Positions where a word *ends with* `word` but isn't it | One `by_word.suffix_matches` binary search per tractate |
 | `find_phrase(corpus, words)` | Consecutive-position matches for a multi-word query | `by_word` lookup of the first word, then a positional check |
-| `find_phrase_with_prefix(corpus, words)` | Same, but the phrase's first word also gets attached-prefix treatment | Vocabulary scan + positional check |
+| `find_phrase_with_prefix(corpus, words)` | Same, but the phrase's first word also gets attached-prefix treatment | `suffix_matches` + positional check |
 | `find_proximity(corpus, a, b, within)` | `{tractate, posA, posB}` pairs within `within` tokens, either order | `by_word` hits on both, then a bounded double loop |
 
 The four `find_*` functions take an optional `pointed` tuple (a `Query`'s `pointed`). `_pointing_agrees` then keeps a candidate only if each pointed word equals the printed word's `pointed_form` (the first word of a with-prefix match: ends with it); unpointed words match any vocalization.
 
-**Why "prefix" search is really a suffix scan.** Hebrew/Aramaic clitics
+**Why "prefix" search is really a suffix lookup.** Hebrew/Aramaic clitics
 (ו/ה/ב/כ/ל/מ/ש, and combinations) attach to the *front* of a word, so a
 search for אביי also has to find דאביי. The rule that expresses that is "the
 candidate word ends with the query" — `find_with_prefix` is named for the
@@ -278,6 +278,25 @@ The `no_cache_static_assets` middleware forces revalidation on `/` and
 `static/*.js`/`*.css`, so a deploy always takes effect on the next load
 rather than a stale bundle outliving it (its URL never changes).
 
+The `security_headers` middleware sends `SECURITY_HEADERS` with every response: a
+Content-Security-Policy (scripts only from this origin and Google's sign-in, inline
+styles allowed, `connect-src` open to https and localhost for the AI providers, no
+framing) and `nosniff`, `Referrer-Policy`, `Permissions-Policy`. `vercel.json` repeats
+them for the copy on Vercel; `tests/test_search.py` fails if the two differ.
+
+**Rate limit.** The `limit_api_rate` middleware (`app/rate_limit.py`) gives each client
+a token bucket: `RATE_LIMIT_BURST` requests at once (default 200), refilled at
+`RATE_LIMIT_PER_MINUTE` (default 600; `0` turns the limit off), generous because a school
+behind one address is one client. Past it, an `/api/` request
+gets 429 with `Retry-After` and `{"error", "code": "rate_limited"}`; the page and its assets
+are never limited. The client is the first and the last `X-Forwarded-For` entry together:
+Vercel overwrites that header with the visitor's address and the proxies in front of Render
+append theirs. A caller that reaches Render directly can forge the first entry but not the
+last, so it gets a bucket of its own rather than using up the visitor's; if the last proxy's
+address varies, a visitor gets several buckets, which loosens the limit and never wrongly
+throttles. At most 10,000 clients are tracked, least recently seen dropped first. The buckets live in the process, so
+a restart or a second instance starts them afresh. A bad value stops startup.
+
 **CORS.** `ALLOWED_ORIGINS` is an explicit allowlist plus an
 `allow_origin_regex` for Vercel's per-branch preview hostnames.
 `allow_credentials` stays `False` — no cookies, no auth — which is what lets
@@ -325,7 +344,7 @@ AI analysis's own codes (`no_credential`, `own_key_failed`,
 
 ## `static/drive-sync.js` — saved items to Google Drive
 
-`DriveSync.create({clientId, prefix, store, validate, onPulled, onRenewing})` returns `{configured, state, onStatus, preload, resume, renewOnGesture, connect, disconnect, changed, refreshIfStale, syncNow}`. `store` is `{listKept(), put(item), remove(id)}` over the saved-items IndexedDB; `validate(item)` rebuilds a downloaded item or throws. `onRenewing()` is called when a renewal or connect starts, and Google's sign-in window opens 1.2 s later (`NOTICE_MS`, inside the few seconds a browser allows after a tap), so the app can say why first.
+`DriveSync.create({clientId, prefix, store, validate, onPulled, onRenewing})` returns `{configured, state, onStatus, preload, resume, renewOnGesture, connect, disconnect, changed, refreshIfStale, syncNow}`. `store` is `{listKept(), put(item), remove(id)}` over the saved-items IndexedDB; `validate(item)` rebuilds a downloaded item or throws. `onRenewing()` is called when a renewal or connect starts, and Google's sign-in window opens 2.5 s later (`NOTICE_MS`, inside the few seconds a browser allows after a tap), so the app can say why first. While the phase is `needsSignIn`, a strip at the top of the page (`#sync-renew`) says that a tap anywhere syncs again, and tapping the strip itself connects. A connected page loads Google's script at `resume()` even with a live token, and `armExpiry()` sets the phase to `needsSignIn` once the token is within `RENEW_AHEAD_MS` of expiring, so a page left open past the hour renews on the next tap without a reload.
 
 - One Drive file per saved item in `appDataFolder`, named `item-<first 40 hex of SHA-256(id)>`; appProperties `sa` (the item's `savedAt`) and `del` (`"1"` for a tombstone, an empty file kept for 90 days).
 - `reconcile(local, remote, ledger, now)` is pure: per item the newer `savedAt` wins; an item present only on Drive is pulled unless the ledger (what this device last synced) shows it was deleted here, which writes a tombstone.

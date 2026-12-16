@@ -37,8 +37,8 @@ jobs:
       - name: Mypy (strict)
         run: mypy app
 
-      # The floor is set just under the measured 97% rather than at a round
-      # aspirational number: a gate that fails the day it lands gets disabled.
+      # The floor sits a little under the coverage the suite measures rather than at a
+      # round aspirational number: a gate that fails the day it lands gets disabled.
       - name: Tests with a coverage gate
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=95
 
@@ -96,6 +96,19 @@ jobs:
         run: |
           python -m scripts.build_sitemap
           git diff --exit-code -- static/sitemap.xml
+
+  # Some files are copied byte for byte between shas-radar, helech-va-ruach and ot-va-ot
+  # and listed with their hashes in shared-files.sha256. A change to one of them fails
+  # here until the list is updated (scripts/check_shared_files.py --write), so it can't
+  # land in one app unnoticed; .github/workflows/shared-files.yml compares the three lists.
+  shared-files:
+    name: Shared files match their list
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Check the shared files against shared-files.sha256
+        run: python3 scripts/check_shared_files.py
 
   frontend-drift:
     name: Frontend bundle is current
