@@ -2,13 +2,15 @@
 committed corpus rather than a fixture, the same way פסוק לשם's tests do.
 """
 
+import json
 import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.books import DEFAULT_BOOK
-from app.main import app, library
+from app.main import SECURITY_HEADERS, app, library
 from app.search import (
     Query,
     find_exact_word,
@@ -403,6 +405,18 @@ class TestApi:
     def test_static_assets_force_revalidation(self, client):
         response = client.get("/")
         assert response.headers["cache-control"] == "no-cache"
+
+    @pytest.mark.parametrize("path", ["/", "/app.js", "/api/books"])
+    def test_every_response_carries_the_security_headers(self, client, path):
+        response = client.get(path)
+        assert {name: response.headers.get(name) for name in SECURITY_HEADERS} == SECURITY_HEADERS
+
+    def test_vercel_sends_the_same_security_headers_as_the_server(self):
+        config = json.loads((Path(__file__).parent.parent / "vercel.json").read_text())
+        rules = [rule for rule in config["headers"] if rule["source"] == "/(.*)"]
+        assert [{h["key"]: h["value"] for h in rule["headers"]} for rule in rules] == [
+            SECURITY_HEADERS
+        ]
 
     def test_spa_is_served_at_the_root(self, client):
         response = client.get("/")

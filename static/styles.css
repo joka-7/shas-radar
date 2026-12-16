@@ -10,13 +10,13 @@
   --surface-2: #ece8dc;
   --text: #211f1a;
   --text-soft: #5c574a;
-  --text-faint: #8a8372;
+  --text-faint: #6d675a;
   --line: #ddd6c4;
 
   --accent: #2b3a55;
   --accent-soft: #e3e6ee;
   --accent-text: #1f2c42;
-  --gold: #a3792f;
+  --gold: #846226;
   --gold-soft: #f3e6cc;
 
   --exact-bg: #f3e6cc;
@@ -42,7 +42,7 @@
     --surface-2: #232a3a;
     --text: #ecebe5;
     --text-soft: #aba894;
-    --text-faint: #7c7968;
+    --text-faint: #949183;
     --line: #303748;
 
     --accent: #7c93c4;
@@ -284,7 +284,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   min-height: 48px;
   padding-inline: 1.35rem;
   font: 700 1rem var(--font);
-  color: #fff;
+  color: var(--seg-on-text);
   background: var(--accent);
   border: 0;
   border-radius: var(--radius-sm);
@@ -889,7 +889,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .ai-settings-dialog .lang-switch { background: var(--surface-2); }
 .ai-settings-dialog .lang-btn { color: var(--text-soft); }
 .ai-settings-dialog .lang-btn:hover { opacity: 1; color: var(--text); }
-.ai-settings-dialog .lang-btn.active { background: var(--accent); color: #fff; }
+.ai-settings-dialog .lang-btn.active { background: var(--accent); color: var(--seg-on-text); }
 
 /* Install: a full-width row, same shell as .connections-btn below --
    moved here from a fixed corner FAB (see the HTML comment above it in
@@ -904,7 +904,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   width: 100%;
   min-height: 44px;
   font: 600 .9rem var(--font);
-  color: #fff;
+  color: var(--seg-on-text);
   background: var(--accent);
   border: 0;
   border-radius: var(--radius-sm);
@@ -1601,7 +1601,7 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 
 .text-lang-switch { display: inline-flex; margin: 0 0 .6rem; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .text-lang-btn { font: 500 .8rem var(--font); padding: .3rem .8rem; background: transparent; color: var(--text-soft); border: 0; cursor: pointer; }
-.text-lang-btn.active { background: var(--accent); color: #fff; }
+.text-lang-btn.active { background: var(--accent); color: var(--seg-on-text); }
 .credit-fold { margin-top: .8rem; color: var(--text-faint); font-size: .85rem; }
 .credit-fold summary { cursor: pointer; }
 .credit-fold:not(:has(.attribution)) { display: none; }
