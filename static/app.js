@@ -2673,13 +2673,18 @@
     });
   }
 
-  // The reader positions a day asks for: both sides of its daf, or the chapters of its mishnayot.
+  // The reader positions a day asks for: the sides of its daf the tractate has, or the chapters of its mishnayot.
   function aheadPositions(book, day) {
     if (book === "mishnah") {
       return day.mishnayot.map(function (ref) { return { tractate: ref.tractate.he, chapter: ref.chapter }; });
     }
     if (!day.inBavli) return [];
-    return ["a", "b"].map(function (amud) { return { tractate: day.tractate.he, daf: day.daf, amud: amud }; });
+    // A tractate can end on the first side of its last daf (Arakhin 34a). The tractate list is known
+    // only once the reader has opened; before that both sides are asked for, and skipMissingPage drops the one missing.
+    var info = readerTractateInfo(day.tractate.he);
+    return ["a", "b"]
+      .filter(function (amud) { return !(info && info.pageRange) || pageInRange(info, day.daf, amud); })
+      .map(function (amud) { return { tractate: day.tractate.he, daf: day.daf, amud: amud }; });
   }
 
   // The Mishnah and the coming months' dafim are also files served with the page (scripts/build_pages.py):
@@ -2718,7 +2723,23 @@
       ? new URLSearchParams({ book: chapterBookOf(position.tractate), tractate: position.tractate, chapter: String(position.chapter) })
       : new URLSearchParams({ book: READER_BOOK, tractate: position.tractate, daf: String(position.daf), amud: position.amud });
     return apiFetch((mishnah ? "/api/mishnah?" : "/api/daf?") + params.toString())
-      .then(function (response) { if (!response.ok) throw new Error("page " + response.status); return response.json(); });
+      .then(function (response) {
+        if (!response.ok) {
+          return response.json().catch(function () { return {}; }).then(function (body) {
+            var error = new Error("page " + response.status);
+            error.code = body && body.code;
+            throw error;
+          });
+        }
+        return response.json();
+      });
+  }
+
+  // A page the server says is not there is skipped, so it cannot stop the pages after it from being kept.
+  // Anything else (a waking server, the rate limit, a misconfigured book) still fails the run, which is then tried again.
+  function skipMissingPage(error) {
+    if (error && error.code === "page_not_found") return;
+    throw error;
   }
 
   function aheadRequest(position) {
@@ -2771,7 +2792,7 @@
       return dropStaleAhead(wanted.map(positionKey)).then(function () {
         // One at a time: the server may be waking, and the reader's own request should not queue behind many.
         return missing.reduce(function (done, position) {
-          return done.then(function () { return aheadRequest(position).then(keepAhead); });
+          return done.then(function () { return aheadRequest(position).then(keepAhead, skipMissingPage); });
         }, Promise.resolve()).then(function () { if (missing.length) askPersistentStorage(); });
       });
     });
@@ -5294,19 +5315,42 @@
     });
   }
 
+  // GET /api/books, asked once: the search's book picker and the reader both need it.
+  var booksRequest = null;
+  function loadBooks() {
+    if (!booksRequest) {
+      booksRequest = apiFetch("/api/books").then(function (response) {
+        if (!response.ok) throw new Error("books " + response.status);
+        return response.json();
+      });
+      booksRequest.catch(function () { booksRequest = null; }); // a failed answer is asked again next time
+    }
+    return booksRequest;
+  }
+
+  // The chapter books the server serves; without its book list, every one is tried.
+  function servedChapterBooks() {
+    return loadBooks().then(function (data) {
+      var served = data.books.map(function (book) { return book.id; });
+      return CHAPTER_BOOKS.filter(function (book) { return served.indexOf(book.id) !== -1; });
+    }, function () { return CHAPTER_BOOKS; });
+  }
+
   function ensureReaderTractates() {
     if (readerTractates) return Promise.resolve();
     var disarm = armWaking();
-    // The Mishnah's list is optional: a server without it just has no Mishnah group.
-    var chapterLists = CHAPTER_BOOKS.map(function (book) {
-      return fetchTractates(book.id).then(function (list) {
-        return list.tractates.map(function (tractate) { return Object.assign({ book: book.id }, tractate); });
-      }).catch(function () { return []; });
+    // The chapter books are optional: a server without one just has no group for it.
+    var chapterLists = servedChapterBooks().then(function (books) {
+      return Promise.all(books.map(function (book) {
+        return fetchTractates(book.id).then(function (list) {
+          return list.tractates.map(function (tractate) { return Object.assign({ book: book.id }, tractate); });
+        }).catch(function () { return []; });
+      }));
     });
     return fetchTractates(READER_BOOK)
       .then(function (data) {
         readerTractates = data;
-        return Promise.all(chapterLists);
+        return chapterLists;
       })
       .then(function (lists) {
         var tractates = [].concat.apply([], lists);
@@ -6372,8 +6416,7 @@
   loadTractates();
 
   var disarmBooksWaking = armWaking();
-  apiFetch("/api/books")
-    .then(function (r) { return r.json(); })
+  loadBooks()
     .then(onBooksLoaded)
     .catch(function () { /* no picker; the default book keeps working */ })
     .then(disarmBooksWaking);

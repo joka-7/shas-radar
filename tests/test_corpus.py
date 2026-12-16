@@ -46,6 +46,18 @@ class TestWordIndexSuffixMatches:
     def test_no_match_gives_nothing(self):
         assert list(WordIndex(TOKENS).suffix_matches("תתת")) == []
 
+    @pytest.mark.parametrize("suffix", ["ביי", "יי", "אביי", "א", "בא", "", "ת"])
+    def test_finds_the_same_words_as_a_scan_of_the_vocabulary(self, suffix):
+        # "אבייא" shares the reversed run's neighbourhood but does not end with "ביי",
+        # and "ביי" is itself a word, so both ends of the run are exercised.
+        tokens = ["אבייא", "דאביי", "ביי", "יי", "אביי", "בא", "דאביי", "אא"]
+        first_seen = list(dict.fromkeys(tokens))
+        expected = [w for w in first_seen if w != suffix and w.endswith(suffix)]
+
+        found = [word for word, _ in WordIndex(tokens).suffix_matches(suffix)]
+
+        assert found == expected
+
 
 def make_commentary() -> Tractate:
     tractate = Tractate(
