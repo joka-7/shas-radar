@@ -278,6 +278,12 @@ The `no_cache_static_assets` middleware forces revalidation on `/` and
 `static/*.js`/`*.css`, so a deploy always takes effect on the next load
 rather than a stale bundle outliving it (its URL never changes).
 
+The `security_headers` middleware sends `SECURITY_HEADERS` with every response: a
+Content-Security-Policy (scripts only from this origin and Google's sign-in, inline
+styles allowed, `connect-src` open to https and localhost for the AI providers, no
+framing) and `nosniff`, `Referrer-Policy`, `Permissions-Policy`. `vercel.json` repeats
+them for the copy on Vercel; `tests/test_search.py` fails if the two differ.
+
 **CORS.** `ALLOWED_ORIGINS` is an explicit allowlist plus an
 `allow_origin_regex` for Vercel's per-branch preview hostnames.
 `allow_credentials` stays `False` — no cookies, no auth — which is what lets

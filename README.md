@@ -659,6 +659,15 @@ so the suite never makes a network call or needs an API key.
 revalidates before using a cached copy, rather than a stale `app.js` outliving
 a deploy because its URL never changes.
 
+Every response, page and API alike, also carries a Content-Security-Policy and
+`X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy` headers
+(`SECURITY_HEADERS` in `app/main.py`). Scripts may come only from this origin and
+Google's sign-in, and no other site may frame the page: the browser holds the
+visitor's AI keys and Drive token, so an injected script is the one thing that must
+not run. `vercel.json` sends the same headers for the copy on Vercel, and
+`tests/test_search.py` fails if the two differ. A new third-party script, font or
+frame source has to be added to both.
+
 **Render (the API)** — `render.yaml` is a blueprint; point Render at the repo
 and it builds and starts with a `/api/health` health check. The blueprint uses the
 paid Starter plan, which stays awake; on the free plan
