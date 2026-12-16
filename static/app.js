@@ -5300,19 +5300,42 @@
     });
   }
 
+  // GET /api/books, asked once: the search's book picker and the reader both need it.
+  var booksRequest = null;
+  function loadBooks() {
+    if (!booksRequest) {
+      booksRequest = apiFetch("/api/books").then(function (response) {
+        if (!response.ok) throw new Error("books " + response.status);
+        return response.json();
+      });
+      booksRequest.catch(function () { booksRequest = null; }); // a failed answer is asked again next time
+    }
+    return booksRequest;
+  }
+
+  // The chapter books the server serves; without its book list, every one is tried.
+  function servedChapterBooks() {
+    return loadBooks().then(function (data) {
+      var served = data.books.map(function (book) { return book.id; });
+      return CHAPTER_BOOKS.filter(function (book) { return served.indexOf(book.id) !== -1; });
+    }, function () { return CHAPTER_BOOKS; });
+  }
+
   function ensureReaderTractates() {
     if (readerTractates) return Promise.resolve();
     var disarm = armWaking();
-    // The Mishnah's list is optional: a server without it just has no Mishnah group.
-    var chapterLists = CHAPTER_BOOKS.map(function (book) {
-      return fetchTractates(book.id).then(function (list) {
-        return list.tractates.map(function (tractate) { return Object.assign({ book: book.id }, tractate); });
-      }).catch(function () { return []; });
+    // The chapter books are optional: a server without one just has no group for it.
+    var chapterLists = servedChapterBooks().then(function (books) {
+      return Promise.all(books.map(function (book) {
+        return fetchTractates(book.id).then(function (list) {
+          return list.tractates.map(function (tractate) { return Object.assign({ book: book.id }, tractate); });
+        }).catch(function () { return []; });
+      }));
     });
     return fetchTractates(READER_BOOK)
       .then(function (data) {
         readerTractates = data;
-        return Promise.all(chapterLists);
+        return chapterLists;
       })
       .then(function (lists) {
         var tractates = [].concat.apply([], lists);
@@ -6378,8 +6401,7 @@
   loadTractates();
 
   var disarmBooksWaking = armWaking();
-  apiFetch("/api/books")
-    .then(function (r) { return r.json(); })
+  loadBooks()
     .then(onBooksLoaded)
     .catch(function () { /* no picker; the default book keeps working */ })
     .then(disarmBooksWaking);
