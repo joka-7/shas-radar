@@ -34,6 +34,7 @@ shas-radar/
 │   ├── memory_guard.py        # Keep the process under a memory budget by dropping cached data before loading more.
 │   ├── mishnah_commentary.py  # Commentaries shown under each mishna but never searched: Bartenura, Rambam, Tosafot Yom Tov.
 │   ├── mishnayomi.py          # The Mishna Yomi calendar: the two mishnayot the worldwide cycle reaches on a date.
+│   ├── rate_limit.py          # Per-client request limits for the API: a token bucket per client address.
 │   ├── reader.py              # Reading one page of the Bavli, or one chapter of the Mishnah: its text and its neighbours.
 │   ├── search.py              # Talmud search: exact word, attached-prefix, exact phrase, and KWIC context.
 │   └── yerushalmiyomi.py      # The Yerushalmi Yomi calendar: the daf the cycle reaches on a date, and where it lies in the text.
@@ -159,6 +160,7 @@ shas-radar/
 │   ├── test_mishnah_commentary.py     # Tests for app/mishnah_commentary.py and /api/mishnah-commentary, on the real archives.
 │   ├── test_mishnayomi.py             # Tests for app/mishnayomi.py and /api/mishnayomi: the Mishna Yomi calendar.
 │   ├── test_privacy_page.py           # Tests for static/privacy.html: it names every kind of data the app keeps in the browser.
+│   ├── test_rate_limit.py             # Tests for app/rate_limit.py: per-client token buckets for the API.
 │   ├── test_reader.py                 # Tests for app/reader.py: reading one page of the Bavli, on the real data.
 │   ├── test_search.py                 # Tests for the corpus, matching logic, and API -- against the real committed corpus rather than a fixture, the same way פסוק לשם's tests do.
 │   └── test_yerushalmiyomi.py         # Tests for app/yerushalmiyomi.py and /api/yerushalmiyomi: the Yerushalmi Yomi calendar.
