@@ -158,6 +158,7 @@ shas-radar/
 │   ├── test_memory_guard.py           # Tests for app/memory_guard.py: the RSS watchdog that evicts before a load.
 │   ├── test_mishnah_commentary.py     # Tests for app/mishnah_commentary.py and /api/mishnah-commentary, on the real archives.
 │   ├── test_mishnayomi.py             # Tests for app/mishnayomi.py and /api/mishnayomi: the Mishna Yomi calendar.
+│   ├── test_privacy_page.py           # Tests for static/privacy.html: it names every kind of data the app keeps in the browser.
 │   ├── test_reader.py                 # Tests for app/reader.py: reading one page of the Bavli, on the real data.
 │   ├── test_search.py                 # Tests for the corpus, matching logic, and API -- against the real committed corpus rather than a fixture, the same way פסוק לשם's tests do.
 │   └── test_yerushalmiyomi.py         # Tests for app/yerushalmiyomi.py and /api/yerushalmiyomi: the Yerushalmi Yomi calendar.
