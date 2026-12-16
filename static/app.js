@@ -6193,6 +6193,13 @@
     showDafyomi();
   });
 
+  // Followed as a link, the skip link's "#main" would be read as a route below and send a
+  // reader on a page back to search, so it only moves focus.
+  document.querySelector(".skip-link").addEventListener("click", function (event) {
+    event.preventDefault();
+    document.getElementById("main").focus();
+  });
+
   window.addEventListener("popstate", function () {
     var position = readerPositionFromHash();
     if (position) {

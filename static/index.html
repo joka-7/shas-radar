@@ -22,6 +22,7 @@
   <meta name="apple-mobile-web-app-title" content="ש״ס רדאר">
 </head>
 <body>
+  <a class="skip-link" href="#main" data-i18n="a11y.skipToMain">דילוג לתוכן הראשי</a>
   <button class="sync-renew" id="sync-renew" type="button" data-i18n="drive.renewHint" hidden>לסנכרון עם Drive — לחצו כאן או בכל מקום</button>
   <header class="header">
     <div class="wrap header-wrap">
@@ -56,7 +57,7 @@
     </div>
   </header>
 
-  <main class="wrap" id="main">
+  <main class="wrap" id="main" tabindex="-1">
     <form class="search" id="search-form" autocomplete="off">
       <label class="label" for="q" data-i18n="search.label">מילה בודדת, מילים ברצף או מופרדות בפסיק</label>
       <div class="field">

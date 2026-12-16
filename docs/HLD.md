@@ -251,7 +251,10 @@ service is redeploying the image.
 Search itself needs no configuration beyond `$PORT` (supplied by the
 platform), `ALLOWED_ORIGINS` (the CORS allowlist — a plain list of
 hostnames, not a secret) and `ENABLED_BOOKS` (comma-separated book ids, default
-`bavli`; a typo or a missing data file stops the server at startup). The
+`bavli`; a typo or a missing data file stops the server at startup).
+`RATE_LIMIT_PER_MINUTE` and `RATE_LIMIT_BURST` (defaults 600 and 200; `0` turns the
+limit off) set how many `/api/` requests one client may make before getting a 429 — see
+[`LLD.md`](LLD.md). The
 optional AI feature needs no server configuration: there is no server AI
 key. A visitor's own key ("bring your own key") never reaches the server;
 the browser sends it straight to the vendor, and `POST /api/analyze/prompt`
