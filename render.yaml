@@ -20,7 +20,7 @@ services:
       # Which books are searchable (comma-separated ids, app/books.py). Unset
       # means just the Bavli. Every book adds to resident memory once someone
       # selects it -- see docs/HLD.md -- so this is the switch for the 512MB
-      # free plan. Rashi is read a tractate at a time (app/archive_corpus.py), so it
+      # starter plan. Rashi is read a tractate at a time (app/archive_corpus.py), so it
       # adds only a few MB (held whole it added 137MB), and Rashi is searched
       # within one tractate. The Read tab and the "Rashi on this page" sections need it.
       - key: ENABLED_BOOKS
@@ -31,6 +31,13 @@ services:
       # too, touching every tractate of both reached about 425MB.
       - key: ENABLED_COMMENTARIES
         value: steinsaltz,tosafot
+      # At most two glibc malloc arenas. FastAPI runs requests on a thread pool, and with an
+      # arena per thread the memory freed after each commentary tractate is parsed stayed
+      # scattered across them: under 20-50 visitors the process grew to 576-629MB with only
+      # 249MB of data, and the guard below dropped books and refused requests. With two arenas
+      # the same load peaked at 336-368MB, at the same throughput (docs/HLD.md).
+      - key: MALLOC_ARENA_MAX
+        value: "2"
       # Memory budget for the 512MB plan (app/memory_guard.py). Before a book or a
       # commentary tractate is loaded, the guard reads the process's resident memory
       # and, if the load would pass the soft limit, drops the least recently used
