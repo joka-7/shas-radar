@@ -152,6 +152,7 @@ shas-radar/
 │   ├── test_gemara_translation.py     # Tests for app/gemara_translation.py and /api/daf/translation, on the real archive.
 │   ├── test_health.py                 # Tests for app/health.py and the health routes that report memory.
 │   ├── test_hebrew.py                 # Tests for the Hebrew/Aramaic normalization primitives.
+│   ├── test_load_test.py              # Tests for scripts/load_test.py: whether a run passes or fails.
 │   ├── test_lru.py                    # Tests for app/lru.py: the bounded LRU cache.
 │   ├── test_manifest.py               # Tests for static/manifest.json: what the installed app is allowed to do.
 │   ├── test_memory_guard.py           # Tests for app/memory_guard.py: the RSS watchdog that evicts before a load.
