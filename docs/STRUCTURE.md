@@ -26,6 +26,7 @@ shas-radar/
 │   ├── commentary_store.py    # Commentaries shown beside a page but never searched: Steinsaltz and Tosafot.
 │   ├── corpus.py              # Loading and indexing the Talmud corpus.
 │   ├── dafyomi.py             # The Daf Yomi calendar: which daf of the Bavli the worldwide cycle reaches on a date.
+│   ├── feedback.py            # User feedback: validate a report and file it as an issue in the app's GitHub repository.
 │   ├── gemara_search.py       # Search in the English of the Gemara, through an index kept in a file on disk.
 │   ├── gemara_translation.py  # The English translation of the Gemara, read a tractate at a time.
 │   ├── health.py              # The memory report behind ``/api/health``: what is resident and how the caches have fared.
@@ -167,6 +168,7 @@ shas-radar/
 │   ├── test_commentary_store.py       # Tests for app/commentary_store.py: display-only commentaries, read a tractate at a time.
 │   ├── test_corpus.py                 # Tests for app/corpus.py: the compact word index.
 │   ├── test_dafyomi.py                # Tests for app/dafyomi.py and /api/dafyomi: the Daf Yomi calendar.
+│   ├── test_feedback.py               # Tests for app/feedback.py and POST /api/feedback.
 │   ├── test_gemara_search.py          # Tests for app/gemara_search.py and /api/search?lang=en, on a small archive and the real one.
 │   ├── test_gemara_translation.py     # Tests for app/gemara_translation.py and /api/daf/translation, on the real archive.
 │   ├── test_health.py                 # Tests for app/health.py and the health routes that report memory.
