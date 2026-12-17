@@ -315,6 +315,8 @@ the allowlist stay a plain list rather than a stricter per-request check.
 | `GET /api/mishnah-commentary` | `tractate` (Hebrew name), `chapter`, `commentary` (an id from `/api/books`'s Mishnah entry), all required | `commentary`, `tractate`, `chapter`, `license`, `mishnayot[]` of `section` and `comments[]` (only mishnayot it has comments on); 400 `unknown_commentary`, `unknown_tractate`, `not_chaptered` — see `app/mishnah_commentary.py` |
 | `GET /api/mishnayomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2017-01) | `month`, `days[]` of `date`, `mishnayot[]` of `tractate` (`he`, `en`, as the Mishnah book names it), `chapter`, `mishnah` — the day's two mishnayot as the cycle counts them; see `app/mishnayomi.py` |
 | `GET /api/yerushalmiyomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` outside the data file's span) | `month`, `days[]` of `date`, `tractate` (`he`, `en`), `daf`, `ref` (`Tractate chapter:halakhah:segment`), `sefariaUrl`; a day the cycle rests is left out; see `app/yerushalmiyomi.py` |
+| `GET /api/dafweekly`, `GET /api/amudyomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` outside `data/hebcal-calendars.json`'s span) | `month`, `days[]` of `date`, `tractate` (`he`, `en`), `daf`, `inBavli`, and for Amud Yomi `side` (`a`/`b`) — see `app/hebcalcycles.py` |
+| `GET /api/perekyomi`, `GET /api/avot` | the same | `month`, `days[]` of `date`, `tractate` (`he`, `en`, as the Mishnah book names it), `chapter`, `lastChapter` |
 | `GET /api/daf/translation` | `tractate` (Hebrew name), `daf`, `amud`, `book`: `license` and `segments[]`, one English string per Hebrew paragraph of the page from `data/gemara-en.zip` (`app/gemara_translation.py`); `{license: null, segments: []}` where there is none; 400 `unknown_tractate` / `unknown_book` |
 | `GET /api/daf` | `tractate` (Hebrew name), `daf`, `amud` (`a`/`b`), `book` | `book`, `tractate`, `daf`, `amud`, `citation`, `sefariaUrl`, `license`, `segments[]` (vocalized paragraphs), `plainSegments[]` (the same as the print has it: no niqqud, no modern punctuation, via `printed_text`, for the page layout), `printUrl` (HebrewBooks' PDF address for the page, or `null` for Tamid; see the note in `app/reader.py` on which numbers are confirmed), `previous` and `next` (`{daf, amud}` or `null`) |
 | `GET /api/commentary` | `tractate` (Hebrew name), `daf`, `amud` (`a`/`b`), `book`, `commentary` (optional: `rashi`, the default, or an enabled display-only id) | `book`, `tractate`, `citation`, `sefariaUrl`, `license` (the commentary tractate's own), `comments[]` of `ref`, `text`, `plain` (`text` as the print has it, via `printed_text`), `sefariaUrl`; a page with no Rashi gives `comments: []`. For a display-only commentary: `plain` only for Tosafot (the one set in the page layout), `sefariaUrl` is `null`, `text` may carry `<b>`, `<small>` and `<big>`, and `aligned` says whether its paragraph numbers can be trusted |
@@ -341,6 +343,15 @@ AI analysis's own codes (`no_credential`, `own_key_failed`,
 
 `parse_queries(raw)` splits on `,`، or `;`, drops blanks, enforces
 `MAX_QUERIES` (5), and parses each part as a `SearchQuery`.
+
+## Daily reminder — `dailyReminderIcs` in `static/app.js`
+
+The calendar view's "Daily reminder in calendar" button asks for a time and hands the
+device an `.ics` file: one event starting today at that local clock time, repeating
+every day (`RRULE:FREQ=DAILY`), with an alarm at the start and a link back to the app.
+The file is built in the browser and downloaded as `daily-reminder.ics`; the device's
+own calendar app opens it, so no server, account or stored setting is involved. The
+time is written without a time zone, so the reminder follows the phone's zone.
 
 ## `static/drive-sync.js` — saved items to Google Drive
 
@@ -395,6 +406,7 @@ Arrange–Act–Assert throughout, no mocking of the corpus itself.
 | `tests/test_dafyomi.py` | The cycle length and tractate names against the Bavli the app holds, the daf on the cycle's published boundary dates, every month length, and the `/api/dafyomi` shape and errors |
 | `tests/test_mishnayomi.py` | The table's totals and names against the Mishnah book, the mishnayot on the cycle's published dates (start, end, restart, a chapter crossing, years before and after), months running on without a gap, and the `/api/mishnayomi` shape and errors |
 | `tests/test_yerushalmiyomi.py` | Days on the published cycle's dates, Hebrew names, the Sefaria link, a resting day left out, months outside the data, and the `/api/yerushalmiyomi` shape and errors |
+| `tests/test_hebcalcycles.py` | Amud Yomi sides and Daf-a-Week weeks, every covered day a real daf of its tractate, the library's tractate spellings, Perek Yomi names, months outside the file, and the three endpoints' shapes and errors |
 | `tests/test_build_yerushalmi_yomi.py` | Reading a day of Sefaria's calendar (tractate, daf, ref), a resting day, the request URL, and retries (the network is faked) |
 | `tests/test_mishnah_commentary.py` | Enabling commentaries from the environment, each archive's first mishna on the real data (opening on its words), a chapter past the end, the errors, and `/api/mishnah-commentary` and the Mishnah's entry in `/api/books` |
 | `tests/test_books.py` | The registry and `ENABLED_BOOKS` parsing, per-book lazy loading under a lock, and every shipped dataset (header matches corpus, unique tractate names, no markup or entities left in the text) |

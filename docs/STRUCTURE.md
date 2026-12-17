@@ -29,6 +29,7 @@ shas-radar/
 │   ├── gemara_search.py       # Search in the English of the Gemara, through an index kept in a file on disk.
 │   ├── gemara_translation.py  # The English translation of the Gemara, read a tractate at a time.
 │   ├── health.py              # The memory report behind ``/api/health``: what is resident and how the caches have fared.
+│   ├── hebcalcycles.py        # Three more worldwide cycles: Perek Yomi, Daf-a-Week and Dirshu's Amud Yomi.
 │   ├── hebrew.py              # Hebrew/Aramaic text normalization primitives.
 │   ├── lru.py                 # A small thread-safe LRU cache with a size bound, pinned keys and counters.
 │   ├── main.py                # FastAPI application.
@@ -42,6 +43,7 @@ shas-radar/
 ├── data/
 │   ├── bartenura.zip
 │   ├── gemara-en.zip
+│   ├── hebcal-calendars.json
 │   ├── mishnah.json.gz
 │   ├── mishnayomi.json
 │   ├── rambam.zip
@@ -75,6 +77,7 @@ shas-radar/
 │   ├── build_calendar.py              # Write the calendar months the page can show without asking the server.
 │   ├── build_dataset.py               # Build the local datasets used by the app.
 │   ├── build_gemara_english.py        # Build the English translation of the Gemara the reader lays over the Hebrew.
+│   ├── build_hebcal_calendars.mjs
 │   ├── build_mishnah_commentaries.py  # Build the commentaries the reader shows under each mishna but never searches.
 │   ├── build_mishnayomi.mjs
 │   ├── build_pages.py                 # Write the pages the page keeps ready, as files served with it, so they need no server.
@@ -125,8 +128,12 @@ shas-radar/
 │   │       ├── main.css
 │   │       └── main.js
 │   ├── app.js
+│   ├── calendar-amudyomi.json
+│   ├── calendar-avot.json
 │   ├── calendar-bavli.json
+│   ├── calendar-dafweekly.json
 │   ├── calendar-mishnah.json
+│   ├── calendar-perekyomi.json
 │   ├── calendar-yerushalmi.json
 │   ├── config.js
 │   ├── drive-sync.js
@@ -162,6 +169,7 @@ shas-radar/
 │   ├── test_gemara_search.py          # Tests for app/gemara_search.py and /api/search?lang=en, on a small archive and the real one.
 │   ├── test_gemara_translation.py     # Tests for app/gemara_translation.py and /api/daf/translation, on the real archive.
 │   ├── test_health.py                 # Tests for app/health.py and the health routes that report memory.
+│   ├── test_hebcalcycles.py           # Tests for app/hebcalcycles.py and its endpoints: Perek Yomi, Daf-a-Week and Amud Yomi.
 │   ├── test_hebrew.py                 # Tests for the Hebrew/Aramaic normalization primitives.
 │   ├── test_load_test.py              # Tests for scripts/load_test.py: whether a run passes or fails.
 │   ├── test_lru.py                    # Tests for app/lru.py: the bounded LRU cache.

@@ -42,6 +42,10 @@ from .gemara_search import (
 )
 from .gemara_translation import GemaraTranslation
 from .health import memory_report
+from .hebcalcycles import PerekDay, avot_month, perek_month
+from .hebcalcycles import bavli_month as bavli_cycle_month
+from .hebcalcycles import first_day as hebcal_first_day
+from .hebcalcycles import last_day as hebcal_last_day
 from .memory_guard import MemoryGuard, MemoryPressureError
 from .mishnah_commentary import (
     MishnahCommentaryStores,
@@ -674,6 +678,107 @@ def yerushalmiyomi_endpoint(
             for day in days
         ],
     }
+
+
+def _hebcal_month_range_error() -> HTTPException:
+    return HTTPException(
+        status_code=400,
+        detail=error(
+            "month_out_of_range", f"הלוח זמין מ-{hebcal_first_day()} עד {hebcal_last_day()}"
+        ),
+    )
+
+
+def bavli_cycle_response(cycle: str, month: str, with_side: bool) -> dict[str, Any]:
+    """A month of a Bavli cycle read from the exported table, shaped like ``/api/dafyomi``."""
+    year, number = (int(part) for part in month.split("-"))
+    try:
+        days = bavli_cycle_month(cycle, year, number)
+    except ValueError:
+        raise _hebcal_month_range_error() from None
+    bavli = library.corpus(DEFAULT_BOOK)
+    return {
+        "month": month,
+        "days": [
+            {
+                "date": day.date.isoformat(),
+                "tractate": {"he": day.tractate.he, "en": day.tractate.en},
+                "daf": day.daf,
+                "inBavli": bavli.tractate_by_name(day.tractate.he) is not None,
+                **({"side": day.side} if with_side else {}),
+            }
+            for day in days
+        ],
+    }
+
+
+@app.get("/api/dafweekly")
+def dafweekly_endpoint(
+    month: str = Query(
+        ..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="The Gregorian month, YYYY-MM"
+    ),
+) -> dict[str, Any]:
+    """The Daf-a-Week of every day of a month (each day shows its week's daf), for the calendar."""
+    return bavli_cycle_response("dafWeekly", month, with_side=False)
+
+
+@app.get("/api/amudyomi")
+def amudyomi_endpoint(
+    month: str = Query(
+        ..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="The Gregorian month, YYYY-MM"
+    ),
+) -> dict[str, Any]:
+    """Dirshu's Amud Yomi of every day of a month, for the calendar."""
+    return bavli_cycle_response("amudYomi", month, with_side=True)
+
+
+def mishnah_chapters_response(
+    month: str, read_month: Callable[[int, int], list[PerekDay]]
+) -> dict[str, Any]:
+    """A month of a cycle of Mishnah chapters, as ``/api/perekyomi`` answers."""
+    year, number = (int(part) for part in month.split("-"))
+    try:
+        days = read_month(year, number)
+        corpus = library.corpus("mishnah")
+    except UnknownBookError:
+        raise HTTPException(
+            status_code=400, detail=error("unknown_book", "הספר המבוקש אינו קיים")
+        ) from None
+    except ValueError:
+        raise _hebcal_month_range_error() from None
+    names = {t.en.removeprefix("Mishnah "): {"he": t.he, "en": t.en} for t in corpus.tractates}
+    return {
+        "month": month,
+        "days": [
+            {
+                "date": day.date.isoformat(),
+                "tractate": names[day.tractate],
+                "chapter": day.chapter,
+                "lastChapter": day.last_chapter,
+            }
+            for day in days
+        ],
+    }
+
+
+@app.get("/api/perekyomi")
+def perekyomi_endpoint(
+    month: str = Query(
+        ..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="The Gregorian month, YYYY-MM"
+    ),
+) -> dict[str, Any]:
+    """The Perek Yomi (a chapter of the Mishnah) of every day of a month, for the calendar."""
+    return mishnah_chapters_response(month, perek_month)
+
+
+@app.get("/api/avot")
+def avot_endpoint(
+    month: str = Query(
+        ..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="The Gregorian month, YYYY-MM"
+    ),
+) -> dict[str, Any]:
+    """Pirkei Avot on the Shabbatot of summer, for the calendar (a month may have none)."""
+    return mishnah_chapters_response(month, avot_month)
 
 
 def english_search(
