@@ -79,7 +79,8 @@ what links a set of results the visitor has selected.
   a crowd now is CPU: at 100 visitors on one core, p95 of a page read was 6.2s.
   `MAX_CACHED_BOOKS` and `MAX_CACHED_TRACTATES` bound the caches by count as well
   (`app/lru.py`); `/api/health/memory` reports RSS, what is loaded and hit and
-  eviction counts.
+  eviction counts, to the operator only: the figures would tell an attacker how near the
+  limit the container is, so they need the `HEALTH_TOKEN` secret (`app/operator_token.py`).
 - *A tour on the first visit.* Four screenshots (`static/tour/`, a line each in `static/i18n.js`) show what the app has, once on the first visit (not to someone who arrives by a link) and again from a button in the settings.
 - *Sync without a server.* `static/drive-sync.js` copies what the visitor saved to the app's hidden Google Drive folder (scope `drive.appdata`) straight from the browser, when they connect it in the settings; `static/config.js`'s `GOOGLE_CLIENT_ID` turns it on. Nothing else is synced and no server of ours is involved.
 - *Installable, not offline.* The PWA shell lets a phone add the app to its
@@ -256,7 +257,10 @@ hostnames, not a secret) and `ENABLED_BOOKS` (comma-separated book ids, default
 `bavli`; a typo or a missing data file stops the server at startup).
 `RATE_LIMIT_PER_MINUTE` and `RATE_LIMIT_BURST` (defaults 600 and 200; `0` turns the
 limit off) set how many `/api/` requests one client may make before getting a 429 — see
-[`LLD.md`](LLD.md). The
+[`LLD.md`](LLD.md). `HEALTH_TOKEN` is the server's one secret: it unlocks the memory
+figures of `/api/health` and `/api/health/memory` (`app/operator_token.py`; at least 32
+printable ASCII characters, set in the Render dashboard and never in the repository; unset,
+the figures are never served). The
 optional AI feature needs no server configuration: there is no server AI
 key. A visitor's own key ("bring your own key") never reaches the server;
 the browser sends it straight to the vendor, and `POST /api/analyze/prompt`

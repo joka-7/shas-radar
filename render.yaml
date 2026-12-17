@@ -17,6 +17,11 @@ services:
       # the frontend moves to a domain that default doesn't cover.
       - key: ALLOWED_ORIGINS
         sync: false
+      # Secret for the operator-only memory figures of /api/health and
+      # /api/health/memory (app/operator_token.py): at least 32 characters, set in
+      # the Render dashboard, never here. Unset, the figures are never served.
+      - key: HEALTH_TOKEN
+        sync: false
       # Which books are searchable (comma-separated ids, app/books.py). Unset
       # means just the Bavli. Every book adds to resident memory once someone
       # selects it -- see docs/HLD.md -- so this is the switch for the 512MB
@@ -43,7 +48,7 @@ services:
       # and, if the load would pass the soft limit, drops the least recently used
       # cached data (and returns the freed pages to the OS). A load that would still
       # pass the hard limit is refused with a 503 instead of letting Render kill the
-      # container. /api/health/memory reports the live figures.
+      # container. /api/health/memory reports the live figures to the operator (HEALTH_TOKEN).
       - key: MEMORY_SOFT_LIMIT_MB
         value: "420"
       - key: MEMORY_HARD_LIMIT_MB

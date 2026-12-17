@@ -661,3 +661,23 @@ class TestCommentaryApi:
     )
     def test_rejects_malformed_requests(self, client, params):
         assert client.get("/api/commentary", params=params).status_code == 422
+
+
+class TestValidationExceptionHandler:
+    def test_a_missing_field_gets_the_error_envelope_naming_it(self, client):
+        response = client.get("/api/search")
+
+        assert response.status_code == 422
+        assert response.json() == {
+            "error": "Invalid request: query.q: Field required",
+            "code": None,
+        }
+
+    @pytest.mark.parametrize(
+        "body", [{"groups": "do-not-echo-me"}, {"groups": [], "do-not-echo-me": 1}]
+    )
+    def test_a_submitted_value_or_key_is_not_echoed_back(self, client, body):
+        response = client.post("/api/analyze/prompt", json=body)
+
+        assert response.status_code == 422
+        assert "do-not-echo-me" not in response.json()["error"]
