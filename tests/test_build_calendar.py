@@ -49,3 +49,21 @@ class TestShippedYerushalmi:
         answer = TestClient(app).get("/api/yerushalmiyomi", params={"month": month})
 
         assert shipped[month] == answer.json()
+
+
+class TestShippedHebcalCycles:
+    @pytest.mark.parametrize(
+        ("book", "endpoint"),
+        [
+            ("dafweekly", "/api/dafweekly"),
+            ("amudyomi", "/api/amudyomi"),
+            ("perekyomi", "/api/perekyomi"),
+        ],
+    )
+    @pytest.mark.parametrize("month", ["2025-01", "2026-11", "2028-02", "2031-12"])
+    def test_a_shipped_month_equals_what_the_api_answers(self, book, endpoint, month):
+        shipped = json.loads((STATIC / f"calendar-{book}.json").read_text(encoding="utf-8"))
+
+        answer = TestClient(app).get(endpoint, params={"month": month})
+
+        assert shipped[month] == answer.json()

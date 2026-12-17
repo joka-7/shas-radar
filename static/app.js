@@ -5806,16 +5806,30 @@
   var dafyomiTitleEl = document.getElementById("dafyomi-title");
   var dafyomiGridEl = document.getElementById("dafyomi-grid");
   var calendarBookEl = document.getElementById("calendar-book");
+  var calendarCycleRow = document.getElementById("calendar-cycle-row");
+  var calendarCycleEl = document.getElementById("calendar-cycle");
   var calendarKindEl = document.getElementById("calendar-kind");
   var dafyomiData = null; // the last month's response, kept to redraw on a language switch
   var dafyomiRequest = 0; // a newer month or book asked for makes an older answer stale
   var calendarAnchor = new Date(); // any day in the month on screen
   var dafyomiSpan = null; // the first and last day of that month, as the data on screen was asked for
   var CALENDARS = {
-    bavli: { cacheKey: "shas-radar:dafyomi-months", path: "/api/dafyomi" },
-    mishnah: { cacheKey: "shas-radar:mishnayomi-months", path: "/api/mishnayomi" },
-    yerushalmi: { cacheKey: "shas-radar:yerushalmiyomi-months", path: "/api/yerushalmiyomi" },
+    bavli: { cacheKey: "shas-radar:dafyomi-months", path: "/api/dafyomi", book: "bavli" },
+    mishnah: { cacheKey: "shas-radar:mishnayomi-months", path: "/api/mishnayomi", book: "mishnah" },
+    yerushalmi: { cacheKey: "shas-radar:yerushalmiyomi-months", path: "/api/yerushalmiyomi", book: "yerushalmi" },
+    dafweekly: { cacheKey: "shas-radar:dafweekly-months", path: "/api/dafweekly", book: "bavli", label: "calendar.dafWeekly" },
+    amudyomi: { cacheKey: "shas-radar:amudyomi-months", path: "/api/amudyomi", book: "bavli", label: "calendar.amudYomi" },
+    perekyomi: { cacheKey: "shas-radar:perekyomi-months", path: "/api/perekyomi", book: "mishnah", label: "calendar.perekYomi" },
   };
+  // The cycles of each book, the book's own first: a book with several shows a picker of them.
+  var CALENDAR_CYCLES = {
+    bavli: ["bavli", "dafweekly", "amudyomi"],
+    mishnah: ["mishnah", "perekyomi"],
+    yerushalmi: ["yerushalmi"],
+  };
+  CALENDARS.bavli.label = "calendar.dafYomi";
+  CALENDARS.mishnah.label = "calendar.mishnaYomi";
+  CALENDARS.yerushalmi.label = "calendar.yerushalmiYomi";
   var CALENDAR_BOOK_KEY = "shas-radar:calendar-book";
   var CALENDAR_KIND_KEY = "shas-radar:calendar-kind";
   var CALENDAR_DONE_KEY = "shas-radar:calendar-done";
@@ -6066,7 +6080,7 @@
   function dafyomiDayCell(day, done, today) {
     var cell = el("button", "dafyomi-day");
     cell.type = "button";
-    if (calendarBook === "bavli" && !day.inBavli) cell.title = t(locale, "dafyomi.notInBavli");
+    if (CALENDARS[calendarBook].book === "bavli" && !day.inBavli) cell.title = t(locale, "dafyomi.notInBavli");
     if (day.date === today) cell.classList.add("today");
     if (day.date === calendarSelected) cell.classList.add("selected");
     var isDone = dayIsDone(day, done);
@@ -6075,9 +6089,39 @@
     if (isDone) number.appendChild(el("span", "dafyomi-done", " ✓"));
     cell.appendChild(number);
     var name = locale === "he" ? day.tractate.he : day.tractate.en;
-    cell.appendChild(hebrewSpan("span", "dafyomi-daf", name + " " + dafLabel(day.daf)));
+    cell.appendChild(hebrewSpan("span", "dafyomi-daf", name + " " + dafLabel(day.daf) + amudSuffix(day)));
     cell.addEventListener("click", function () { selectCalendarDay(day); });
     return cell;
+  }
+
+  // Dirshu's Amud Yomi names the side of the daf: " א" or " ב" (a day of any other cycle has none).
+  function amudSuffix(day) {
+    if (!day.side) return "";
+    return locale === "he" ? (day.side === "a" ? " ע״א" : " ע״ב") : day.side;
+  }
+
+  // Perek Yomi: the tractate and the chapter, in the same shape as a Mishna Yomi day's cell.
+  function perekDayCell(day, done, today) {
+    var cell = el("button", "dafyomi-day");
+    cell.type = "button";
+    if (day.date === today) cell.classList.add("today");
+    if (day.date === calendarSelected) cell.classList.add("selected");
+    var isDone = dayIsDone(day, done);
+    if (isDone) cell.classList.add("done");
+    var number = dayNumber(day.date);
+    if (isDone) number.appendChild(el("span", "dafyomi-done", " ✓"));
+    cell.appendChild(number);
+    var label = hebrewSpan("span", "dafyomi-daf", null);
+    label.appendChild(el("span", "dafyomi-line", perekParts(day).name));
+    label.appendChild(el("span", "dafyomi-line dafyomi-ref", perekParts(day).chapter));
+    cell.appendChild(label);
+    cell.addEventListener("click", function () { selectCalendarDay(day); });
+    return cell;
+  }
+
+  function perekParts(day) {
+    var name = locale === "he" ? day.tractate.he.replace(/^משנה /, "") : day.tractate.en.replace(/^Mishnah /, "");
+    return { name: name, chapter: locale === "he" ? hebrewNumeral(day.chapter) : String(day.chapter) };
   }
 
   // The tractate, then where the two mishnayot are: "א:א–ב", or "ד:יא–" over "ה:א" where they
@@ -6137,7 +6181,8 @@
       var parts = mishnayotParts(day);
       return parts.name + " " + parts.lines.join(" ");
     }
-    return (locale === "he" ? day.tractate.he : day.tractate.en) + " " + dafLabel(day.daf);
+    if (calendarBook === "perekyomi") return perekParts(day).name + " " + perekParts(day).chapter;
+    return (locale === "he" ? day.tractate.he : day.tractate.en) + " " + dafLabel(day.daf) + amudSuffix(day);
   }
 
   // The actions for the selected day: open it in the reader, and mark it learned.
@@ -6152,7 +6197,7 @@
       date.toLocaleDateString(dafyomiLocale(), { weekday: "long", day: "numeric", month: "long" });
     document.getElementById("calendar-day-title").textContent = calendarDayLearning(selected) + " — " + when;
     var open = document.getElementById("calendar-day-open");
-    open.hidden = calendarBook === "bavli" && !selected.inBavli;
+    open.hidden = CALENDARS[calendarBook].book === "bavli" && !selected.inBavli;
     open.textContent = t(locale, "calendar.open");
     var learned = dayIsDone(selected, readDone());
     var mark = document.getElementById("calendar-day-done");
@@ -6160,10 +6205,26 @@
     mark.textContent = t(locale, learned ? "calendar.unmark" : "calendar.markDone");
   }
 
+  // A book with more than one cycle shows a picker of them, named in the language on screen.
+  function syncCalendarCycles() {
+    var cycles = CALENDAR_CYCLES[CALENDARS[calendarBook].book];
+    calendarCycleRow.hidden = cycles.length < 2;
+    if (calendarCycleRow.hidden) return;
+    calendarCycleEl.textContent = "";
+    cycles.forEach(function (key) {
+      var option = document.createElement("option");
+      option.value = key;
+      option.textContent = t(locale, CALENDARS[key].label);
+      calendarCycleEl.appendChild(option);
+    });
+    calendarCycleEl.value = calendarBook;
+  }
+
   function syncCalendarBookButtons() {
     calendarBookEl.querySelectorAll("button").forEach(function (button) {
-      button.setAttribute("aria-pressed", button.dataset.book === calendarBook ? "true" : "false");
+      button.setAttribute("aria-pressed", button.dataset.book === CALENDARS[calendarBook].book ? "true" : "false");
     });
+    syncCalendarCycles();
     calendarKindEl.querySelectorAll("button").forEach(function (button) {
       button.setAttribute("aria-pressed", button.dataset.kind === calendarKind ? "true" : "false");
     });
@@ -6210,7 +6271,8 @@
       var day = byDate[dafyomiIso(date)];
       if (!day) continue;
       if (!calendarSelected && dafyomiIso(date) === today) calendarSelected = today;
-      dafyomiGridEl.appendChild(calendarBook === "mishnah" ? mishnahDayCell(day, done, today) : dafyomiDayCell(day, done, today));
+      var cell = calendarBook === "mishnah" ? mishnahDayCell : calendarBook === "perekyomi" ? perekDayCell : dafyomiDayCell;
+      dafyomiGridEl.appendChild(cell(day, done, today));
     }
     renderCalendarDay();
   }
@@ -6343,8 +6405,7 @@
       dailyReminderTime.focus();
       return;
     }
-    var picked = document.querySelector("#calendar-book button[aria-pressed=\"true\"]");
-    var name = picked ? picked.textContent : "";
+    var name = t(locale, CALENDARS[calendarBook].label);
     var title = t(locale, "daily.reminderTitle", { cycle: name });
     var blob = new Blob([dailyReminderIcs(title, dailyReminderTime.value, pageUrl("/"), new Date())], { type: "text/calendar;charset=utf-8" });
     var link = document.createElement("a");
@@ -6380,8 +6441,9 @@
 
   function calendarDayPosition(book, day) {
     if (book === "mishnah") return mishnahDayPosition(day);
+    if (book === "perekyomi") return { tractate: day.tractate.he, chapter: day.chapter, mishnah: 1, to: { chapter: day.chapter, mishnah: 999 } };
     if (book === "yerushalmi") return yerushalmiDayPosition(day);
-    return day.inBavli ? { tractate: day.tractate.he, daf: day.daf, amud: "a" } : null;
+    return day.inBavli ? { tractate: day.tractate.he, daf: day.daf, amud: day.side || "a" } : null;
   }
 
   // The nearest earlier day of the cycle that has a page; null when the server cannot say.
@@ -6476,17 +6538,22 @@
     }
     showDafyomi();
   });
-  calendarBookEl.addEventListener("click", function (event) {
-    var button = event.target.closest("button");
-    if (!button || button.dataset.book === calendarBook) return;
-    calendarBook = button.dataset.book;
+  function chooseCalendarCycle(key) {
+    calendarBook = key;
     try {
       localStorage.setItem(CALENDAR_BOOK_KEY, calendarBook);
     } catch (err) {
       /* the choice holds until the page is reloaded */
     }
     showDafyomi();
+  }
+
+  calendarBookEl.addEventListener("click", function (event) {
+    var button = event.target.closest("button");
+    if (!button || button.dataset.book === CALENDARS[calendarBook].book) return;
+    chooseCalendarCycle(CALENDAR_CYCLES[button.dataset.book][0]);
   });
+  calendarCycleEl.addEventListener("change", function () { chooseCalendarCycle(calendarCycleEl.value); });
 
   // Followed as a link, the skip link's "#main" would be read as a route below and send a
   // reader on a page back to search, so it only moves focus.

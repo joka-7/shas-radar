@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Write the calendar months the page can show without asking the server.
 
-The files ``static/calendar-<book>.json`` (bavli, mishnah, yerushalmi) map a month (``YYYY-MM``) to
-exactly what ``/api/dafyomi`` and ``/api/mishnayomi`` answer for it, so the page paints the
-calendar from files served with the page itself and only asks the API for a month outside them.
+The files ``static/calendar-<book>.json`` (bavli, mishnah, yerushalmi, dafweekly, amudyomi,
+perekyomi) map a month (``YYYY-MM``) to exactly what the cycle's endpoint (``/api/dafyomi``,
+``/api/mishnayomi`` and so on) answers for it, so the page paints the calendar from files served
+with the page itself and only asks the API for a month outside them.
 A month the endpoint refuses (before the cycle's first supported day) is left out.
 
     python -m scripts.build_calendar
@@ -23,6 +24,9 @@ ENDPOINTS = {
     "bavli": "/api/dafyomi",
     "mishnah": "/api/mishnayomi",
     "yerushalmi": "/api/yerushalmiyomi",
+    "dafweekly": "/api/dafweekly",
+    "amudyomi": "/api/amudyomi",
+    "perekyomi": "/api/perekyomi",
 }
 
 
