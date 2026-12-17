@@ -55,6 +55,7 @@ class PerekDay:
     date: date
     tractate: str  # as the Mishnah book here names it, without "Mishnah "
     chapter: int
+    last_chapter: int  # the same as ``chapter`` unless the day reads several (Pirkei Avot)
 
 
 @cache
@@ -118,5 +119,22 @@ def perek_month(year: int, month: int) -> list[PerekDay]:
     for day in _month_keys(year, month):
         entry = days.get(day.isoformat())
         if entry is not None:
-            found.append(PerekDay(day, APP_NAMES.get(entry[0], entry[0]), int(entry[1])))
+            name, chapter = APP_NAMES.get(entry[0], entry[0]), int(entry[1])
+            found.append(PerekDay(day, name, chapter, chapter))
+    return found
+
+
+def avot_month(year: int, month: int) -> list[PerekDay]:
+    """The Shabbatot of a month on which Pirkei Avot is read (between Pesach and Rosh Hashana).
+
+    Raises:
+        ValueError: If the data file does not cover the whole month.
+    """
+    days = _document()["cycles"]["avot"]
+    name = APP_NAMES["Avot"]
+    found: list[PerekDay] = []
+    for day in _month_keys(year, month):
+        chapters = days.get(day.isoformat())
+        if chapters:
+            found.append(PerekDay(day, name, int(chapters[0]), int(chapters[-1])))
     return found

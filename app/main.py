@@ -42,10 +42,10 @@ from .gemara_search import (
 )
 from .gemara_translation import GemaraTranslation
 from .health import memory_report
+from .hebcalcycles import PerekDay, avot_month, perek_month
 from .hebcalcycles import bavli_month as bavli_cycle_month
 from .hebcalcycles import first_day as hebcal_first_day
 from .hebcalcycles import last_day as hebcal_last_day
-from .hebcalcycles import perek_month
 from .memory_guard import MemoryGuard, MemoryPressureError
 from .mishnah_commentary import (
     MishnahCommentaryStores,
@@ -732,16 +732,13 @@ def amudyomi_endpoint(
     return bavli_cycle_response("amudYomi", month, with_side=True)
 
 
-@app.get("/api/perekyomi")
-def perekyomi_endpoint(
-    month: str = Query(
-        ..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="The Gregorian month, YYYY-MM"
-    ),
+def mishnah_chapters_response(
+    month: str, read_month: Callable[[int, int], list[PerekDay]]
 ) -> dict[str, Any]:
-    """The Perek Yomi (a chapter of the Mishnah) of every day of a month, for the calendar."""
+    """A month of a cycle of Mishnah chapters, as ``/api/perekyomi`` answers."""
     year, number = (int(part) for part in month.split("-"))
     try:
-        days = perek_month(year, number)
+        days = read_month(year, number)
         corpus = library.corpus("mishnah")
     except UnknownBookError:
         raise HTTPException(
@@ -753,10 +750,35 @@ def perekyomi_endpoint(
     return {
         "month": month,
         "days": [
-            {"date": day.date.isoformat(), "tractate": names[day.tractate], "chapter": day.chapter}
+            {
+                "date": day.date.isoformat(),
+                "tractate": names[day.tractate],
+                "chapter": day.chapter,
+                "lastChapter": day.last_chapter,
+            }
             for day in days
         ],
     }
+
+
+@app.get("/api/perekyomi")
+def perekyomi_endpoint(
+    month: str = Query(
+        ..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="The Gregorian month, YYYY-MM"
+    ),
+) -> dict[str, Any]:
+    """The Perek Yomi (a chapter of the Mishnah) of every day of a month, for the calendar."""
+    return mishnah_chapters_response(month, perek_month)
+
+
+@app.get("/api/avot")
+def avot_endpoint(
+    month: str = Query(
+        ..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="The Gregorian month, YYYY-MM"
+    ),
+) -> dict[str, Any]:
+    """Pirkei Avot on the Shabbatot of summer, for the calendar (a month may have none)."""
+    return mishnah_chapters_response(month, avot_month)
 
 
 def english_search(

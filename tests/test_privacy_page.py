@@ -63,6 +63,7 @@ COVERED_BY = {
     "shas-radar:dafweekly-months": OFFLINE,
     "shas-radar:amudyomi-months": OFFLINE,
     "shas-radar:perekyomi-months": OFFLINE,
+    "shas-radar:avot-months": OFFLINE,
     "shas-radar": SAVED,
     "shas-radar-shell-v2": OFFLINE,
     "kavanu-return": RETURN,

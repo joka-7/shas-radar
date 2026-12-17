@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app.dafyomi import CYCLE
 from app.hebcalcycles import (
     UnknownTractateError,
+    avot_month,
     bavli_month,
     first_day,
     last_day,
@@ -130,6 +131,7 @@ class TestEndpoints:
             "date": "2026-12-17",
             "tractate": {"he": "משנה תענית", "en": "Mishnah Ta'anit"},
             "chapter": 4,
+            "lastChapter": 4,
         }
 
     @pytest.mark.parametrize("path", ["/api/dafweekly", "/api/amudyomi", "/api/perekyomi"])
@@ -151,3 +153,29 @@ def test_a_week_of_daf_weekly_starts_on_sunday():
 
     assert changes
     assert all(change.weekday() == 6 for change in changes)
+
+
+class TestAvot:
+    def test_reads_chapters_on_the_shabbatot_of_summer(self):
+        days = avot_month(2026, 5)
+
+        assert days
+        assert all(day.date.weekday() == 5 for day in days)
+        assert all(day.tractate == "Pirkei Avot" for day in days)
+
+    def test_has_no_reading_in_the_winter(self):
+        assert avot_month(2026, 12) == []
+
+    def test_a_day_can_read_two_chapters(self):
+        longest = [
+            d for y, m in every_month() for d in avot_month(y, m) if d.last_chapter > d.chapter
+        ]
+
+        assert longest
+        assert all(d.last_chapter == d.chapter + 1 for d in longest)
+
+    def test_the_endpoint_names_the_mishnah_tractate_and_the_last_chapter(self):
+        day = client.get("/api/avot", params={"month": "2026-05"}).json()["days"][0]
+
+        assert day["tractate"] == {"he": "משנה אבות", "en": "Pirkei Avot"}
+        assert day["lastChapter"] >= day["chapter"]

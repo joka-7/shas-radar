@@ -58,9 +58,10 @@ class TestShippedHebcalCycles:
             ("dafweekly", "/api/dafweekly"),
             ("amudyomi", "/api/amudyomi"),
             ("perekyomi", "/api/perekyomi"),
+            ("avot", "/api/avot"),
         ],
     )
-    @pytest.mark.parametrize("month", ["2025-01", "2026-11", "2028-02", "2031-12"])
+    @pytest.mark.parametrize("month", ["2025-01", "2026-05", "2028-02", "2031-12"])
     def test_a_shipped_month_equals_what_the_api_answers(self, book, endpoint, month):
         shipped = json.loads((STATIC / f"calendar-{book}.json").read_text(encoding="utf-8"))
 

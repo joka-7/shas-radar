@@ -237,15 +237,15 @@ month names come from the browser's own calendar data, so they need no server.
   file. Each day names the tractate and daf and gives its stretch of text as `chapter:halakhah:segment`,
   the shape of this app's Yerushalmi text. The day's button opens that halakhah in the reader (on
   Sefaria where the server has no Yerushalmi); "learned" is marked in the calendar only.
-- **Perek Yomi, Daf-a-Week and Dirshu's Amud Yomi** (`app/hebcalcycles.py`, `GET /api/perekyomi`,
-  `/api/dafweekly`, `/api/amudyomi`): a chapter of the Mishnah a day; one daf of the Bavli a week (every day
+- **Perek Yomi, Pirkei Avot, Daf-a-Week and Dirshu's Amud Yomi** (`app/hebcalcycles.py`, `GET /api/perekyomi`,
+  `/api/avot`, `/api/dafweekly`, `/api/amudyomi`): a chapter of the Mishnah a day; the chapters of Pirkei Avot on the
+  Shabbatot between Pesach and Rosh Hashana; one daf of the Bavli a week (every day
   of the week shows that week's daf); one amud of the Bavli a day. They are copied as `@hebcal/learning`
   answers them into `data/hebcal-calendars.json` (2025-01-01 to 2031-12-31) with
-  `node scripts/build_hebcal_calendars.mjs` (`npm install --no-save @hebcal/learning` first). In the
-  calendar a book with several cycles (the Gemara, the Mishnah) shows a picker of them
-  (`#calendar-cycle`); a day opens at its page in the reader (an amud day on its amud), and "learned" is
+  `node scripts/build_hebcal_calendars.mjs` (`npm install --no-save @hebcal/learning` first). The
+  calendar picks its cycle from one list (`#calendar-cycle`), as the other apps do; a day opens at its page in the reader (an amud day on its amud), and "learned" is
   marked in the calendar only. Their months ship as `static/calendar-dafweekly.json`,
-  `calendar-amudyomi.json` and `calendar-perekyomi.json`; they are not in the service worker's install
+  `calendar-amudyomi.json`, `calendar-perekyomi.json` and `calendar-avot.json`; they are not in the service worker's install
   list, so they are kept for offline use once they have been opened.
 
 **Shipped with the page.** Both calendars' months for 2021 to 2031 are files served with the page,

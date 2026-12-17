@@ -129,6 +129,7 @@ shas-radar/
 │   │       └── main.js
 │   ├── app.js
 │   ├── calendar-amudyomi.json
+│   ├── calendar-avot.json
 │   ├── calendar-bavli.json
 │   ├── calendar-dafweekly.json
 │   ├── calendar-mishnah.json
