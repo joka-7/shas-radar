@@ -35,6 +35,13 @@ from .commentary import NoCommentaryError, UnknownTractateError, commentary_for_
 from .commentary_store import CommentaryStores, UnknownCommentaryError
 from .corpus import Corpus
 from .dafyomi import FIRST_SUPPORTED_DAY, month_days
+from .feedback import (
+    FeedbackConfig,
+    FeedbackDeliveryError,
+    FeedbackNotConfiguredError,
+    FeedbackReport,
+    file_feedback,
+)
 from .gemara_search import (
     EnglishSearchError,
     EnglishSearchIndex,
@@ -1043,6 +1050,40 @@ def validation_exception_handler(request: Request, exc: RequestValidationError) 
     return JSONResponse(
         status_code=422, content={"error": f"Invalid request: {problems}", "code": None}
     )
+
+
+FEEDBACK_REPOSITORY = "joka-7/shas-radar"
+# A few reports at once, then one a minute: enough for a person, little for a script.
+feedback_limiter = RateLimiter(RateLimitConfig(per_minute=1, burst=3), time.monotonic)
+
+
+@app.post("/api/feedback", status_code=201)
+async def feedback_endpoint(report: FeedbackReport, request: Request) -> dict[str, bool]:
+    """File a visitor's feedback as an issue in the app's repository."""
+    if report.website:  # only a bot fills the hidden field: answer as if it had worked
+        return {"ok": True}
+    peer = request.client.host if request.client else None
+    wait = feedback_limiter.retry_after(
+        client_address(request.headers.get("x-forwarded-for"), peer)
+    )
+    if wait > 0:
+        raise HTTPException(
+            status_code=429,
+            headers={"Retry-After": retry_after_header(wait)},
+            detail=error("rate_limited", "Too many reports; try again shortly."),
+        )
+    config = FeedbackConfig.from_environ(os.environ, FEEDBACK_REPOSITORY)
+    try:
+        await file_feedback(report, config)
+    except FeedbackNotConfiguredError:
+        raise HTTPException(
+            status_code=501, detail=error("feedback_unavailable", "Feedback is not set up here.")
+        ) from None
+    except FeedbackDeliveryError:
+        raise HTTPException(
+            status_code=500, detail=error("feedback_failed", "The report could not be sent.")
+        ) from None
+    return {"ok": True}
 
 
 @app.exception_handler(MemoryPressureError)

@@ -257,7 +257,9 @@ hostnames, not a secret) and `ENABLED_BOOKS` (comma-separated book ids, default
 `bavli`; a typo or a missing data file stops the server at startup).
 `RATE_LIMIT_PER_MINUTE` and `RATE_LIMIT_BURST` (defaults 600 and 200; `0` turns the
 limit off) set how many `/api/` requests one client may make before getting a 429 — see
-[`LLD.md`](LLD.md). `HEALTH_TOKEN` is the server's one secret: it unlocks the memory
+[`LLD.md`](LLD.md). `FEEDBACK_GITHUB_TOKEN` (a secret: a token that can only create issues) and
+`FEEDBACK_GITHUB_REPO` (default: this repository) turn on the in-app feedback form; without a token the
+form says so and points to the email address. `HEALTH_TOKEN` is the server's one secret: it unlocks the memory
 figures of `/api/health` and `/api/health/memory` (`app/operator_token.py`; at least 32
 printable ASCII characters, set in the Render dashboard and never in the repository; unset,
 the figures are never served). The

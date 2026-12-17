@@ -324,6 +324,7 @@ the allowlist stay a plain list rather than a stricter per-request check.
 | `GET /api/proximity` | `a`, `b`, `within`, `limit`, `book`, `tractate` (required for Rashi, as for search) | `total`, `results[]` |
 | `POST /api/analyze/prompt` | `AnalyzeBody` (`groups`, `locale`, `history`; unknown fields → 422) | `{system, messages}` — no model call; the browser sends it with the visitor's own key |
 | `POST /api/chat/prompt` | `ChatBody` (`history` of 1–20 turns, `page` `{citation, text}` or none, `selection`, `locale`; unknown fields → 422) | `{system, messages}` — the open page and selection as background, `SEARCH:` lines for suggested searches; no model call |
+| `POST /api/feedback` | `{kind: bug\|idea\|question, message (5–2000 chars), contact?, website?}` (unknown fields → 422); files a GitHub issue through `app/feedback.py` and answers 201 `{ok}`; 501 `feedback_unavailable` with no token, 500 `feedback_failed`, 429 after 3 reports in a row (one a minute after); a filled `website` (the hidden field) is answered 201 and dropped |
 | `GET /` + `/static/*` | — | The frontend, same origin |
 
 ### Error contract
@@ -352,6 +353,16 @@ every day (`RRULE:FREQ=DAILY`), with an alarm at the start and a link back to th
 The file is built in the browser and downloaded as `daily-reminder.ics`; the device's
 own calendar app opens it, so no server, account or stored setting is involved. The
 time is written without a time zone, so the reminder follows the phone's zone.
+
+## `app/feedback.py` — feedback as a GitHub issue
+
+`FeedbackReport` is the validated form; `FeedbackConfig.from_environ` reads
+`FEEDBACK_GITHUB_TOKEN` (a token that can only create issues; unset = feedback off) and
+`FEEDBACK_GITHUB_REPO` (default: this app's repository). `file_feedback` posts the issue with
+`urllib` in a thread and raises `FeedbackNotConfiguredError` or `FeedbackDeliveryError`;
+`main.py` turns those into 503 and 502, and never returns the token or GitHub's answer. The
+visitor's text and contact go inside code fences (`issue_payload`), so links and `@mentions`
+in them do nothing. `feedback_limiter` in `main.py` is separate from the API-wide limit.
 
 ## `static/drive-sync.js` — saved items to Google Drive
 
