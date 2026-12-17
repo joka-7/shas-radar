@@ -1705,3 +1705,6 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 }
 .skip-link:focus { top: 8px; }
 #main:focus { outline: none; }
+
+.daily-reminder { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; }
+.daily-reminder[hidden] { display: none; }
