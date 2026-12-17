@@ -136,7 +136,7 @@ The tractate list in the Read tab has two groups of sedarim: **בבלי** and **
 the Mishnah). Choosing a Mishnah tractate turns the second picker from daf into **chapter**, hides the
 side buttons, the page layout and the printed scan (a mishnah has none), and shows the chapter's
 mishnayot, numbered, with the same save, download and done buttons. The chapter is in the address
-as `#/mishnah/<tractate>/<chapter>` and is kept as the last place read like a daf. It comes from
+as `/mishnah/<tractate>/<chapter>` and is kept as the last place read like a daf. It comes from
 `GET /api/mishnah` (`chapter_text` in `app/reader.py`).
 
 The **פירושים** menu in Mishnah mode lists three commentaries, shown as a note under each mishna they
@@ -156,7 +156,7 @@ through: pick a tractate, daf and side, or step with the previous/next page
 buttons, the left and right arrow keys (toward the button: with Hebrew, left is next), or a swipe (as a
 book turns: with Hebrew, swiping right is next; not while typing, choosing, with a dialog open, or selecting text, and not over the page layout, where a sideways drag scrolls the page). A "פירושים" dropdown ticks the commentaries to show: Rashi (on by
 default), Steinsaltz and Tosafot, each when enabled. While the server is waking, the
-pickers read "Loading…" and the page shows a placeholder instead of empty boxes. The page is in the URL hash (`#/daf/<tractate>/<daf>/<a|b>`; the share button adds `?view=<tab>`, which applies to that visit only),
+pickers read "Loading…" and the page shows a placeholder instead of empty boxes. The page is in the URL path (`/daf/<tractate>/<daf>/<a|b>`, `/mishnah/…`, `/dafyomi`; old `#/daf/…` links are rewritten to it on load by `static/router.js`; the share button adds `?view=<tab>`, which applies to that visit only),
 so it can be linked to and the back button steps between pages. The last page
 read is kept in `localStorage`, and the Read tab reopens it. Opening the site with no link or search lands there too:
 on the last page read, or Berakhot 2a for a first visit. The copy of the page kept on the
@@ -228,7 +228,7 @@ month names come from the browser's own calendar data, so they need no server.
   (`data/mishnayomi.json`) is the cycle's own: it counts some chapters' mishnayot differently from the
   Mishnah text here (4,192 against 4,187), so a day's refs are the cycle's, and a tap opens that
   chapter in the reader. Rebuild the table with `npm install --no-save @hebcal/learning` and
-  `node scripts/build_mishnayomi.mjs`. A Mishna Yomi day is two mishnayot, not a whole chapter, so it is marked only in the calendar (below). Opening one in the reader (from the calendar, or a link such as `#/mishnah/<tractate>/<chapter>/<mishna>-<chapter>:<mishna>`) marks those mishnayot and hides the rest of the chapter behind a "show the whole chapter" button; a day that runs into the next tractate is marked to the end of the first. A day opened from the calendar (Bavli, Mishnah or Yerushalmi; a Yerushalmi day on Sefaria has none) also shows a button "Review yesterday's study" (`#reader-day-switch`, `static/app.js`, `startReaderDay`): it opens the nearest earlier day of the same cycle that has a page, and then reads "Back to today's study"; the button goes away once the reader leaves the two days' pages. On a screen 1000 px or wider the selected day's card sits beside the month (`static/styles.css`) instead of below it. A link that names several dafim (`#/daf/<tractate>/<daf>/<a|b>-<last daf>`, from an Az Kavanu session of more than one daf) opens the first and says at the top which dafim today covers, for as long as the visitor steps within them.
+  `node scripts/build_mishnayomi.mjs`. A Mishna Yomi day is two mishnayot, not a whole chapter, so it is marked only in the calendar (below). Opening one in the reader (from the calendar, or a link such as `/mishnah/<tractate>/<chapter>/<mishna>-<chapter>:<mishna>`) marks those mishnayot and hides the rest of the chapter behind a "show the whole chapter" button; a day that runs into the next tractate is marked to the end of the first. A day opened from the calendar (Bavli, Mishnah or Yerushalmi; a Yerushalmi day on Sefaria has none) also shows a button "Review yesterday's study" (`#reader-day-switch`, `static/app.js`, `startReaderDay`): it opens the nearest earlier day of the same cycle that has a page, and then reads "Back to today's study"; the button goes away once the reader leaves the two days' pages. On a screen 1000 px or wider the selected day's card sits beside the month (`static/styles.css`) instead of below it. A link that names several dafim (`/daf/<tractate>/<daf>/<a|b>-<last daf>`, from an Az Kavanu session of more than one daf) opens the first and says at the top which dafim today covers, for as long as the visitor steps within them.
 
 - **Yerushalmi Yomi** (`app/yerushalmiyomi.py`, `GET /api/yerushalmiyomi`): one daf a day of the Jerusalem
   Talmud. The schedule is not a formula, so its days are copied from Sefaria's calendar into
@@ -795,3 +795,11 @@ shas-radar/
 - The Sefaria deep-link format (`sefaria.org/<Title>.<daf><amud>`) matches
   their documented convention but couldn't be verified live from this build
   environment (network-restricted) — worth a spot-check once deployed.
+
+## Page addresses and search engines
+
+- Pages have clean paths (`/daf/<tractate>/<daf>/<a|b>`, `/mishnah/<tractate>/<chapter>[/<mishnah>]`, `/dafyomi`). `app/main.py` serves `static/index.html` at them (404 for malformed ones); `vercel.json` has matching rewrites for the same shapes, not a catch-all, so unknown paths stay 404. Search stays at `/#q=…`.
+- The page sets `document.title`, the meta description, `<link rel="canonical">` and the Open Graph tags per page (`applyPageMeta` in `static/app.js`; texts in `static/i18n.js`, `meta.*`). The text is drawn in the browser from `/api`, so `robots.txt` deliberately does not disallow `/api`.
+- `static/sitemap.xml` is generated: `python -m scripts.build_sitemap` (CI fails if it drifts). `static/robots.txt` points at it. The site address is `SITE_URL` there and `window.SITE_BASE` in `static/config.js` (a test keeps them equal).
+- Google Search Console: add the property, then paste the verification `<meta>` tag at the marked place in `static/index.html`.
+- Router tests: `node --test tests/static/*.test.js`.

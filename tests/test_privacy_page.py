@@ -15,6 +15,8 @@ SAVED = "דפים וחיפושים ששמרתם"
 AI = "מפתחות API"
 DRIVE = "אישור הגישה של Google"
 ACCOUNT = "כתובת הדוא״ל של החשבון"
+DEVICE = "מזהה אקראי של המכשיר"
+OTHER_DEVICES = "האחרונים שהגיעו ממכשירים אחרים"
 MARKS = "סימונים טכניים"
 OFFLINE = "עותק של קבצי האפליקציה"
 RETURN = "אז קבענו"
@@ -46,6 +48,10 @@ COVERED_BY = {
     "shas-radar:drive-token": DRIVE,
     "shas-radar:drive-ledger": DRIVE,
     "shas-radar:drive-account": ACCOUNT,
+    "shas-radar:drive-device": DEVICE,
+    "shas-radar:drive-recent-sig": DEVICE,
+    "shas-radar:recent-remote": OTHER_DEVICES,
+    "shas-radar:recent-hidden": OTHER_DEVICES,
     "shas-radar:tour-seen": MARKS,
     "shas-radar:installed": MARKS,
     "shas-radar:storage-persist-asked": MARKS,
@@ -55,7 +61,7 @@ COVERED_BY = {
     "shas-radar:mishnayomi-months": OFFLINE,
     "shas-radar:yerushalmiyomi-months": OFFLINE,
     "shas-radar": SAVED,
-    "shas-radar-shell-v1": OFFLINE,
+    "shas-radar-shell-v2": OFFLINE,
     "kavanu-return": RETURN,
 }
 

@@ -28,6 +28,10 @@ var I18N = (function () {
     he: {
       "meta.description": "חיפוש ולימוד בכל הש״ס: מילים, ביטויים ומשפטים עם הקשר מתכוונן, וקריאת הדף עם רש״י.",
       "doc.title": "ש״ס רדאר — חיפוש ולימוד",
+      "meta.dafTitle": "{tractate} דף {daf} עמוד {amud}׳ | ש״ס רדאר",
+      "meta.dafDescription": "{tractate} דף {daf} עמוד {amud}: קריאת הדף עם רש״י ותוספות, וחיפוש בכל הש״ס.",
+      "meta.mishnahTitle": "משנה {tractate} פרק {chapter} | ש״ס רדאר",
+      "meta.mishnahDescription": "משנה {tractate} פרק {chapter}: קריאה עם הפרשנים, וחיפוש בכל הש״ס.",
 
       "header.title": "ש״ס רדאר",
       // A literal newline: .subtitle renders it with white-space: pre-line
@@ -233,7 +237,7 @@ var I18N = (function () {
       "drive.statusNetwork": "אין חיבור. הסנכרון יימשך כשיהיה.",
       "drive.statusError": "הסנכרון נכשל. אפשר לנסות שוב.",
       "drive.statusSkipped": "{n} פריטים מהדרייב לא תקינים ודולגו.",
-      "drive.hint": "הדפים והחיפושים ששמרת נשמרים גם בתיקייה הפרטית של האפליקציה ב-Google Drive שלך, ומופיעים בכל מכשיר שתתחבר בו. הם עוברים ישירות מהדפדפן שלך לדרייב שלך, ואנחנו לא רואים אותם. ההגדרות, רשימת האחרונים ומפתחות ה-AI לא נשלחים.",
+      "drive.hint": "הדפים והחיפושים ששמרת נשמרים גם בתיקייה הפרטית של האפליקציה ב-Google Drive שלך, ומופיעים בכל מכשיר שתתחבר בו. הם עוברים ישירות מהדפדפן שלך לדרייב שלך, ואנחנו לא רואים אותם. הרשימה של מה שקראת לאחרונה נשמרת שם גם כן, כשמות בלבד בלי התוכן. ההגדרות ומפתחות ה-AI לא נשלחים.",
       "reader.savedCopy": "עותק שמור במכשיר",
       "reader.bookBavli": "בבלי",
       "reader.bookMishnah": "משנה",
@@ -402,6 +406,10 @@ var I18N = (function () {
     en: {
       "meta.description": "Search and study the Babylonian Talmud: find words, names, and phrases with adjustable context, and read any page with Rashi.",
       "doc.title": "Shas Radar — Search & Study",
+      "meta.dafTitle": "{tractate} {daf}{amud} | Shas Radar",
+      "meta.dafDescription": "Read {tractate} {daf}{amud} with Rashi and Tosafot, and search all of the Talmud.",
+      "meta.mishnahTitle": "Mishnah {tractate} chapter {chapter} | Shas Radar",
+      "meta.mishnahDescription": "Read Mishnah {tractate} chapter {chapter} with commentaries, and search all of the Talmud.",
 
       "header.title": "Shas Radar",
       "header.subtitle": "Search and study all of Shas\nwords, names, and phrases — with context",
@@ -604,7 +612,7 @@ var I18N = (function () {
       "drive.statusNetwork": "No connection. Syncing continues when there is one.",
       "drive.statusError": "Sync failed. You can try again.",
       "drive.statusSkipped": "{n} items from Drive were not valid and were skipped.",
-      "drive.hint": "The pages and searches you saved are also kept in this app's private folder in your own Google Drive, so they appear on every device you sign in on. They go straight from your browser to your Drive; we never see them. Settings, the recent list and AI keys are not sent.",
+      "drive.hint": "The pages and searches you saved are also kept in this app's private folder in your own Google Drive, so they appear on every device you sign in on. They go straight from your browser to your Drive; we never see them. The list of what you read recently is kept there too, as names only, never the text. Settings and AI keys are not sent.",
       "reader.savedCopy": "Copy saved on this device",
       "reader.bookBavli": "Bavli",
       "reader.bookMishnah": "Mishnah",
@@ -773,6 +781,10 @@ var I18N = (function () {
     fr: {
       "meta.description": "Recherchez et étudiez le Talmud de Babylone : mots, noms et expressions avec contexte ajustable, et lecture de chaque page avec Rachi.",
       "doc.title": "Shas Radar — Recherche et étude",
+      "meta.dafTitle": "{tractate} {daf}{amud} | Shas Radar",
+      "meta.dafDescription": "Lisez {tractate} {daf}{amud} avec Rachi et les Tossafot, et recherchez dans tout le Talmud.",
+      "meta.mishnahTitle": "Michna {tractate} chapitre {chapter} | Shas Radar",
+      "meta.mishnahDescription": "Lisez la Michna {tractate} chapitre {chapter} avec les commentaires, et recherchez dans tout le Talmud.",
 
       "header.title": "Shas Radar",
       "header.subtitle": "Recherche et étude dans tout le Chas\nmots, noms et expressions — avec contexte",
@@ -975,7 +987,7 @@ var I18N = (function () {
       "drive.statusNetwork": "Pas de connexion. La synchronisation reprendra dès qu’il y en a une.",
       "drive.statusError": "La synchronisation a échoué. Vous pouvez réessayer.",
       "drive.statusSkipped": "{n} éléments de Drive n’étaient pas valides et ont été ignorés.",
-      "drive.hint": "Les pages et recherches enregistrés sont aussi gardés dans le dossier privé de cette application, dans votre propre Google Drive, et apparaissent sur chaque appareil où vous vous connectez. Ils vont directement de votre navigateur à votre Drive ; nous ne les voyons jamais. Les réglages, la liste des récents et les clés d’IA ne sont pas envoyés.",
+      "drive.hint": "Les pages et recherches enregistrés sont aussi gardés dans le dossier privé de cette application, dans votre propre Google Drive, et apparaissent sur chaque appareil où vous vous connectez. Ils vont directement de votre navigateur à votre Drive ; nous ne les voyons jamais. La liste de ce que vous avez lu récemment y est aussi gardée, sous forme de titres seulement, jamais le texte. Les réglages et les clés d’IA ne sont pas envoyés.",
       "reader.savedCopy": "Copie enregistrée sur cet appareil",
       "reader.bookBavli": "Bavli",
       "reader.bookMishnah": "Michna",

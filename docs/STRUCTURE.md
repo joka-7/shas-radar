@@ -79,6 +79,7 @@ shas-radar/
 │   ├── build_mishnah_commentaries.py  # Build the commentaries the reader shows under each mishna but never searches.
 │   ├── build_mishnayomi.mjs
 │   ├── build_pages.py                 # Write the pages the page keeps ready, as files served with it, so they need no server.
+│   ├── build_sitemap.py               # Write ``static/sitemap.xml``: the home page, the Daf Yomi calendar and every page of the Bavli.
 │   ├── build_yerushalmi_yomi.py       # Write ``data/yerushalmi-yomi.json``: the daf of the Yerushalmi Yomi cycle for every day.
 │   ├── check_shared_files.py          # Check the files these sibling apps copy from one another for drift.
 │   ├── gen_tree.py                    # Generate or check the annotated repository tree used in the docs.
@@ -134,10 +135,15 @@ shas-radar/
 │   ├── index.html
 │   ├── manifest.json
 │   ├── privacy.html
+│   ├── robots.txt
+│   ├── router.js
+│   ├── sitemap.xml
 │   ├── styles.css
 │   ├── sw.js
 │   └── theme.js
 ├── tests/
+│   ├── static/
+│   │   └── router.test.js
 │   ├── conftest.py                    # Test configuration: every book and commentary is enabled, so the API tests can reach them.
 │   ├── test_ai.py                     # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
 │   ├── test_archive_corpus.py         # Tests for app/archive_corpus.py: a book indexed one tractate at a time from a zip.
@@ -146,6 +152,7 @@ shas-radar/
 │   ├── test_build_dataset.py          # Tests for scripts/build_dataset.py: the pure helpers, not the network fetches.
 │   ├── test_build_gemara_english.py   # Tests for scripts/build_gemara_english.py, on synthetic data (no network).
 │   ├── test_build_pages.py            # Tests for scripts/build_pages.py: the Mishnah and the coming dafim shipped with the page.
+│   ├── test_build_sitemap.py          # Tests for scripts/build_sitemap.py: the sitemap shipped with the page.
 │   ├── test_build_yerushalmi_yomi.py  # Tests for scripts/build_yerushalmi_yomi.py: reading a day of Sefaria's calendar.
 │   ├── test_check_shared_files.py     # Tests for scripts/check_shared_files.py: drift between the files the sibling apps share.
 │   ├── test_citation.py               # Tests for app/citation.py: ref packing and the folio citation scheme.
@@ -164,6 +171,7 @@ shas-radar/
 │   ├── test_mishnah_commentary.py     # Tests for app/mishnah_commentary.py and /api/mishnah-commentary, on the real archives.
 │   ├── test_mishnayomi.py             # Tests for app/mishnayomi.py and /api/mishnayomi: the Mishna Yomi calendar.
 │   ├── test_operator_token.py         # Tests for app/operator_token.py.
+│   ├── test_pages.py                  # Tests for the addresses of the reader's pages (app/main.py serves the app at them).
 │   ├── test_privacy_page.py           # Tests for static/privacy.html: it names every kind of data the app keeps in the browser.
 │   ├── test_rate_limit.py             # Tests for app/rate_limit.py: per-client token buckets for the API.
 │   ├── test_reader.py                 # Tests for app/reader.py: reading one page of the Bavli, on the real data.

@@ -1,0 +1,6 @@
+# The API is deliberately not disallowed: the pages are drawn by the page's script from /api,
+# and a search engine that cannot fetch it sees an empty page.
+User-agent: *
+Allow: /
+
+Sitemap: https://shas-radar.vercel.app/sitemap.xml

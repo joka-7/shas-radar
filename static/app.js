@@ -15,6 +15,12 @@
 (function () {
   "use strict";
 
+  // An older link names the page in the hash (#/daf/...): make it the address before anything reads it.
+  (function adoptLegacyAddress() {
+    var url = PageRouter.legacyHashToUrl(location.hash, location.search);
+    if (url) history.replaceState(null, "", url);
+  })();
+
   // Mobile browsers skip :active/tap-highlight rendering on pages with no
   // touch listeners (treated as passively scrollable) -- this one-time
   // no-op listener makes tap feedback on the footer icon links actually
@@ -451,8 +457,9 @@
     }
   }
 
-  function pageUrl(hash) {
-    return location.origin + location.pathname + hash;
+  // The address of a page (a path) or of a search (a #q= hash on the home page), to hand to someone.
+  function pageUrl(target) {
+    return location.origin + (target.charAt(0) === "#" ? "/" : "") + target;
   }
 
   /*
@@ -1725,8 +1732,7 @@
   function applyStaticTranslations() {
     document.documentElement.lang = locale;
     document.documentElement.dir = DIR[locale];
-    document.title = t(locale, "doc.title");
-    document.getElementById("meta-description").setAttribute("content", t(locale, "meta.description"));
+    applyPageMeta();
 
     var nodes = document.querySelectorAll("[data-i18n]");
     for (var i = 0; i < nodes.length; i++) {
@@ -1940,7 +1946,7 @@
     results.innerHTML = "";
     results.setAttribute("aria-busy", "false");
     submit.disabled = false;
-    history.replaceState(null, "", location.pathname + location.search);
+    history.replaceState(null, "", "/");
     syncClearButton();
     focusWhereTypingIsLikely(input);
   }
@@ -2164,7 +2170,7 @@
     showView("search");
     if (pushHash !== false) {
       var encoded = "#q=" + encodeURIComponent(query);
-      if (location.hash !== encoded) history.pushState(null, "", encoded);
+      if (location.hash !== encoded || location.pathname !== "/") history.pushState(null, "", "/" + encoded);
     }
 
     if (inFlight) inFlight.abort();
@@ -2630,7 +2636,9 @@
         store.put(item);
       };
       return read;
-    }).then(pruneRecent).then(renderSavedList).catch(function () { /* nothing is remembered; reading is unaffected */ });
+    }).then(pruneRecent).then(renderSavedList).then(function () {
+      if (drive) drive.changed();
+    }).catch(function () { /* nothing is remembered; reading is unaffected */ });
   }
 
   // Ask the browser once not to clear this site's stored pages when it is short of space. It may
@@ -2880,7 +2888,10 @@
         /* no return button, nothing else is lost */
       }
     }
-    history.replaceState(null, "", location.pathname + location.hash);
+    // The tab a shared link names is the one other part of the query worth keeping.
+    var kept = new URLSearchParams();
+    if (query.has("view")) kept.set("view", query.get("view"));
+    history.replaceState(null, "", location.pathname + (kept.toString() ? "?" + kept : "") + location.hash);
   })();
 
   function readKavanuContext() {
@@ -3496,7 +3507,7 @@
     renderReaderPage(data);
     syncSaveButton();
     readerPageEl.setAttribute("aria-busy", "false");
-    if (!keepAddress) history.pushState(null, "", readerHash(readerPosition));
+    if (!keepAddress) history.pushState(null, "", readerPath(readerPosition));
     readerSavedEl.open = false;
     if (!stayPut) readerEl.scrollIntoView({ block: "start" });
   }
@@ -3658,6 +3669,12 @@
       remove: function (id) { return savedRequest("readwrite", function (store) { return store["delete"](id); }); },
     },
     validate: validSyncedItem,
+    recents: {
+      own: function () {
+        return savedAll().then(function (items) { return { entries: ownRecentEntries(items), hidden: recentHidden() }; });
+      },
+      receive: receiveRecents,
+    },
     onRenewing: function () { toast(t(locale, "drive.renewing"), 3500); },
     onPulled: function () {
       renderSavedList();
@@ -3703,6 +3720,136 @@
     drive.resume();
   }
 
+  // --- The recent list across devices --------------------------------------
+  //
+  // What was read recently also travels through Drive (see drive-sync.js), as titles and places only.
+  // The entries from other devices are kept here, apart from the pages on this device, and shown beside
+  // them; one opens from the server, like a page not read before. A recent entry removed here is hidden
+  // by its id and time, so the other devices drop it too, unless it is read again later.
+  var RECENT_REMOTE_KEY = "shas-radar:recent-remote";
+  var RECENT_HIDDEN_KEY = "shas-radar:recent-hidden";
+  var RECENT_KEPT_MAX = 100;
+
+  function readStoredObject(key, fallback) {
+    try {
+      var value = JSON.parse(localStorage.getItem(key) || "null");
+      return value && typeof value === "object" ? value : fallback;
+    } catch (err) {
+      return fallback;
+    }
+  }
+
+  function writeStoredObject(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* the list just stays as it was */ }
+  }
+
+  function recentHidden() { return readStoredObject(RECENT_HIDDEN_KEY, {}); }
+
+  function hideRecent(id) {
+    var hidden = recentHidden();
+    hidden[id] = Date.now();
+    var newest = Object.keys(hidden).sort(function (a, b) { return hidden[b] - hidden[a]; }).slice(0, 200);
+    var kept = {};
+    newest.forEach(function (key) { kept[key] = hidden[key]; });
+    writeStoredObject(RECENT_HIDDEN_KEY, kept);
+    if (drive) drive.changed();
+  }
+
+  function remoteRecents() {
+    var list = readStoredObject(RECENT_REMOTE_KEY, []);
+    return Array.isArray(list) ? list : [];
+  }
+
+  function dropRemoteRecent(id) {
+    writeStoredObject(RECENT_REMOTE_KEY, remoteRecents().filter(function (entry) { return entry.id !== id; }));
+  }
+
+  function forgetRecent(item) {
+    if (item.remote) {
+      dropRemoteRecent(item.id);
+      hideRecent(item.id);
+      return Promise.resolve();
+    }
+    return savedDelete(item.id).then(function () {
+      if (item.kept) return;
+      dropRemoteRecent(item.id);
+      hideRecent(item.id);
+    });
+  }
+
+  // A page or search from another device, as far as it can be trusted: nothing else is taken.
+  function cleanRemoteRecent(entry) {
+    var base = { id: entry.id, kind: entry.kind, title: entry.title.slice(0, 300), at: entry.at };
+    if (entry.kind === "search") {
+      if (typeof entry.query !== "string" || !entry.query.trim() || entry.query.length > 400) return null;
+      base.query = entry.query;
+      return base;
+    }
+    var place = entry.position;
+    if (!place || typeof place.tractate !== "string" || place.tractate.length > 100) return null;
+    if (Number.isInteger(place.chapter) && place.chapter > 0 && place.chapter < 1000) {
+      base.position = { tractate: place.tractate, chapter: place.chapter };
+    } else if (Number.isInteger(place.daf) && place.daf > 0 && place.daf < 1000 && (place.amud === "a" || place.amud === "b")) {
+      base.position = { tractate: place.tractate, daf: place.daf, amud: place.amud };
+    } else {
+      return null;
+    }
+    return base;
+  }
+
+  function ownRecentEntries(items) {
+    return items.filter(function (item) {
+      var kind = item.kind || "daf";
+      return !item.kept && !item.ahead && (kind === "search" || (kind === "daf" && item.data && item.data.tractate));
+    }).map(function (item) {
+      if (item.kind === "search") return { id: item.id, kind: "search", title: item.title, at: item.savedAt, query: item.query };
+      var data = item.data;
+      var position = isMishnahData(data)
+        ? { tractate: data.tractate.he, chapter: data.chapter }
+        : { tractate: data.tractate.he, daf: data.daf, amud: data.amud };
+      return { id: item.id, kind: "daf", title: item.title, at: item.savedAt, position: position };
+    });
+  }
+
+  // From drive-sync: the other devices' entries and what they hid. Returns whether the list changed.
+  function receiveRecents(received) {
+    var hiddenHere = recentHidden();
+    var entries = received.entries.filter(function (entry) {
+      var hiddenAt = Math.max(hiddenHere[entry.id] || 0, received.hidden[entry.id] || 0);
+      return entry.at > hiddenAt;
+    }).map(cleanRemoteRecent).filter(Boolean);
+    entries.sort(function (a, b) { return b.at - a.at; });
+    entries = entries.slice(0, RECENT_KEPT_MAX);
+    var before = JSON.stringify(remoteRecents());
+    writeStoredObject(RECENT_REMOTE_KEY, entries);
+    return JSON.stringify(entries) !== before;
+  }
+
+  // The device's pages, and the other devices' entries not read here, together at most as many as the
+  // chosen limit of recent ones. An entry also kept or read on this device shows once, from here.
+  function withRemoteRecents(items, kind) {
+    var present = {};
+    items.forEach(function (item) { present[item.id] = true; });
+    var remote = remoteRecents().filter(function (entry) { return entry.kind === kind && !present[entry.id]; }).map(function (entry) {
+      return { id: entry.id, kind: kind, kept: false, remote: true, title: entry.title, savedAt: entry.at, position: entry.position, query: entry.query };
+    });
+    var recent = items.filter(function (item) { return !item.kept && !item.ahead && (item.kind || "daf") === kind; }).concat(remote);
+    recent.sort(function (a, b) { return b.savedAt - a.savedAt; });
+    var dropped = {};
+    recent.slice(recentLimit()).forEach(function (item) { dropped[item.id] = true; });
+    return items.concat(remote).filter(function (item) { return !dropped[item.id]; });
+  }
+
+  function openRecent(item) {
+    if (!item.remote) return openSaved(item);
+    return openLastRead(item.position, true);
+  }
+
+  function openRecentSearch(item) {
+    if (!item.remote) return openSavedSearch(item);
+    return runSearch(item.query, true);
+  }
+
   function fillSavedPanel(panel, items, kind, open, refresh) {
     panel.textContent = "";
     var groups = [
@@ -3728,7 +3875,7 @@
         remove.type = "button";
         remove.setAttribute("aria-label", t(locale, "reader.delete"));
         remove.addEventListener("click", function () {
-          savedDelete(item.id).then(refresh).catch(function () {
+          forgetRecent(item).then(refresh).catch(function () {
             remove.textContent = "!"; // the row is still there: the delete did not happen
           });
         });
@@ -3743,7 +3890,7 @@
 
   function renderSavedList() {
     savedAll().then(function (items) {
-      fillSavedPanel(readerSavedPanel, items, "daf", openSaved, function () { renderSavedList(); syncSaveButton(); });
+      fillSavedPanel(readerSavedPanel, withRemoteRecents(items, "daf"), "daf", openRecent, function () { renderSavedList(); syncSaveButton(); });
       appendNotesToSavedPanel(readerSavedPanel);
     }).catch(function () {});
   }
@@ -3866,12 +4013,14 @@
         store.put(fresh);
       };
       return read;
-    }).then(pruneRecent).then(renderSearchSavedList).catch(function () { /* nothing is remembered */ });
+    }).then(pruneRecent).then(renderSearchSavedList).then(function () {
+      if (drive) drive.changed();
+    }).catch(function () { /* nothing is remembered */ });
   }
 
   function renderSearchSavedList() {
     savedAll().then(function (items) {
-      fillSavedPanel(searchSavedPanel, items, "search", openSavedSearch, function () {
+      fillSavedPanel(searchSavedPanel, withRemoteRecents(items, "search"), "search", openRecentSearch, function () {
         renderSearchSavedList();
         syncSearchSaveButton();
       });
@@ -3936,7 +4085,7 @@
     render(item.data, item.snapshot);
     results.setAttribute("aria-busy", "false");
     // No "#q=": back, forward or a reload would run that search live and replace the saved copy.
-    history.pushState(null, "", location.pathname + location.search);
+    history.pushState(null, "", "/");
     searchSavedEl.open = false;
     syncSearchSaveButton();
     syncClearButton();
@@ -4018,51 +4167,28 @@
     });
   }
 
-  function readerHash(position) {
-    if (isMishnahPosition(position)) {
-      var base = "#/mishnah/" + encodeURIComponent(position.tractate) + "/" + position.chapter;
-      if (!position.mishnah) return base;
-      return base + "/" + position.mishnah + (position.to ? "-" + position.to.chapter + ":" + position.to.mishnah : "");
-    }
-    return "#/daf/" + encodeURIComponent(position.tractate) + "/" + position.daf + "/" + position.amud +
-      (position.toDaf ? "-" + position.toDaf : "");
+  function readerPath(position) {
+    return PageRouter.readerPath(position);
   }
 
   var READER_VIEWS = ["vocalized", "steinsaltz", "page", "scan"];
-  var VIEW_IN_HASH = /\?view=([a-z]+)$/;
 
   // The shared link names the tab the sender was looking at; the address bar does not.
-  function sharedReaderHash(position) {
-    return readerHash(position) + "?view=" + effectiveReaderView();
+  function sharedReaderPath(position) {
+    return readerPath(position) + "?view=" + effectiveReaderView();
   }
 
   // A link's tab applies to this visit only: it does not overwrite the visitor's own saved choice.
-  function applyViewFromHash() {
-    var named = VIEW_IN_HASH.exec(location.hash);
-    if (!named || READER_VIEWS.indexOf(named[1]) === -1) return;
-    readerView = named[1];
+  function applyViewFromAddress() {
+    var named = new URLSearchParams(location.search).get("view");
+    if (READER_VIEWS.indexOf(named) === -1) return;
+    readerView = named;
     syncReaderViewButtons();
     syncReaderCommentaries();
   }
 
-  function readerPositionFromHash() {
-    var hash = location.hash.replace(VIEW_IN_HASH, "");
-    var mishnah = /^#\/mishnah\/([^/]+)\/(\d+)(?:\/(\d+)(?:-(\d+):(\d+))?)?$/.exec(hash);
-    var match = mishnah || /^#\/daf\/([^/]+)\/(\d+)\/([ab])(?:-(\d+))?$/.exec(hash);
-    if (!match) return null;
-    try {
-      if (!mishnah) {
-        var page = { tractate: decodeURIComponent(match[1]), daf: Number(match[2]), amud: match[3] };
-        if (match[4] && Number(match[4]) > page.daf) page.toDaf = Number(match[4]);
-        return page;
-      }
-      var position = { tractate: decodeURIComponent(match[1]), chapter: Number(match[2]) };
-      if (match[3]) position.mishnah = Number(match[3]);
-      if (match[4]) position.to = { chapter: Number(match[4]), mishnah: Number(match[5]) };
-      return position;
-    } catch (err) {
-      return null; // a malformed %-escape
-    }
+  function readerPositionFromAddress() {
+    return PageRouter.parseReaderPath(location.pathname);
   }
 
   function updateDafRange(position) {
@@ -4239,7 +4365,7 @@
   function readerLink(result) {
     var position = { tractate: result.tractate.he, daf: result.daf, amud: result.amud };
     var link = el("a", "copy", t(locale, "reader.openInReader"));
-    link.href = readerHash(position);
+    link.href = readerPath(position);
     link.addEventListener("click", function (event) {
       event.preventDefault();
       openReader(position, true);
@@ -4247,7 +4373,55 @@
     return link;
   }
 
+  // What a search engine and a shared link show for the page on screen: its title, description and
+  // address. Null is the home page's own.
+  var pageMeta = null;
+
+  function applyPageMeta() {
+    var title = pageMeta ? pageMeta.title : t(locale, "doc.title");
+    var description = pageMeta ? pageMeta.description : t(locale, "meta.description");
+    var address = window.SITE_BASE + (pageMeta ? pageMeta.path : "/");
+    document.title = title;
+    document.getElementById("meta-description").setAttribute("content", description);
+    document.getElementById("canonical").setAttribute("href", address);
+    document.getElementById("og-title").setAttribute("content", title);
+    document.getElementById("og-description").setAttribute("content", description);
+    document.getElementById("og-url").setAttribute("content", address);
+  }
+
+  function setPageMeta(meta) {
+    pageMeta = meta;
+    applyPageMeta();
+  }
+
+  function tractateName(tractate) {
+    return locale === "he" ? tractate.he : tractate.en;
+  }
+
+  function dafPageMeta(data) {
+    var vars = {
+      tractate: tractateName(data.tractate),
+      daf: dafLabel(data.daf),
+      amud: t(locale, data.amud === "a" ? "reader.amud.a" : "reader.amud.b"),
+    };
+    return {
+      title: t(locale, "meta.dafTitle", vars),
+      description: t(locale, "meta.dafDescription", vars),
+      path: readerPath({ tractate: data.tractate.he, daf: data.daf, amud: data.amud }),
+    };
+  }
+
+  function mishnahPageMeta(data) {
+    var vars = { tractate: tractateName(data.tractate), chapter: String(data.chapter) };
+    return {
+      title: t(locale, "meta.mishnahTitle", vars),
+      description: t(locale, "meta.mishnahDescription", vars),
+      path: readerPath({ tractate: data.tractate.he, chapter: data.chapter }),
+    };
+  }
+
   function showView(name) {
+    if (name !== "read") setPageMeta(null);
     var searching = name === "search";
     form.hidden = !searching;
     results.hidden = !searching;
@@ -5044,6 +5218,7 @@
 
   function renderReaderPage(data) {
     if (isMishnahData(data)) return renderMishnahPage(data);
+    setPageMeta(dafPageMeta(data));
     readerPageEl.textContent = "";
     syncReaderPrintLink(data);
     readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
@@ -5161,6 +5336,7 @@
 
   // One chapter of the Mishnah: its mishnayot, numbered, in the page's usual layout.
   function renderMishnahPage(data) {
+    setPageMeta(mishnahPageMeta(data));
     readerPageEl.textContent = "";
     syncReaderPrintLink(null);
     readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
@@ -5233,8 +5409,8 @@
     syncReaderPickers();
     syncReaderNav(null);
     syncReaderPrintLink(null);
-    if (pushHash && location.hash !== readerHash(position)) {
-      history.pushState(null, "", readerHash(position));
+    if (pushHash && location.pathname !== readerPath(position)) {
+      history.pushState(null, "", readerPath(position));
     }
 
     if (!keepCopy) showReaderSkeleton();
@@ -5413,7 +5589,7 @@
           openSaved(kept, true, !pushHash); // the page loading is not a jump to the reader
           deviceCopyKey = key;
           // The address is set now, not once the server answers, so back and reload work without it.
-          if (pushHash && wanted && location.hash !== readerHash(wanted)) history.pushState(null, "", readerHash(wanted));
+          if (pushHash && wanted && location.pathname !== readerPath(wanted)) history.pushState(null, "", readerPath(wanted));
         }
         openReader(wanted || null, !!pushHash, true, !pushHash);
       });
@@ -5437,7 +5613,7 @@
       openDafyomi(true);
     } else if (!readerEl.hidden || !dafyomiEl.hidden) {
       showView("search");
-      history.pushState(null, "", location.pathname + location.search);
+      history.pushState(null, "", "/");
     }
   });
 
@@ -5556,7 +5732,7 @@
   readerDoneBtn.addEventListener("click", toggleDone);
   readerDownloadBtn.addEventListener("click", downloadReaderPage);
   readerShareBtn.addEventListener("click", function () {
-    if (readerPosition) shareLink(pageUrl(sharedReaderHash(readerPosition)), readerCitationEl.textContent);
+    if (readerPosition) shareLink(pageUrl(sharedReaderPath(readerPosition)), readerCitationEl.textContent);
   });
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#reader-saved")) readerSavedEl.open = false;
@@ -6076,7 +6252,7 @@
 
   function openDafyomi(pushHash) {
     showView("dafyomi");
-    if (pushHash && location.hash !== "#/dafyomi") history.pushState(null, "", "#/dafyomi");
+    if (pushHash && !PageRouter.isDafyomiPath(location.pathname)) history.pushState(null, "", "/dafyomi");
     showDafyomi();
   }
 
@@ -6257,12 +6433,12 @@
   });
 
   window.addEventListener("popstate", function () {
-    var position = readerPositionFromHash();
+    var position = readerPositionFromAddress();
     if (position) {
       openReader(position, false);
       return;
     }
-    if (location.hash === "#/dafyomi") {
+    if (PageRouter.isDafyomiPath(location.pathname)) {
       openDafyomi(false);
       return;
     }
@@ -6431,12 +6607,12 @@
   // Once the page has settled, keep the coming days' pages ready on the device.
   setTimeout(function () { keepAheadReady(0); }, 3000);
 
-  var initialPosition = readerPositionFromHash();
+  var initialPosition = readerPositionFromAddress();
   var initial = fromHash();
   if (initialPosition) {
-    applyViewFromHash();
+    applyViewFromAddress();
     openLastRead(initialPosition);
-  } else if (location.hash === "#/dafyomi") openDafyomi(false);
+  } else if (PageRouter.isDafyomiPath(location.pathname)) openDafyomi(false);
   else if (initial) runSearch(initial, false);
   // No link and no search: open where the visitor left off, or at the first page of the Bavli.
   else openLastRead();
@@ -6498,7 +6674,7 @@
     } catch (err) {
       return;
     }
-    if ((location.hash && location.hash !== "#") || location.search) return;
+    if ((location.hash && location.hash !== "#") || location.search || location.pathname !== "/") return;
     setTimeout(openTour, 1200);
   }
 
