@@ -6398,9 +6398,6 @@
     if (url !== "#") window.open(url, "_blank", "noopener,noreferrer");
   }
 
-  var dailyReminderBtn = document.getElementById("daily-reminder");
-  var dailyReminderRow = document.getElementById("daily-reminder-row");
-  var dailyReminderTime = document.getElementById("daily-reminder-time");
 
   function icsText(value) {
     return String(value).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
@@ -6437,26 +6434,123 @@
     ].join("\r\n");
   }
 
-  dailyReminderBtn.addEventListener("click", function () {
-    dailyReminderRow.hidden = !dailyReminderRow.hidden;
-    dailyReminderBtn.setAttribute("aria-expanded", String(!dailyReminderRow.hidden));
-  });
 
-  document.getElementById("daily-reminder-save").addEventListener("click", function () {
-    if (!dailyReminderTime.value) {
-      dailyReminderTime.focus();
+  var dailyReminderHour = document.getElementById("daily-reminder-hour");
+  var dailyReminderMinute = document.getElementById("daily-reminder-minute");
+  var dailyReminderAppBtn = document.getElementById("daily-reminder-app");
+  var dailyReminderState = document.getElementById("daily-reminder-state");
+  var REMINDER_STORAGE_KEY = "shas-radar:reminder-time";
+  var REMINDER_STEP_MINUTES = 5;
+  var reminderTimer = null;
+
+  // Two plain selects instead of <input type="time">, which shows "8:00 PM" on a phone set to 12 hours.
+  (function fillReminderClock() {
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    for (var h = 0; h < 24; h++) dailyReminderHour.appendChild(new Option(pad(h), pad(h)));
+    for (var m = 0; m < 60; m += REMINDER_STEP_MINUTES) dailyReminderMinute.appendChild(new Option(pad(m), pad(m)));
+    dailyReminderHour.value = "08";
+    dailyReminderMinute.value = "00";
+  })();
+
+  function reminderTime() {
+    return dailyReminderHour.value + ":" + dailyReminderMinute.value;
+  }
+
+  function readStoredReminder() {
+    try { return localStorage.getItem(REMINDER_STORAGE_KEY) || ""; } catch (err) { return ""; }
+  }
+
+  function msUntilReminder(time, now) {
+    var parts = /^(\d{2}):(\d{2})$/.exec(time);
+    if (!parts) throw new Error("reminder time must look like HH:MM");
+    var next = new Date(now.getTime());
+    next.setHours(Number(parts[1]), Number(parts[2]), 0, 0);
+    if (next.getTime() <= now.getTime()) next.setDate(next.getDate() + 1);
+    return next.getTime() - now.getTime();
+  }
+
+  function renderReminderState() {
+    var stored = readStoredReminder();
+    dailyReminderAppBtn.setAttribute("aria-pressed", String(Boolean(stored)));
+    dailyReminderAppBtn.textContent = t(locale, stored ? "daily.reminderAppOff" : "daily.reminderApp");
+    dailyReminderState.textContent = stored ? t(locale, "daily.reminderAppOn", { time: stored }) : "";
+  }
+
+  function showReminderNotification() {
+    var title = t(locale, "daily.reminderAppTitle");
+    var options = { body: document.title, tag: "daily-reminder", icon: "/icons/icon-192.png" };
+    var worker = "serviceWorker" in navigator ? navigator.serviceWorker.getRegistration() : Promise.resolve(null);
+    // Chrome on Android only allows notifications that the service worker shows.
+    return worker.then(function (registration) {
+      if (registration) return registration.showNotification(title, options);
+      new Notification(title, options);
+      return null;
+    });
+  }
+
+  function armAppReminder() {
+    clearTimeout(reminderTimer);
+    reminderTimer = null;
+    var stored = readStoredReminder();
+    if (!stored || !("Notification" in window) || Notification.permission !== "granted") return;
+    reminderTimer = setTimeout(function () {
+      showReminderNotification().catch(function () {});
+      armAppReminder();
+    }, msUntilReminder(stored, new Date()));
+  }
+
+  dailyReminderAppBtn.addEventListener("click", function () {
+    if (readStoredReminder()) {
+      try { localStorage.removeItem(REMINDER_STORAGE_KEY); } catch (err) { /* stays on until the next visit */ }
+      armAppReminder();
+      renderReminderState();
       return;
     }
-    var name = t(locale, CALENDARS[calendarBook].label);
-    var title = t(locale, "daily.reminderTitle", { cycle: name });
-    var blob = new Blob([dailyReminderIcs(title, dailyReminderTime.value, pageUrl("/"), new Date())], { type: "text/calendar;charset=utf-8" });
+    if (!("Notification" in window)) {
+      toast(t(locale, "daily.reminderAppUnsupported"), 5000);
+      return;
+    }
+    Notification.requestPermission().then(function (permission) {
+      if (permission !== "granted") {
+        toast(t(locale, "daily.reminderAppDenied"), 5000);
+        return;
+      }
+      try { localStorage.setItem(REMINDER_STORAGE_KEY, reminderTime()); } catch (err) {
+        toast(t(locale, "daily.reminderAppUnsupported"), 5000);
+        return;
+      }
+      armAppReminder();
+      renderReminderState();
+      toast(t(locale, "daily.reminderAppSet", { time: reminderTime() }), 4000);
+    });
+  });
+
+  (function restoreAppReminder() {
+    var stored = readStoredReminder();
+    if (stored) {
+      dailyReminderHour.value = stored.slice(0, 2);
+      dailyReminderMinute.value = stored.slice(3);
+    }
+    renderReminderState();
+    armAppReminder();
+  })();
+  window.addEventListener(LOCALE_CHANGED_EVENT, renderReminderState);
+
+  // The same file download the other apps use; the link is attached so every browser keeps the name.
+  function saveReminderFile(text) {
     var link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
+    link.href = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
     link.download = "daily-reminder.ics";
+    link.style.display = "none";
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
-    setTimeout(function () { URL.revokeObjectURL(link.href); }, 10000);
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 5000);
+  }
+
+  document.getElementById("daily-reminder-save").addEventListener("click", function () {
+    var title = t(locale, "daily.reminderTitle", { cycle: t(locale, CALENDARS[calendarBook].label) });
+    saveReminderFile(dailyReminderIcs(title, reminderTime(), pageUrl("/"), new Date()));
     toast(t(locale, "daily.reminderToast"), 4000);
   });
 

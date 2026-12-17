@@ -160,8 +160,10 @@
     <section id="results" class="results" aria-live="polite" aria-busy="false"></section>
 
     <section class="dafyomi" id="dafyomi" hidden>
-      <div class="reader-row" id="calendar-cycle-row">
-        <select class="select" id="calendar-cycle" data-i18n-aria-label="calendar.cycle" aria-label="לוח"></select>
+      <div class="reader-controls">
+        <div class="reader-row" id="calendar-cycle-row">
+          <select class="select" id="calendar-cycle" data-i18n-aria-label="calendar.cycle" aria-label="לוח"></select>
+        </div>
       </div>
       <div class="cal-top">
         <div class="seg" id="calendar-kind" role="group" data-i18n-aria-label="calendar.kind" aria-label="לוח">
@@ -176,14 +178,6 @@
         <button type="button" class="ibtn" id="dafyomi-next" data-i18n-aria-label="dafyomi.next" aria-label="החודש הבא"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
       <div class="dafyomi-grid" id="dafyomi-grid"></div>
-      <div class="daily-actions">
-        <button type="button" class="copy" id="daily-reminder" aria-expanded="false" data-i18n="daily.reminder">תזכורת יומית ביומן</button>
-      </div>
-      <div class="daily-reminder" id="daily-reminder-row" hidden>
-        <label for="daily-reminder-time" data-i18n="daily.reminderTime">שעה</label>
-        <input type="time" class="select" id="daily-reminder-time" value="08:00" required>
-        <button type="button" class="copy" id="daily-reminder-save" data-i18n="daily.reminderSave">שמירה ביומן</button>
-      </div>
       <div class="cal-day" id="calendar-day" hidden>
         <p class="cal-day-title" id="calendar-day-title" lang="he" dir="auto"></p>
         <div class="cal-day-actions">
@@ -191,6 +185,23 @@
           <button type="button" class="copy" id="calendar-day-done" aria-pressed="false"></button>
         </div>
       </div>
+      <details class="reminder-card" id="daily-reminder-card">
+        <summary class="copy reminder-toggle" data-i18n="daily.reminderHeading">תזכורת יומית</summary>
+        <div class="daily-reminder">
+          <label for="daily-reminder-hour" data-i18n="daily.reminderTime">שעה</label>
+          <span class="reminder-clock" dir="ltr">
+            <select class="select" id="daily-reminder-hour" data-i18n-aria-label="daily.reminderHour" aria-label="שעות"></select>
+            <span aria-hidden="true">:</span>
+            <select class="select" id="daily-reminder-minute" data-i18n-aria-label="daily.reminderMinute" aria-label="דקות"></select>
+          </span>
+        </div>
+        <div class="daily-actions">
+          <button type="button" class="copy reminder-app" id="daily-reminder-app" aria-pressed="false">תזכיר לי באפליקציה</button>
+          <button type="button" class="copy reminder-calendar" id="daily-reminder-save" data-i18n="daily.reminderSave">הוספה ליומן</button>
+        </div>
+        <p class="reminder-note" id="daily-reminder-state" aria-live="polite"></p>
+        <p class="reminder-note" data-i18n="daily.reminderNote">התזכורת באפליקציה מופיעה רק כשהאפליקציה פתוחה בדפדפן. ביומן היא מופיעה תמיד.</p>
+      </details>
     </section>
 
     <section class="reader" id="reader" hidden>
