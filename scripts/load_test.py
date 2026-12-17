@@ -4,9 +4,11 @@
 Each simulated visitor loops over a realistic mix: reading a Bavli page with its commentary
 (spread over random tractates, so the commentary caches churn), searching a random enabled book
 (the heavy path: it loads the whole book), and proximity searches. A sampler polls
-``/api/health/memory`` once a second for the peak resident size. Standard library only.
+``/api/health/memory`` once a second for the peak resident size. That route answers only the
+operator, so the server and this script need the same HEALTH_TOKEN (app/operator_token.py).
+Standard library only.
 
-    python scripts/load_test.py --base-url http://localhost:8000 --users 20 --duration 60
+    HEALTH_TOKEN=... python scripts/load_test.py --base-url http://localhost:8000 --users 20
 
 Exits 1 if the peak RSS passes ``--max-rss-mb``, a response is a 5xx other than the memory 503,
 a request fails outright, or more than ``--max-refused-share`` of requests got the memory 503.
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import statistics
 import sys
@@ -58,11 +61,14 @@ class Tally:
             self.results.append(result)
 
 
-def fetch(base: str, path: str, params: dict[str, str | int]) -> tuple[int, bytes]:
+def fetch(
+    base: str, path: str, params: dict[str, str | int], headers: dict[str, str] | None = None
+) -> tuple[int, bytes]:
     """GET ``base``+``path``; return the status and body, status 0 on a transport failure."""
     url = f"{base}{path}?{urllib.parse.urlencode(params)}"
+    request = urllib.request.Request(url, headers=headers or {})
     try:
-        with urllib.request.urlopen(url, timeout=REQUEST_TIMEOUT_S) as response:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_S) as response:
             return response.status, response.read()
     except urllib.error.HTTPError as err:
         return err.code, b""
@@ -153,9 +159,13 @@ def visitor(base, books, tractates, scoped, deadline, seed, tally, default_share
         time.sleep(rng.uniform(0.05, 0.3))  # a person reads a moment between actions
 
 
-def sample_memory(base: str, deadline: float, tally: Tally) -> None:
+def operator_headers(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def sample_memory(base: str, deadline: float, tally: Tally, token: str) -> None:
     while time.monotonic() < deadline:
-        status, body = fetch(base, "/api/health/memory", {})
+        status, body = fetch(base, "/api/health/memory", {}, operator_headers(token))
         if status == 200:
             memory = json.loads(body)
             with tally.lock:
@@ -230,13 +240,28 @@ def main() -> int:
         default=0.7,
         help="share of searches on the default book (0 = every book equally, the worst case)",
     )
+    parser.add_argument(
+        "--health-token",
+        default=os.environ.get("HEALTH_TOKEN"),
+        help="the server's HEALTH_TOKEN, for its memory figures (default: $HEALTH_TOKEN)",
+    )
     args = parser.parse_args()
     base = args.base_url.rstrip("/")
+    if not args.health_token:
+        parser.error("set HEALTH_TOKEN (or --health-token) to the server's HEALTH_TOKEN")
+    status, _ = fetch(base, "/api/health/memory", {}, operator_headers(args.health_token))
+    if status == 0:
+        parser.error(f"no answer from {base}; is the server running?")
+    if status != 200:
+        # Without the figures the peak RSS would read as 0 and the run would pass unmeasured.
+        parser.error(f"/api/health/memory answered {status}; is the token the server's?")
     books, tractates, scoped = discover(base)
     print(f"{args.users} visitors for {args.duration}s against {base}; books: {books}")
     tally = Tally()
     deadline = time.monotonic() + args.duration
-    sampler = threading.Thread(target=sample_memory, args=(base, deadline, tally), daemon=True)
+    sampler = threading.Thread(
+        target=sample_memory, args=(base, deadline, tally, args.health_token), daemon=True
+    )
     sampler.start()
     with ThreadPoolExecutor(max_workers=args.users) as pool:
         for n in range(args.users):

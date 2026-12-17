@@ -12,6 +12,7 @@ the CORS allowlist a cross-origin caller has to pass.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import time
@@ -20,7 +21,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -54,6 +56,7 @@ from .mishnah_commentary import (
 )
 from .mishnayomi import FIRST_SUPPORTED_DAY as MISHNA_FIRST_DAY
 from .mishnayomi import month_days as mishna_month_days
+from .operator_token import operator_token_from_environ, presents_operator_token
 from .rate_limit import RateLimitConfig, RateLimiter, client_address, retry_after_header
 from .reader import (
     NotChapteredBookError,
@@ -98,15 +101,21 @@ memory_guard = MemoryGuard.from_environ(os.environ)
 commentary_stores = CommentaryStores.from_environ(os.environ, memory_guard)
 mishnah_commentary_stores = MishnahCommentaryStores.from_environ(os.environ, memory_guard)
 library = BookLibrary.from_environ(os.environ, memory_guard)
+operator_token = operator_token_from_environ(os.environ)
 gemara_translation = GemaraTranslation()
 english_index = EnglishSearchIndex()
+
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Load and index the default book at boot, rather than on the first request."""
     corpus = library.corpus(library.default)
-    print(f"Loaded {len(corpus):,} tokens from {len(corpus.tractates)} tractates.")
+    # uvicorn configures only its own loggers; without this the app's INFO lines are dropped.
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
+    logger.info("Loaded %s tokens from %d tractates.", f"{len(corpus):,}", len(corpus.tractates))
     yield
 
 
@@ -310,16 +319,17 @@ def parse_queries(raw: str) -> list[SearchQuery]:
 
 
 @app.get("/api/health")
-def health() -> dict[str, Any]:
+def health(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     """Liveness check that also reports what corpus is loaded.
 
     ``commit`` echoes Render's own RENDER_GIT_COMMIT env var (set
     automatically on every deploy) so the footer can show which commit is
     actually running -- a plain, unambiguous way to tell whether a given
     fix has really been deployed, rather than inferring it from behavior.
+    ``memory`` is added only for the operator (app/operator_token.py).
     """
     corpus = library.corpus(library.default)
-    return {
+    report: dict[str, Any] = {
         "status": "ok",
         "words": len(corpus),
         "tractates": len(corpus.tractates),
@@ -328,18 +338,23 @@ def health() -> dict[str, Any]:
         "books": [book.id for book in library.books()],
         "loadedBooks": [book.id for book in library.books() if library.is_loaded(book.id)],
         "commit": os.environ.get("RENDER_GIT_COMMIT", "dev")[:7],
-        "memory": memory_report(
-            memory_guard, library, commentary_stores, mishnah_commentary_stores
-        ),
     }
+    if presents_operator_token(authorization, operator_token):
+        report["memory"] = memory_report(
+            memory_guard, library, commentary_stores, mishnah_commentary_stores
+        )
+    return report
 
 
 @app.get("/api/health/memory")
-def health_memory() -> dict[str, Any]:
+def health_memory(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     """Process memory against its limits, what is loaded, and cache hit and eviction counts.
 
     Unlike ``/api/health`` this loads nothing, so it is safe to poll on a small container.
+    Served only to the operator (app/operator_token.py); anyone else gets a 404.
     """
+    if not presents_operator_token(authorization, operator_token):
+        raise HTTPException(status_code=404)
     return memory_report(memory_guard, library, commentary_stores, mishnah_commentary_stores)
 
 
@@ -1005,6 +1020,29 @@ def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse
     else:
         content = {"error": detail, "code": None}
     return JSONResponse(status_code=exc.status_code, content=content)
+
+
+def _known_location(error: Any) -> tuple[object, ...]:
+    """Where a validation error is, without the key name a client made up for an unknown field."""
+    location: tuple[object, ...] = tuple(error["loc"])
+    return location[:-1] if error["type"] == "extra_forbidden" else location
+
+
+@app.exception_handler(RequestValidationError)
+def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Return FastAPI's own 422s in the ``{error, code}`` shape every other error uses.
+
+    ``code`` is null, as for any error without a stable code, so the page shows its generic
+    message; ``error`` names each invalid field for a direct API caller. The submitted values
+    are left out: they are the caller's input, not ours to echo.
+    """
+    problems = "; ".join(
+        f"{'.'.join(str(part) for part in _known_location(error))}: {error['msg']}"
+        for error in exc.errors()
+    )
+    return JSONResponse(
+        status_code=422, content={"error": f"Invalid request: {problems}", "code": None}
+    )
 
 
 @app.exception_handler(MemoryPressureError)
