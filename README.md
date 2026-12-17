@@ -285,7 +285,7 @@ minute); a page opened that way is not replaced when the server answers.
 - **Recent**: each page read is also remembered, the last 10 by default (5, 10, 20 or 50, or any whole number from 1 to 500 typed into the same box, chosen in the settings; the explanation under each setting waits behind one button at the top of the dialog), listed under "נקראו לאחרונה",
   unless it was saved. The read and the write of one record are a single transaction, so a
   save made while a recent copy is being updated is never undone.
-- **Load test**: `python scripts/load_test.py --base-url http://localhost:8000 --users 20 --duration 60` drives a running server (start it with `RATE_LIMIT_PER_MINUTE=0`: every simulated visitor comes from one address, which the rate limit would otherwise throttle) with concurrent visitors (page reads with commentary, searches and proximity searches across the enabled books; `--default-share` sets how much of the search goes to the Bavli) and prints status counts, latency percentiles and the peak memory from `/api/health/memory`. It exits 1 if the peak passes `--max-rss-mb`, any response is a 5xx other than the guard's 503, or more than `--max-refused-share` (default 1%) of requests got that 503.
+- **Load test**: `HEALTH_TOKEN=... python scripts/load_test.py --base-url http://localhost:8000 --users 20 --duration 60` drives a running server (start it with `RATE_LIMIT_PER_MINUTE=0`, since every simulated visitor comes from one address, which the rate limit would otherwise throttle, and with the same `HEALTH_TOKEN`, which the memory figures need) with concurrent visitors (page reads with commentary, searches and proximity searches across the enabled books; `--default-share` sets how much of the search goes to the Bavli) and prints status counts, latency percentiles and the peak memory from `/api/health/memory`. It exits 1 if the peak passes `--max-rss-mb`, any response is a 5xx other than the guard's 503, or more than `--max-refused-share` (default 1%) of requests got that 503. It stops before the run, with exit code 2, if the token is missing or the server does not answer `/api/health/memory` with it.
 - **Long lists**: each list (saved, recent, notes) shows its newest 10; the rest wait behind a "הצג עוד N" button that opens them, and "הצג פחות" folds them again.
 - **Download** writes the page as it is shown, every note open, into one self-contained
   `.html` file (`Berakhot_2a.html`), styled with the app's stylesheet.
@@ -440,7 +440,8 @@ GET /api/tractates?book=bavli   -- also each tractate's first and last page (`pa
 GET /api/daf?book=bavli&tractate=ברכות&daf=2&amud=a   -- the text of that page, and the pages before and after it
 GET /api/daf/translation?tractate=ברכות&daf=2&amud=a   -- that page's English, a string for each Hebrew paragraph (empty where there is none)
 GET /api/commentary?book=bavli&tractate=ברכות&daf=2&amud=a   -- Rashi's comments on that page
-GET /api/health
+GET /api/health   -- liveness and what is loaded; with `Authorization: Bearer $HEALTH_TOKEN`, also `memory`
+GET /api/health/memory   -- the memory report alone; 404 without that header
 POST /api/analyze/prompt   {"groups": [...], "locale": "he", "history": [...]}   -- the AI prompt, for the browser to send with the visitor's own key; see "AI connections" below
 POST /api/chat/prompt      {"history": [...], "page": {"citation", "text"}?, "selection": "..."?, "locale": "he"}   -- the prompt for a free chat about the open page; see "AI connections" below
 ```
