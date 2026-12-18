@@ -452,8 +452,7 @@ class TestApi:
 
         for element_id in (
             "daily-reminder-card",
-            "reminder-times",
-            "reminder-days",
+            "reminder-items",
             "reminder-add-time",
             "reminder-alarm",
             "daily-reminder-app",
@@ -476,6 +475,8 @@ class TestApi:
             "reminderMore",
             "reminderAlarm",
             "reminderGoogle",
+            "reminderAllDays",
+            "reminderClock",
         ):
             assert i18n.count(f'"daily.{key}":') == 3
 
