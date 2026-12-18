@@ -40,6 +40,7 @@ COVERED_BY = {
     "shas-radar:calendar-kind": SETTINGS,
     "shas-radar:notes": STUDY,
     "shas-radar:done": STUDY,
+    "shas-radar:done-times": STUDY,
     "shas-radar:calendar-done": STUDY,
     "shas-radar:reader-position": STUDY,
     "shas-radar:ai-config": AI,

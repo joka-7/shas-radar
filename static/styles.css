@@ -1739,3 +1739,8 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
   .reminder-app[aria-pressed="true"] { background: #7f90d8; border-color: #7f90d8; color: #0f1430; }
   .reminder-calendar { background: #2c2033; border-color: #85609a; color: #dcc2e8; }
 }
+
+.done-times { display: inline-flex; align-items: center; gap: .35rem; }
+.done-times[hidden] { display: none; }
+.done-times .abtn { min-width: 2.4rem; justify-content: center; font-size: 1.15rem; line-height: 1; }
+#reader-times-label { font-size: .9rem; white-space: nowrap; }
