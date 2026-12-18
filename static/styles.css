@@ -1744,3 +1744,5 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .done-times[hidden] { display: none; }
 .done-times .abtn { min-width: 2.4rem; justify-content: center; font-size: 1.15rem; line-height: 1; }
 #reader-times-label { font-size: .9rem; white-space: nowrap; }
+
+.dafyomi:not([hidden]) { display: block; margin-top: 1.25rem; }
