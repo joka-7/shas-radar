@@ -345,22 +345,22 @@ AI analysis's own codes (`no_credential`, `own_key_failed`,
 `parse_queries(raw)` splits on `,`، or `;`, drops blanks, enforces
 `MAX_QUERIES` (5), and parses each part as a `SearchQuery`.
 
-## Daily reminder — `dailyReminderIcs` and `armAppReminder` in `static/app.js`
+## Daily reminder — `dailyReminderIcs`, `googleReminderUrl` and `armAppReminder` in `static/app.js`
 
-A collapsed "Daily reminder" row below the calendar opens a card that takes a 24-hour time from two selects
-(hours, minutes in steps of five) and offers two ways to be reminded:
+A collapsed "Daily reminder" row below the calendar opens a card that is set up as in the Az Kavanu
+app: one to six times of day (two lists each, 24-hour, steps of five minutes), the weekdays (none
+chosen: every day) and, under "More options", a title, the first date, an end (never, a date, after a
+number of times), the calendar alert and details. It can then be used three ways:
 
-- **Add to calendar** builds an `.ics` file in the browser: one event starting today at
-  that local clock time, repeating every day (`RRULE:FREQ=DAILY`), with an alarm at the
-  start and a link back to the app. On Android a calendar "intent" link (`reminderIntentUrl`)
-  opens the new-event screen with the time and the daily repeat filled in; if the page is not left
-  within 1.5 seconds, or anywhere else, the file is downloaded as `daily-reminder.ics` (the same
-  way azkavanu does) and the device's calendar app opens it. The time has no time zone, so it
-  follows the phone's zone.
-- **Remind me in the app** asks for notification permission, stores the time under
-  `<prefix>:reminder-time` and sets a timer (`armAppReminder`) that shows a notification
-  through the service worker (`notificationclick` in `static/sw.js` brings the app
-  forward). It only fires while the app is open in a browser; nothing runs on a server.
+- **Add to calendar** downloads `daily-reminder.ics`: one repeating event per time (`RRULE`
+  `FREQ=DAILY`, or `FREQ=WEEKLY;BYDAY=…` when days are chosen; `UNTIL` or `COUNT` when it ends), with
+  an alarm as chosen and a link back to the app. The times have no time zone, so they follow the phone's.
+- **Open in Google Calendar** is a link per time (`googleReminderUrl`) that opens Google Calendar's
+  new-event screen with the same settings and no file.
+- **Remind me in the app** asks for notification permission, stores `{times, days}` under
+  `shas-radar:reminder-time` and sets a timer per time (`armAppReminder`) that shows a notification through
+  the service worker (`notificationclick` in `static/sw.js` brings the app forward). It only fires
+  while the app is open in a browser; nothing runs on a server.
 
 ## Times learned — `adjustDoneTimes` in `static/app.js`
 
