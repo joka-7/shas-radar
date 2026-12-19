@@ -1445,19 +1445,67 @@
     return { citation: readerData.citation, text: text.slice(0, 19000) };
   }
 
+  // A tap on the AI button clears a selection on a phone before the click arrives, so the last selection
+  // is remembered for a few seconds, and used once.
+  var SELECTION_MEMORY_MS = 15000;
+  var lastSelection = { text: "", at: 0 };
+
+  document.addEventListener("selectionchange", function () {
+    var text = window.getSelection ? window.getSelection().toString().trim() : "";
+    if (text) lastSelection = { text: text, at: Date.now() };
+  });
+
   function chatSelection() {
-    var selected = window.getSelection ? window.getSelection().toString().trim() : "";
-    return selected.slice(0, 3900);
+    var current = window.getSelection ? window.getSelection().toString().trim() : "";
+    var recent = Date.now() - lastSelection.at < SELECTION_MEMORY_MS ? lastSelection.text : "";
+    lastSelection = { text: "", at: 0 };
+    return (current || recent).slice(0, 3900);
+  }
+
+  // The passage the question is about, at the top of the window, with a way to drop it from the question.
+  function chatQuoteCard() {
+    if (!chatSelectionText) return null;
+    var card = el("div", "ai-chat-quote");
+    card.appendChild(el("p", "ai-chat-quote-head", t(locale, "chat.quoteHeading")));
+    var body = el("p", "ai-chat-quote-text", chatSelectionText);
+    body.dir = "auto";
+    card.appendChild(body);
+    var actions = el("div", "ai-chat-quote-actions");
+    if (chatSelectionText.length > 140) {
+      var more = el("button", "copy", t(locale, "chat.quoteMore"));
+      more.type = "button";
+      more.addEventListener("click", function () {
+        var open = card.classList.toggle("ai-chat-quote-open");
+        more.textContent = t(locale, open ? "chat.quoteLess" : "chat.quoteMore");
+      });
+      actions.appendChild(more);
+    }
+    var drop = el("button", "copy", t(locale, "chat.quoteRemove"));
+    drop.type = "button";
+    drop.addEventListener("click", function () {
+      chatSelectionText = "";
+      card.remove();
+    });
+    actions.appendChild(drop);
+    card.appendChild(actions);
+    return card;
+  }
+
+  function showChatQuote() {
+    var card = chatQuoteCard();
+    if (card) chatMessagesEl.insertBefore(card, chatMessagesEl.firstChild);
   }
 
   // A free chat: asked at any time, about the open page and the selected passage if there are any.
-  function openFreeChat() {
+  // `passage` is given when the question is about one paragraph; otherwise it is the selection, if any.
+  function openFreeChat(passage) {
     chatGroups = null;
     chatSavedId = null;
     chatTurns = [];
     chatPage = chatPageContext();
-    chatSelectionText = chatSelection();
+    chatSelectionText = typeof passage === "string" ? passage.slice(0, 3900) : chatSelection();
     chatMessagesEl.innerHTML = "";
+    showChatQuote();
     var intro = chatPage
       ? t(locale, "chat.introPage", { citation: chatPage.citation })
       : t(locale, "chat.intro");
@@ -1544,6 +1592,7 @@
     chatPage = data.page;
     chatSelectionText = data.selection;
     chatMessagesEl.innerHTML = "";
+    showChatQuote();
     chatTurns.forEach(function (turn) {
       chatMessagesEl.appendChild(turn.role === "user" ? chatBubble("user", turn.content) : assistantBubble(turn.content));
     });
@@ -1662,7 +1711,7 @@
     }
   });
   chatSendBtn.addEventListener("click", sendChatMessage);
-  document.getElementById("chat-btn").addEventListener("click", openFreeChat);
+  document.getElementById("chat-btn").addEventListener("click", function () { openFreeChat(); });
 
   function hasEnoughToConnect(data) {
     var total = 0;
@@ -3167,7 +3216,9 @@
   // The box shows the notes of the page on screen.
   function syncNoteBox() {
     readerNoteBox.hidden = !(readerData);
+    readerAiToggle.hidden = readerNoteBox.hidden;
     if (readerNoteBox.hidden) return;
+    if (readerAiToggle.getAttribute("aria-pressed") === "true") addAiIcons();
     if (readerNoteBox.open) addSegmentPencils();
     if (readerNoteList.contains(document.activeElement)) return;
     var record = readNotes()[savedKey(readerData)];
@@ -3217,6 +3268,7 @@
     markNotes(fields.length);
     markNotedSegments(fields);
     renderSavedList();
+    if (drive) drive.changed();
   }
 
   readerNoteAdd.addEventListener("click", function () {
@@ -3238,6 +3290,34 @@
       segment.insertBefore(pencil, segment.firstChild);
     });
   }
+
+  // The AI button next to the note: while it is on, each paragraph has a small AI icon, and tapping it asks
+  // the AI about that paragraph. Off, the page is as it was.
+  var readerAiToggle = document.getElementById("reader-ai-toggle");
+
+  function aiPassage(segment) {
+    var copy = segment.cloneNode(true);
+    copy.querySelectorAll(".seg-note, .seg-ai, details").forEach(function (extra) { extra.remove(); });
+    return copy.textContent.replace(/\s+/g, " ").trim();
+  }
+
+  function addAiIcons() {
+    readerPageEl.querySelectorAll(".reader-segment").forEach(function (segment) {
+      if (segment.querySelector(".seg-ai")) return;
+      var icon = el("button", "seg-ai");
+      icon.type = "button";
+      icon.setAttribute("aria-label", t(locale, "reader.aiOnPart"));
+      icon.addEventListener("click", function () { openFreeChat(aiPassage(segment)); });
+      segment.insertBefore(icon, segment.firstChild);
+    });
+  }
+
+  readerAiToggle.addEventListener("click", function () {
+    var on = readerAiToggle.getAttribute("aria-pressed") !== "true";
+    readerAiToggle.setAttribute("aria-pressed", String(on));
+    readerPageEl.classList.toggle("ai-open", on);
+    if (on) addAiIcons();
+  });
 
   // The pencils of the paragraphs that have a note are coloured.
   function markNotedSegments(items) {
@@ -3721,7 +3801,59 @@
       };
     }
     if (item.kind === "chat") return validSyncedChat(item, bad);
+    if (item.kind === "notes") return validSyncedNotes(item, bad);
     return bad();
+  }
+
+  // A page's notes travel through Drive as one item each (`notes|<page key>`), so they outlive this
+  // browser's storage. What comes from Drive is untrusted: only the fields the notes use are taken.
+  var NOTES_SYNC_PREFIX = "notes|";
+
+  function noteItemsForSync() {
+    var notes = readNotes();
+    return Object.keys(notes).map(function (key) {
+      var record = notes[key];
+      return { id: NOTES_SYNC_PREFIX + key, kind: "notes", kept: true, savedAt: record.at || 0, title: record.title || key, data: record };
+    });
+  }
+
+  function putSyncedNotes(item) {
+    var notes = readNotes();
+    notes[item.data.key] = Object.assign({}, item.data, { at: item.savedAt });
+    return writeNotes(notes) ? Promise.resolve() : Promise.reject(new Error("notes not written"));
+  }
+
+  function removeSyncedNotes(id) {
+    var notes = readNotes();
+    delete notes[id.slice(NOTES_SYNC_PREFIX.length)];
+    writeNotes(notes);
+    return Promise.resolve();
+  }
+
+  function validSyncedNotes(item, bad) {
+    var data = item.data;
+    if (item.id.indexOf(NOTES_SYNC_PREFIX) !== 0 || data.key !== item.id.slice(NOTES_SYNC_PREFIX.length)) bad();
+    if (!Array.isArray(data.items) || !data.items.length || data.items.length > 100) bad();
+    var items = data.items.map(function (note) {
+      if (!note || typeof note.text !== "string" || !note.text) bad();
+      var clean = { text: note.text.slice(0, 2000), at: Number.isFinite(note.at) ? note.at : 0 };
+      if (Number.isInteger(note.part) && note.part >= 0 && typeof note.label === "string") {
+        clean.part = note.part;
+        clean.label = note.label.slice(0, 200);
+      }
+      return clean;
+    });
+    var position = {};
+    if (data.position && typeof data.position === "object") {
+      Object.keys(data.position).slice(0, 6).forEach(function (name) {
+        var value = data.position[name];
+        if ((typeof value === "string" && value.length <= 100) || Number.isFinite(value)) position[name] = value;
+      });
+    }
+    return {
+      id: item.id, kind: "notes", kept: true, savedAt: 0, title: item.title.slice(0, 200),
+      data: { key: data.key, title: item.title.slice(0, 200), position: position, items: items, at: 0 },
+    };
   }
 
   // A kept conversation from Drive: only well-formed turns are taken, and the page and the groups of results
@@ -3781,11 +3913,15 @@
     store: {
       listKept: function () {
         return savedAll().then(function (items) {
-          return items.filter(function (item) { return item.kept === true && !item.ahead && (item.kind === "daf" || item.kind === "search" || item.kind === "chat"); });
+          return items.filter(function (item) { return item.kept === true && !item.ahead && (item.kind === "daf" || item.kind === "search" || item.kind === "chat"); }).concat(noteItemsForSync());
         });
       },
-      put: function (item) { return savedRequest("readwrite", function (store) { return store.put(item); }); },
-      remove: function (id) { return savedRequest("readwrite", function (store) { return store["delete"](id); }); },
+      put: function (item) {
+        return item.kind === "notes" ? putSyncedNotes(item) : savedRequest("readwrite", function (store) { return store.put(item); });
+      },
+      remove: function (id) {
+        return id.indexOf(NOTES_SYNC_PREFIX) === 0 ? removeSyncedNotes(id) : savedRequest("readwrite", function (store) { return store["delete"](id); });
+      },
     },
     validate: validSyncedItem,
     recents: {
@@ -3796,6 +3932,7 @@
     },
     onRenewing: function () { toast(t(locale, "drive.renewing"), 3500); },
     onPulled: function () {
+      syncNoteBox();
       renderSavedList();
       if (typeof renderSearchSavedList === "function") renderSearchSavedList();
     },
