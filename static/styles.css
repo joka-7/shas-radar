@@ -1567,6 +1567,8 @@ button.tag-link:disabled { cursor: progress; opacity: .7; }
 
 /* The AI chat button always sits beside the apps menu button. */
 .ai-btn { inset-inline-end: auto; inset-inline-start: 44px; }
+/* The same star as the AI icons beside the passages. */
+.ai-btn svg { fill: currentColor; stroke-width: 1.5; }
 .ai-chat-prose { margin: 0 0 .4rem; }
 .ai-chat-search {
   display: block;
