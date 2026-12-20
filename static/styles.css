@@ -1670,11 +1670,6 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .reader-info-list { margin: .3rem 0 .5rem; padding-inline-start: 1.2rem; color: var(--text-soft); }
 .reader-multiline { white-space: pre-line; }
 
-/* On a phone the title gets its own line and the icons sit under it, so a long name is never squeezed. */
-@media (max-width: 560px) {
-  .reader-head { gap: .35rem; }
-  .reader-citation { font-size: 1rem; overflow-wrap: anywhere; }
-}
 
 /* Book, tractate, daf and side stay in one row on a phone too: the tractate takes what is left, the
    daf and the side buttons are small. */
