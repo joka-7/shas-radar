@@ -770,7 +770,7 @@ shas-radar/
 ├── app/
 ├── data/
 ├── docs/
-├── frontend/    # Frontend/
+├── frontend/
 ├── scripts/
 ├── static/
 ├── tests/
@@ -779,13 +779,13 @@ shas-radar/
 ├── .env.example
 ├── .gitignore
 ├── .gitmodules
-├── AGENTS.md    # AGENTS.md
-├── CLAUDE.md    # AGENTS.md
+├── AGENTS.md
+├── CLAUDE.md
 ├── Dockerfile
-├── GEMINI.md    # AGENTS.md
+├── GEMINI.md
 ├── LICENSE
-├── README.md    # Shas Radar — search the Talmud for words, names, and phrases
-├── SECURITY.md  # Security Policy
+├── README.md             # Shas Radar — search the Talmud for words, names, and phrases
+├── SECURITY.md
 ├── ai-config.toml
 ├── pyproject.toml
 ├── pytest.ini
