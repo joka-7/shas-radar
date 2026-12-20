@@ -248,6 +248,19 @@ month names come from the browser's own calendar data, so they need no server.
   `calendar-amudyomi.json`, `calendar-perekyomi.json` and `calendar-avot.json`; they are not in the service worker's install
   list, so they are kept for offline use once they have been opened.
 
+**Saved for use with no network, on the visitor's tap.** The settings' "שימוש בלי אינטרנט"
+section lists each book's tractates (Bavli, Mishnah, Yerushalmi, Tosefta), loaded when its group
+is opened. "Save" keeps every page of the tractate as the API answers it: a Bavli tractate with the
+first two commentaries `/api/books` lists (Rashi, Tosafot), a Mishnah tractate with its first one,
+and with a checkbox every commentary and the English. The reader has a button that saves the
+tractate it shows, and a second visit shows a bar once that points to the settings. Nothing is
+saved without a tap. `static/offline-store.js` (shared with helech-va-ruach and ot-va-ot) does the
+saving: six requests a second, a 404 skipped, a 429 or gateway error retried; the answers go into
+the `shas-radar-offline-v1` cache under the request with its query sorted, which the service worker
+never clears, and the browser is asked to keep it. When the API can't be reached, `apiFetch`
+answers from there. Each row shows its size once saved, with a delete; the section shows what the
+site uses on the device and a delete-all.
+
 **Shipped with the page.** Both calendars' months for 2021 to 2031 are files served with the page,
 `static/calendar-bavli.json`, `static/calendar-mishnah.json` and `static/calendar-yerushalmi.json` (and the three above), each
 mapping `YYYY-MM` to exactly what the API answers for it, so the calendar paints on a first visit

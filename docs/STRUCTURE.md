@@ -154,6 +154,7 @@ shas-radar/
 │   ├── i18n.js
 │   ├── index.html
 │   ├── manifest.json
+│   ├── offline-store.js
 │   ├── privacy.html
 │   ├── robots.txt
 │   ├── router.js

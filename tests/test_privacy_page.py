@@ -56,6 +56,7 @@ COVERED_BY = {
     "shas-radar:tour-seen": MARKS,
     "shas-radar:reminder-time": MARKS,
     "shas-radar:installed": MARKS,
+    "shas-radar:offline-offer": MARKS,
     "shas-radar:storage-persist-asked": MARKS,
     "shas-radar:locale-changed": MARKS,
     "shas-radar:recent-limit": MARKS,
@@ -67,7 +68,8 @@ COVERED_BY = {
     "shas-radar:perekyomi-months": OFFLINE,
     "shas-radar:avot-months": OFFLINE,
     "shas-radar": SAVED,
-    "shas-radar-shell-v2": OFFLINE,
+    "shas-radar-shell-v3": OFFLINE,
+    "shas-radar-offline-v1": OFFLINE,
     "kavanu-return": RETURN,
 }
 
