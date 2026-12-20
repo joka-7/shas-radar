@@ -132,6 +132,7 @@ var I18N = (function () {
 
       "install.button": "התקנה",
       "offline.heading": "שימוש בלי אינטרנט",
+      "offline.keepAhead": "לשמור לבד את הלימוד של הימים הקרובים",
       "offline.explain": "שמירת מסכתות בטלפון, כדי לקרוא אותן גם בלי חיבור. מסכת בבלי נשמרת עם רש״י ותוספות, ומשנה עם ברטנורא. שום דבר לא נשמר בלי לחיצה.",
       "offline.withAll": "כולל כל הפירושים והתרגום לאנגלית (גדול בהרבה)",
       "offline.book.bavli": "תלמוד בבלי",
@@ -596,6 +597,7 @@ var I18N = (function () {
 
       "install.button": "Install",
       "offline.heading": "Use without internet",
+      "offline.keepAhead": "Keep the coming days of study ready on this device",
       "offline.explain": "Save tractates on this device to read them with no connection. A Bavli tractate is saved with Rashi and Tosafot, the Mishnah with Bartenura. Nothing is saved until you tap.",
       "offline.withAll": "Include every commentary and the English translation (much larger)",
       "offline.book.bavli": "Babylonian Talmud",
@@ -1060,6 +1062,7 @@ var I18N = (function () {
 
       "install.button": "Installer",
       "offline.heading": "Utiliser sans internet",
+      "offline.keepAhead": "Garder prête l’étude des prochains jours sur cet appareil",
       "offline.explain": "Enregistrer des traités sur cet appareil pour les lire sans connexion. Un traité du Bavli est enregistré avec Rachi et les Tossafot, la Michna avec Bartenura. Rien n’est enregistré sans votre accord.",
       "offline.withAll": "Inclure tous les commentaires et la traduction anglaise (bien plus lourd)",
       "offline.book.bavli": "Talmud de Babylone",
