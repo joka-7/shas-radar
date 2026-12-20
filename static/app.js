@@ -7553,7 +7553,7 @@
     var tractateHe = readerData.tractate.he;
     var book = isMishnahData(readerData) ? chapterBookOf(tractateHe) : READER_BOOK;
     var name = tractateLabel(readerData.tractate);
-    label.textContent = offlineSavedUnits[offlineUnit(book, tractateHe)]
+    label.textContent = (offlineSavedUnits || {})[offlineUnit(book, tractateHe)]
       ? t(locale, "offline.readerSavedLabel", { name: name })
       : withSize(t(locale, "offline.readerSave", { name: name }), offlineTractateSize(book, tractateHe, offlineWithAll.checked));
   }
