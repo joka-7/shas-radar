@@ -206,7 +206,7 @@ One place a query matched: `tractate`, `start` (token position), `length`
 | `find_with_prefix(corpus, word)` | Positions where a word *ends with* `word` but isn't it | One `by_word.suffix_matches` binary search per tractate |
 | `find_phrase(corpus, words)` | Consecutive-position matches for a multi-word query | `by_word` lookup of the first word, then a positional check |
 | `find_phrase_with_prefix(corpus, words)` | Same, but the phrase's first word also gets attached-prefix treatment | `suffix_matches` + positional check |
-| `find_proximity(corpus, a, b, within)` | `{tractate, posA, posB}` pairs within `within` tokens, either order | `by_word` hits on both, then a bounded double loop |
+| `find_proximity(corpus, a, b, within, limit)` | The number of `{tractate, posA, posB}` pairs within `within` tokens, either order, and the first `limit` of them | `by_word` hits on both; each A position finds its B partners by binary search, and only `limit` pairs are built |
 
 The four `find_*` functions take an optional `pointed` tuple (a `Query`'s `pointed`). `_pointing_agrees` then keeps a candidate only if each pointed word equals the printed word's `pointed_form` (the first word of a with-prefix match: ends with it); unpointed words match any vocalization.
 
@@ -294,7 +294,7 @@ Vercel overwrites that header with the visitor's address and the proxies in fron
 append theirs. A caller that reaches Render directly can forge the first entry but not the
 last, so it gets a bucket of its own rather than using up the visitor's; if the last proxy's
 address varies, a visitor gets several buckets, which loosens the limit and never wrongly
-throttles. At most 10,000 clients are tracked, least recently seen dropped first. The buckets live in the process, so
+throttles. A caller that forges a new first entry on every request would get a new bucket each time, so a second bucket, ten times as large (`hop_limiter`, `RateLimitConfig.for_hops`), is kept per last entry alone and is checked only behind a proxy. At most 10,000 clients are tracked, least recently seen dropped first. The buckets live in the process, so
 a restart or a second instance starts them afresh. A bad value stops startup.
 
 **CORS.** `ALLOWED_ORIGINS` is an explicit allowlist plus an

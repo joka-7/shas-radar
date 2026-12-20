@@ -178,15 +178,24 @@ class TestFindPhraseWithPrefix:
 
 class TestProximity:
     def test_within_distance_finds_pairs(self, corpus):
-        pairs = find_proximity(corpus, "אביי", "רבא", within=6)
-        assert len(pairs) > 0
-        for pair in pairs[:20]:
+        total, pairs = find_proximity(corpus, "אביי", "רבא", within=6, limit=20)
+        assert total > 0
+        for pair in pairs:
             assert abs(pair["posA"] - pair["posB"]) <= 6
 
     def test_tighter_distance_finds_fewer_pairs(self, corpus):
-        loose = find_proximity(corpus, "אביי", "רבא", within=20)
-        tight = find_proximity(corpus, "אביי", "רבא", within=2)
-        assert len(tight) <= len(loose)
+        loose, _ = find_proximity(corpus, "אביי", "רבא", within=20, limit=1)
+        tight, _ = find_proximity(corpus, "אביי", "רבא", within=2, limit=1)
+        assert tight <= loose
+
+    def test_limit_caps_the_pairs_built_but_not_the_total(self, corpus):
+        total, pairs = find_proximity(corpus, "אמר", "רבא", within=6, limit=5)
+        assert len(pairs) == 5
+        assert total > 5
+
+    def test_a_word_is_not_paired_with_itself(self, corpus):
+        _, pairs = find_proximity(corpus, "אביי", "אביי", within=3, limit=100)
+        assert all(pair["posA"] != pair["posB"] for pair in pairs)
 
 
 class TestKwicContext:
@@ -412,6 +421,21 @@ class TestApi:
     def test_every_response_carries_the_security_headers(self, client, path):
         response = client.get(path)
         assert {name: response.headers.get(name) for name in SECURITY_HEADERS} == SECURITY_HEADERS
+
+    def test_a_caller_forging_new_visitors_is_held_back_by_its_proxy_address(
+        self, client, monkeypatch
+    ):
+        monkeypatch.setattr(
+            main, "hop_limiter", RateLimiter(RateLimitConfig(per_minute=60, burst=2), lambda: 0.0)
+        )
+        statuses = [
+            client.get(
+                "/api/health", headers={"X-Forwarded-For": f"198.51.100.{n}, 203.0.113.9"}
+            ).status_code
+            for n in range(3)
+        ]
+
+        assert statuses == [200, 200, 429]
 
     def test_a_client_over_its_limit_gets_429_and_others_do_not(self, client, monkeypatch):
         monkeypatch.setattr(
