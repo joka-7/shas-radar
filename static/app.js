@@ -295,7 +295,7 @@
   // --- Saving for use with no network ------------------------------------------
   // Nothing is saved without the visitor's tap. The settings list each book's tractates, to save one
   // with its pages and Rashi and Tosafot (or every commentary and the English, by a checkbox); the
-  // reader can save the tractate it shows; a second visit points once to the settings. A saved
+  // reader can save the tractate it shows; the first visit points once to the settings. A saved
   // tractate is the API's own answers, kept by static/offline-store.js, and answered from there when
   // the API can't be reached (no network, or no server after the wake budget).
   var offlineStore = window.OfflineStore
@@ -7426,10 +7426,11 @@
   // its own, with its size: the Mishnah, each of its commentaries, the Yerushalmi and the Tosefta
   // whole, and the Bavli's text, Rashi, Tosafot, Steinsaltz and English for the whole Shas or by
   // seder and tractate. The ones ticked are saved by one button. The reader's "save on this
-  // device" opens the same rows for the tractate it shows. A second visit points to the settings once.
+  // device" opens the same rows for the tractate it shows. The first visit points to the settings once.
   var OFFLINE_OFFER_KEY = "shas-radar:offline-offer";
   var OFFLINE_SIZES_FILE = "/offline/sizes.json";
-  var OFFLINE_WHOLE_PARTS = ["mishnah", "bartenura", "rambam", "tosafot-yom-tov", "yerushalmi", "tosefta"];
+  var OFFLINE_MISHNAH_PARTS = ["mishnah", "bartenura", "rambam", "tosafot-yom-tov"];
+  var OFFLINE_YERUSHALMI_PARTS = ["yerushalmi", "tosefta"];
   var OFFLINE_BAVLI_PARTS = ["bavli-text", "bavli-rashi", "bavli-tosafot", "bavli-steinsaltz", "bavli-english"];
   var offlineSection = document.getElementById("offline-section");
   var offlineUsed = document.getElementById("offline-used");
@@ -7574,6 +7575,28 @@
     });
   }
 
+  // A download tapped on a connection the browser names and that is not Wi-Fi asks first. Where
+  // the browser doesn't tell (most but Chrome on Android), it goes ahead. Rejects on "cancel".
+  function confirmWithoutWifi(items) {
+    var type = OfflineStore.connectionType();
+    if (!type || type === "unknown" || type === "none" || OfflineStore.onWifi()) return Promise.resolve();
+    var dialog = document.getElementById("offline-wifi-confirm");
+    var bytes = items.reduce(function (sum, item) { return sum + (item.bytes || 0); }, 0);
+    document.getElementById("offline-wifi-confirm-text").textContent = t(locale, "offline.noWifiConfirm", { size: OfflineStore.formatMb(bytes) });
+    return new Promise(function (resolve, reject) {
+      function answer(yes) {
+        dialog.querySelector("#offline-wifi-confirm-yes").onclick = null;
+        dialog.querySelector("#offline-wifi-confirm-no").onclick = null;
+        if (dialog.close) dialog.close(); else dialog.removeAttribute("open");
+        if (yes) resolve(); else reject(new Error("cancelled"));
+      }
+      dialog.querySelector("#offline-wifi-confirm-yes").onclick = function () { answer(true); };
+      dialog.querySelector("#offline-wifi-confirm-no").onclick = function () { answer(false); };
+      dialog.oncancel = function (event) { event.preventDefault(); answer(false); };
+      if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
+    });
+  }
+
   function offlineChooser(prefix, progress) {
     return OfflineStore.chooser({
       summary: document.getElementById(prefix + "-selected"),
@@ -7581,7 +7604,9 @@
       text: function (key, vars) { return t(locale, key, vars); },
       format: function (bytes) { return aboutSize(bytes) || OfflineStore.formatMb(0); },
       formatSaved: OfflineStore.formatMb,
-      onSave: function (items) { return runOfflineSave(items, progress); },
+      onSave: function (items) {
+        return confirmWithoutWifi(items).then(function () { return runOfflineSave(items, progress); });
+      },
       onDelete: deleteOfflinePart,
     });
   }
@@ -7602,15 +7627,13 @@
 
   function offlineKindName(part) { return t(locale, "offline.kind." + part.slice("bavli-".length)); }
 
-  // The settings: the whole books, the whole Bavli by kind, then each seder's tractates by kind.
+  // The settings: three groups that open. The Mishnah and its commentaries, the Yerushalmi and the
+  // Tosefta, and the Bavli: each kind for the whole Shas, then each seder's tractates by kind.
   function renderOfflineSettings(units) {
-    offlineSettingsChooser.render(document.getElementById("offline-parts"), OFFLINE_WHOLE_PARTS.map(function (part) {
-      return { name: offlinePartName(part), parts: [offlineChoice(units, part, null, offlinePartName(part))] };
-    }));
-    offlineSettingsChooser.render(document.getElementById("offline-bavli-whole"), [{
-      name: t(locale, "offline.wholeShas"),
-      parts: OFFLINE_BAVLI_PARTS.map(function (part) { return offlineChoice(units, part, null, offlineKindName(part)); }),
-    }]);
+    function row(part, label) { return { name: label, parts: [offlineChoice(units, part, null, label)] }; }
+    offlineSettingsChooser.render(document.getElementById("offline-mishnah-parts"), OFFLINE_MISHNAH_PARTS.map(function (part) { return row(part, offlinePartName(part)); }));
+    offlineSettingsChooser.render(document.getElementById("offline-yerushalmi-parts"), OFFLINE_YERUSHALMI_PARTS.map(function (part) { return row(part, offlinePartName(part)); }));
+    offlineSettingsChooser.render(document.getElementById("offline-bavli-whole"), OFFLINE_BAVLI_PARTS.map(function (part) { return row(part, offlineKindName(part)); }));
     var seders = document.getElementById("offline-seders");
     if (!offlineSizes) return;
     if (seders.children.length !== offlineSizes.seders.length) {
@@ -7683,21 +7706,12 @@
     else offlineDialog.removeAttribute("open");
   }
 
-  // On the second visit, once, a bar points to the settings. A choice either way ends it.
+  // On the first visit only, a bar points to the settings. It is never shown again, answered or not.
   function maybeOfferOffline() {
-    if (!navigator.onLine) return;
-    var seen = localStorage.getItem(OFFLINE_OFFER_KEY);
-    if (seen === "done") return;
-    if (!seen) {
-      localStorage.setItem(OFFLINE_OFFER_KEY, "1");
-      return;
-    }
+    if (!navigator.onLine || localStorage.getItem(OFFLINE_OFFER_KEY)) return;
+    localStorage.setItem(OFFLINE_OFFER_KEY, "done");
     offlineStore.units().then(function (units) {
-      if (Object.keys(units).length) {
-        localStorage.setItem(OFFLINE_OFFER_KEY, "done");
-        return;
-      }
-      offlineOffer.hidden = false;
+      if (!Object.keys(units).length) offlineOffer.hidden = false;
     });
   }
 

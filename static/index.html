@@ -68,9 +68,14 @@
       <p class="offline-hint" data-i18n="offline.dialogHint">מסמנים מה לשמור מהמסכת הזאת ולוחצים על הכפתור. רק הכפתור מוריד.</p>
       <ul class="offline-books" id="offline-dialog-parts"></ul>
       <p class="offline-hint offline-selected" id="offline-dialog-selected" hidden></p>
-      <button type="button" class="copy" id="offline-dialog-save" hidden></button>
+      <button type="button" class="copy offline-primary" id="offline-dialog-save" hidden></button>
       <p class="offline-hint" id="offline-dialog-progress" aria-live="polite" hidden></p>
       <button type="button" class="copy offline-dialog-close" id="offline-dialog-close" data-i18n="offline.close">סגירה</button>
+    </dialog>
+    <dialog class="offline-dialog" id="offline-wifi-confirm" aria-labelledby="offline-wifi-confirm-text">
+      <p id="offline-wifi-confirm-text"></p>
+      <button type="button" class="copy" id="offline-wifi-confirm-yes" data-i18n="offline.download">הורדה</button>
+      <button type="button" class="copy" id="offline-wifi-confirm-no" data-i18n="offline.cancel">ביטול</button>
     </dialog>
     <div class="offline-offer" id="offline-offer" role="region" data-i18n-aria-label="offline.heading" aria-label="שימוש בלי אינטרנט" hidden>
       <span data-i18n="offline.offer">אפשר לשמור מסכתות בטלפון, כדי ללמוד גם בלי אינטרנט.</span>
@@ -284,6 +289,7 @@
             <button type="button" class="ibtn" id="reader-save" aria-pressed="false" data-i18n-aria-label="reader.save"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>
             <button type="button" class="ibtn" id="reader-share" data-i18n-aria-label="share.link"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M12 15V3m0 0L8 7m4-4l4 4"/></svg></button>
             <button type="button" class="ibtn" id="reader-download" data-i18n-aria-label="reader.download"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg></button>
+            <button type="button" class="ibtn" id="reader-offline" data-i18n-aria-label="offline.readerButton" aria-label="שמירה בטלפון" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M9.3 10.8l1.9 1.9 3.6-3.9M10.8 18.5h2.4"/></svg></button>
             <details class="reader-saved" id="reader-saved">
               <summary class="ibtn" data-i18n-aria-label="reader.savedList"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h14M5 18h9"/></svg></summary>
               <div class="reader-commentaries-panel reader-saved-panel" id="reader-saved-panel"></div>
@@ -299,7 +305,6 @@
             <button type="button" class="abtn" id="reader-times-plus" data-i18n-aria-label="reader.timesMore" aria-label="עוד פעם">+</button>
           </span>
           <button type="button" class="abtn abtn-kavanu" id="reader-kavanu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span data-i18n="reader.kavanuDone">סיימתי · חזרה לאז קבענו</span></button>
-          <button type="button" class="abtn" id="reader-offline" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.5 4.25 4.25 0 0 0 7 18z"/><path d="M12 10v5m0 0l-2-2m2 2l2-2"/></svg><span id="reader-offline-label" data-i18n="offline.readerButton">שמירה בטלפון</span></button>
           <button type="button" class="abtn" id="reader-day-switch" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span id="reader-day-switch-label"></span></button>
         <details class="reader-note-box" id="reader-note-box">
           <summary id="reader-note-summary"><span data-i18n="reader.noteTitle">הערה</span><span class="note-count" id="reader-note-count" hidden></span></summary>
@@ -434,21 +439,30 @@
         <h3 class="settings-section-title" data-i18n="offline.heading">שימוש בלי אינטרנט</h3>
         <h4 class="offline-subtitle" data-i18n="offline.whatHeading">מה לשמור בטלפון</h4>
         <p class="offline-hint" data-i18n="offline.whatHint">מסמנים מה רוצים ולוחצים על הכפתור למטה. רק הכפתור מוריד. פירוש נקרא יחד עם הטקסט, אז כדאי לסמן גם אותו.</p>
-        <ul class="offline-books offline-parts" id="offline-parts"></ul>
-        <h4 class="offline-subtitle" data-i18n="offline.bavliHeading">תלמוד בבלי</h4>
-        <ul class="offline-books offline-parts" id="offline-bavli-whole"></ul>
-        <p class="offline-hint" data-i18n="offline.bavliHint">או לפי סדר ומסכת:</p>
-        <div id="offline-seders"></div>
+        <details class="offline-books-box offline-group">
+          <summary data-i18n="offline.group.mishnah">משנה</summary>
+          <ul class="offline-books" id="offline-mishnah-parts"></ul>
+        </details>
+        <details class="offline-books-box offline-group">
+          <summary data-i18n="offline.group.yerushalmi">ירושלמי</summary>
+          <ul class="offline-books" id="offline-yerushalmi-parts"></ul>
+        </details>
+        <details class="offline-books-box offline-group">
+          <summary data-i18n="offline.bavliHeading">תלמוד בבלי</summary>
+          <ul class="offline-books" id="offline-bavli-whole"></ul>
+          <p class="offline-hint" data-i18n="offline.bavliHint">או לפי סדר ומסכת:</p>
+          <div class="offline-seders" id="offline-seders"></div>
+        </details>
         <p class="offline-hint offline-selected" id="offline-selected" hidden></p>
-        <button type="button" class="copy" id="offline-save" hidden></button>
+        <button type="button" class="copy offline-primary" id="offline-save" hidden></button>
         <p class="offline-hint" id="offline-progress" aria-live="polite" hidden></p>
-        <p class="offline-hint" id="offline-used" hidden></p>
-        <button type="button" class="copy" id="offline-delete-all" data-i18n="offline.deleteAll">מחיקת כל מה שנשמר</button>
-        <h4 class="offline-subtitle" data-i18n="offline.settingsHeading">הגדרות הורדה</h4>
+        <p class="offline-hint offline-used" id="offline-used" hidden></p>
+        <button type="button" class="copy offline-danger" id="offline-delete-all" data-i18n="offline.deleteAll">מחיקת כל מה שנשמר</button>
+        <h4 class="offline-subtitle" data-i18n="offline.settingsHeading">הורדה אוטומטית</h4>
         <p class="offline-hint" data-i18n="offline.settingsHint">אלה לא מורידים כלום עכשיו.</p>
         <label class="offline-check"><input type="checkbox" id="offline-keep-ahead"> <span id="offline-keep-ahead-label">להוריד לבד את הדפים של הימים הקרובים</span></label>
         <p class="offline-hint offline-sub" data-i18n="offline.keepAheadHint">כשזה מסומן, האתר מוריד את הדפים האלה בכל פתיחה, בלי ללחוץ על כלום.</p>
-        <label class="offline-check offline-sub"><input type="checkbox" id="offline-keep-ahead-wifi"> <span data-i18n="offline.wifiOnly">רק כשיש Wi-Fi</span></label>
+        <label class="offline-check offline-sub"><input type="checkbox" id="offline-keep-ahead-wifi"> <span data-i18n="offline.wifiOnly">הורדה אוטומטית רק כשיש Wi-Fi</span></label>
         <p class="offline-hint offline-sub" id="offline-wifi-note"></p>
       </section>
 
@@ -623,7 +637,7 @@
   <dialog id="tour-dialog" class="tour" aria-labelledby="tour-title">
     <div class="tour-head">
       <h2 id="tour-title" data-i18n="tour.title">מה יש באפליקציה</h2>
-      <button type="button" class="copy" id="tour-close" data-i18n="tour.close">סגירה</button>
+      <button type="button" class="copy offline-dialog-close" id="tour-close" data-i18n="tour.close">סגירה</button>
     </div>
     <figure class="tour-slide">
       <img id="tour-image" alt="" width="390" height="780">

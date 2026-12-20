@@ -256,7 +256,7 @@ Tov, the Yerushalmi and the Tosefta whole, and the Bavli's Gemara, Rashi, Tosafo
 English for the whole Shas or by seder and tractate. The ones ticked are saved by one button, as
 the API answers each page or chapter; switches that only change behaviour sit apart under
 "download settings". The reader's "save on this device" opens the same rows for the tractate it
-shows, and a second visit shows a bar once that points to the settings. Nothing is
+shows, and the first visit shows a bar once that points to the settings. Nothing is
 saved without a tap. `static/offline-store.js` (shared with helech-va-ruach and ot-va-ot) does the
 saving: six requests a second, a 404 skipped, a 429 or gateway error retried; the answers go into
 the `shas-radar-offline-v1` cache under the request with its query sorted, which the service worker
