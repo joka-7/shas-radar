@@ -292,7 +292,35 @@
     }, function () { return false; });
   }
 
+  // --- Saving for use with no network ------------------------------------------
+  // Nothing is saved without the visitor's tap. The settings list each book's tractates, to save one
+  // with its pages and Rashi and Tosafot (or every commentary and the English, by a checkbox); the
+  // reader can save the tractate it shows; the first visit points once to the settings. A saved
+  // tractate is the API's own answers, kept by static/offline-store.js, and answered from there when
+  // the API can't be reached (no network, or no server after the wake budget).
+  var offlineStore = window.OfflineStore
+    ? window.OfflineStore.create("shas-radar-offline-v1", function (path) { return networkFetch(path, {}); })
+    : null;
+
   function apiFetch(path, options) {
+    options = options || {};
+    var saved = function () {
+      if (!offlineStore || (options.method || "GET").toUpperCase() !== "GET") return Promise.resolve(null);
+      return offlineStore.answer(path);
+    };
+    return networkFetch(path, options).then(function (response) {
+      if (GATEWAY_STATUSES.indexOf(response.status) === -1) return response;
+      return saved().then(function (local) { return local || response; });
+    }, function (error) {
+      if (error && error.name === "AbortError") throw error;
+      return saved().then(function (local) {
+        if (local) return local;
+        throw error;
+      });
+    });
+  }
+
+  function networkFetch(path, options) {
     options = options || {};
     // With no connection at all there is no server to wake: fail now rather than retry.
     if (navigator.onLine === false && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
@@ -1874,6 +1902,41 @@
     syncThemeButtons();
   });
   syncThemeButtons();
+
+  // The reading text's size: small, normal (none stored) or large. Only the study text and the
+  // commentaries follow it (styles.css, --read-scale).
+  var TEXT_SIZE_KEY = "shas-radar:text-size";
+  var textSizeSwitch = document.getElementById("text-size-switch");
+
+  function storedTextSize() {
+    try {
+      var value = localStorage.getItem(TEXT_SIZE_KEY);
+      return value === "small" || value === "large" ? value : "";
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function applyTextSize(size) {
+    if (size) document.documentElement.setAttribute("data-text-size", size);
+    else document.documentElement.removeAttribute("data-text-size");
+    Array.prototype.forEach.call(textSizeSwitch.querySelectorAll(".lang-btn"), function (button) {
+      var isActive = button.dataset.size === size;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+  }
+
+  textSizeSwitch.addEventListener("click", function (event) {
+    var button = event.target.closest(".lang-btn");
+    if (!button) return;
+    try {
+      if (button.dataset.size) localStorage.setItem(TEXT_SIZE_KEY, button.dataset.size);
+      else localStorage.removeItem(TEXT_SIZE_KEY);
+    } catch (err) { /* not kept, still shown */ }
+    applyTextSize(button.dataset.size);
+  });
+  applyTextSize(storedTextSize());
 
   // --- Install (Add to Home Screen) ---------------------------------------
   //
@@ -7392,12 +7455,344 @@
   applyStaticTranslations();
 
   var disarmHealthWaking = armWaking();
+
+  // --- Saving for use with no network: the settings and the reader ----------------
+  // Nothing is saved without the visitor's tap. The settings list each kind of content on a row of
+  // its own, with its size: the Mishnah, each of its commentaries, the Yerushalmi and the Tosefta
+  // whole, and the Bavli's text, Rashi, Tosafot, Steinsaltz and English for the whole Shas or by
+  // seder and tractate. The ones ticked are saved by one button. The reader's "save on this
+  // device" opens the same rows for the tractate it shows. The first visit points to the settings once.
+  var OFFLINE_OFFER_KEY = "shas-radar:offline-offer";
+  var OFFLINE_SIZES_FILE = "/offline/sizes.json";
+  var OFFLINE_MISHNAH_PARTS = ["mishnah", "bartenura", "rambam", "tosafot-yom-tov"];
+  var OFFLINE_YERUSHALMI_PARTS = ["yerushalmi", "tosefta"];
+  var OFFLINE_BAVLI_PARTS = ["bavli-text", "bavli-rashi", "bavli-tosafot", "bavli-steinsaltz", "bavli-english"];
+  var offlineSection = document.getElementById("offline-section");
+  var offlineUsed = document.getElementById("offline-used");
+  var offlineDeleteAll = document.getElementById("offline-delete-all");
+  var offlineOffer = document.getElementById("offline-offer");
+  var offlineProgress = document.getElementById("offline-progress");
+  var offlineDialog = document.getElementById("offline-dialog");
+  var offlineDialogProgress = document.getElementById("offline-dialog-progress");
+  var readerOfflineBtn = document.getElementById("reader-offline");
+  var offlineLists = {}; // book id -> GET /api/tractates, once loaded
+  var offlineSizes = null; // static/offline/sizes.json (scripts/build_offline_sizes.py), once loaded
+  var offlineDialogTractate = null; // {book, he, label} while the reader's window is open
+
+  function offlineTractates(book) {
+    if (offlineLists[book]) return Promise.resolve(offlineLists[book]);
+    return networkFetch("/api/tractates?book=" + encodeURIComponent(book), {}).then(function (response) {
+      if (!response.ok) throw new Error("tractates " + response.status);
+      return response.json();
+    }).then(function (list) { offlineLists[book] = list; return list; });
+  }
+
+  function loadOfflineSizes() {
+    if (offlineSizes) return Promise.resolve(offlineSizes);
+    return fetch(OFFLINE_SIZES_FILE).then(function (response) {
+      if (!response.ok) throw new Error("sizes " + response.status);
+      return response.json();
+    }).then(function (sizes) { offlineSizes = sizes; return sizes; });
+  }
+
+  function aboutSize(bytes) {
+    return bytes ? t(locale, "offline.about", { size: OfflineStore.formatMb(bytes) }) : "";
+  }
+
+  function tractateLabel(tractate) {
+    return locale === "he" ? tractate.he : tractate.en || tractate.he;
+  }
+
+  function offlinePartName(part) { return t(locale, "offline.part." + part); }
+
+  function offlinePartBook(part) {
+    if (offlineSizes && offlineSizes.parts[part]) return offlineSizes.parts[part].book;
+    return part.indexOf("bavli-") === 0 ? READER_BOOK : part === "yerushalmi" || part === "tosefta" ? part : "mishnah";
+  }
+
+  // What a part takes: whole, or for one tractate.
+  function offlinePartSize(part, tractateHe) {
+    var sized = offlineSizes && offlineSizes.parts[part];
+    if (!sized) return 0;
+    return tractateHe ? sized.tractates[tractateHe] || 0 : sized.bytes;
+  }
+
+  // A saved part is a unit: "part:<part>" whole, "<part>|<tractate>" for one tractate.
+  function offlineUnit(part, tractateHe) { return tractateHe ? part + "|" + tractateHe : "part:" + part; }
+
+  function offlinePartFromId(id) {
+    var cut = id.indexOf("|");
+    return cut === -1 ? { part: id.replace(/^part:/, ""), tractate: null } : { part: id.slice(0, cut), tractate: id.slice(cut + 1) };
+  }
+
+  // Every page of a Bavli tractate, from its first to its last, both sides.
+  function bavliPages(range) {
+    var pages = [];
+    if (!range) return pages;
+    for (var daf = range.first.daf; daf <= range.last.daf; daf++) {
+      ["a", "b"].forEach(function (amud) {
+        if (daf === range.first.daf && amud < range.first.amud) return;
+        if (daf === range.last.daf && amud > range.last.amud) return;
+        pages.push({ daf: daf, amud: amud });
+      });
+    }
+    return pages;
+  }
+
+  // The API answers a part needs for one tractate: one a page in the Bavli, one a chapter elsewhere.
+  function offlinePartPaths(part, tractate) {
+    var paths = [];
+    if (part.indexOf("bavli-") === 0) {
+      var kind = part.slice("bavli-".length);
+      bavliPages(tractate.pageRange).forEach(function (page) {
+        var base = { book: READER_BOOK, tractate: tractate.he, daf: String(page.daf), amud: page.amud };
+        if (kind === "text") paths.push("/api/daf?" + new URLSearchParams(base));
+        else if (kind === "english") paths.push("/api/daf/translation?" + new URLSearchParams({ tractate: tractate.he, daf: String(page.daf), amud: page.amud }));
+        else paths.push("/api/commentary?" + new URLSearchParams(Object.assign(base, { commentary: kind })));
+      });
+      return paths;
+    }
+    for (var chapter = 1; chapter <= (tractate.chapters || 0); chapter++) {
+      if (part === "mishnah" || part === "yerushalmi" || part === "tosefta") {
+        paths.push("/api/mishnah?" + new URLSearchParams({ book: part, tractate: tractate.he, chapter: String(chapter) }));
+      } else {
+        paths.push("/api/mishnah-commentary?" + new URLSearchParams({ tractate: tractate.he, chapter: String(chapter), commentary: part }));
+      }
+    }
+    return paths;
+  }
+
+  // Save one choice: a part for one tractate, or for every tractate it covers.
+  function saveOfflinePart(id, onProgress) {
+    var choice = offlinePartFromId(id);
+    var book = offlinePartBook(choice.part);
+    return Promise.all([offlineTractates(book), loadOfflineSizes().catch(function () { return null; })]).then(function (loaded) {
+      var covered = loaded[1] && loaded[1].parts[choice.part] ? loaded[1].parts[choice.part].tractates : null;
+      var paths = ["/api/books", "/api/tractates?book=" + encodeURIComponent(book)];
+      loaded[0].tractates.forEach(function (tractate) {
+        if (choice.tractate ? tractate.he !== choice.tractate : covered && !covered[tractate.he]) return;
+        paths = paths.concat(offlinePartPaths(choice.part, tractate));
+      });
+      return offlineStore.save(offlineUnit(choice.part, choice.tractate), paths, { onProgress: onProgress });
+    });
+  }
+
+  function deleteOfflinePart(id) {
+    return offlineStore.remove(id).then(refreshOfflineSettings);
+  }
+
+  function renderOfflineUsed() {
+    offlineStore.used().then(function (bytes) {
+      if (bytes === null) return;
+      offlineUsed.hidden = false;
+      offlineUsed.textContent = t(locale, "offline.used", { size: OfflineStore.formatMb(bytes) });
+    });
+  }
+
+  // Save what was ticked, one after another, with the progress shown under the button.
+  function runOfflineSave(items, progress) {
+    offlineSettingsChooser.busy(true);
+    offlineDialogChooser.busy(true);
+    progress.hidden = false;
+    var queue = items.map(function (item) {
+      return { id: item.id, label: item.label, save: function (onProgress) { return saveOfflinePart(item.id, onProgress); } };
+    });
+    return OfflineStore.saveEach(queue, function (i, count, item, done, total) {
+      progress.textContent = t(locale, "offline.savingEach", { name: item.label, n: i + 1, count: count })
+        + (total ? " " + Math.round((done / total) * 100) + "%" : "");
+    }).then(function (result) {
+      offlineSettingsChooser.busy(false);
+      offlineDialogChooser.busy(false);
+      progress.textContent = result.failed
+        ? t(locale, "offline.savedSome", { saved: result.saved, count: queue.length })
+        : t(locale, "offline.savedEach", { count: result.saved });
+      return refreshOfflineSettings();
+    });
+  }
+
+  // A download tapped on a connection the browser names and that is not Wi-Fi asks first. Where
+  // the browser doesn't tell (most but Chrome on Android), it goes ahead. Rejects on "cancel".
+  function confirmWithoutWifi(items) {
+    var type = OfflineStore.connectionType();
+    if (!type || type === "unknown" || type === "none" || OfflineStore.onWifi()) return Promise.resolve();
+    var dialog = document.getElementById("offline-wifi-confirm");
+    var bytes = items.reduce(function (sum, item) { return sum + (item.bytes || 0); }, 0);
+    document.getElementById("offline-wifi-confirm-text").textContent = t(locale, "offline.noWifiConfirm", { size: OfflineStore.formatMb(bytes) });
+    return new Promise(function (resolve, reject) {
+      function answer(yes) {
+        dialog.querySelector("#offline-wifi-confirm-yes").onclick = null;
+        dialog.querySelector("#offline-wifi-confirm-no").onclick = null;
+        if (dialog.close) dialog.close(); else dialog.removeAttribute("open");
+        if (yes) resolve(); else reject(new Error("cancelled"));
+      }
+      dialog.querySelector("#offline-wifi-confirm-yes").onclick = function () { answer(true); };
+      dialog.querySelector("#offline-wifi-confirm-no").onclick = function () { answer(false); };
+      dialog.oncancel = function (event) { event.preventDefault(); answer(false); };
+      if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
+    });
+  }
+
+  function offlineChooser(prefix, progress) {
+    return OfflineStore.chooser({
+      summary: document.getElementById(prefix + "-selected"),
+      button: document.getElementById(prefix + "-save"),
+      text: function (key, vars) { return t(locale, key, vars); },
+      format: function (bytes) { return aboutSize(bytes) || OfflineStore.formatMb(0); },
+      formatSaved: OfflineStore.formatMb,
+      onSave: function (items) {
+        return confirmWithoutWifi(items).then(function () { return runOfflineSave(items, progress); });
+      },
+      onDelete: deleteOfflinePart,
+    });
+  }
+  var offlineSettingsChooser = window.OfflineStore && offlineChooser("offline", offlineProgress);
+  var offlineDialogChooser = window.OfflineStore && offlineChooser("offline-dialog", offlineDialogProgress);
+
+  // A part's choice for a row: saved for this tractate, saved whole, or one to tick.
+  function offlineChoice(units, part, tractateHe, label) {
+    var whole = units[offlineUnit(part)];
+    var own = tractateHe ? units[offlineUnit(part, tractateHe)] : null;
+    if (tractateHe && whole && !own) {
+      var wholeLabel = label + " (" + t(locale, "offline.whole") + ")";
+      return { id: offlineUnit(part), label: wholeLabel, bytes: 0, saved: whole.bytes };
+    }
+    var saved = tractateHe ? own : whole;
+    return { id: offlineUnit(part, tractateHe), label: label, bytes: offlinePartSize(part, tractateHe), saved: saved ? saved.bytes : null };
+  }
+
+  function offlineKindName(part) { return t(locale, "offline.kind." + part.slice("bavli-".length)); }
+
+  // The settings: three groups that open. The Mishnah and its commentaries, the Yerushalmi and the
+  // Tosefta, and the Bavli: each kind for the whole Shas, then each seder's tractates by kind.
+  function renderOfflineSettings(units) {
+    function row(part, label) { return { name: label, parts: [offlineChoice(units, part, null, label)] }; }
+    offlineSettingsChooser.render(document.getElementById("offline-mishnah-parts"), OFFLINE_MISHNAH_PARTS.map(function (part) { return row(part, offlinePartName(part)); }));
+    offlineSettingsChooser.render(document.getElementById("offline-yerushalmi-parts"), OFFLINE_YERUSHALMI_PARTS.map(function (part) { return row(part, offlinePartName(part)); }));
+    offlineSettingsChooser.render(document.getElementById("offline-bavli-whole"), OFFLINE_BAVLI_PARTS.map(function (part) { return row(part, offlineKindName(part)); }));
+    var seders = document.getElementById("offline-seders");
+    if (!offlineSizes) return;
+    if (seders.children.length !== offlineSizes.seders.length) {
+      seders.textContent = "";
+      offlineSizes.seders.forEach(function (seder) {
+        var details = el("details", "offline-books-box");
+        details.appendChild(el("summary", "", seder[0]));
+        details.appendChild(el("ul", "offline-books"));
+        seders.appendChild(details);
+      });
+    }
+    var labels = {};
+    (offlineLists[READER_BOOK] ? offlineLists[READER_BOOK].tractates : []).forEach(function (tractate) { labels[tractate.he] = tractateLabel(tractate); });
+    offlineSizes.seders.forEach(function (seder, i) {
+      offlineSettingsChooser.render(seders.children[i].querySelector("ul"), seder[1].map(function (he) {
+        return {
+          name: labels[he] || he,
+          parts: OFFLINE_BAVLI_PARTS.filter(function (part) { return offlinePartSize(part, he); }).map(function (part) {
+            return offlineChoice(units, part, he, offlineKindName(part));
+          }),
+        };
+      }));
+    });
+  }
+
+  // The reader's window: the parts of the tractate it shows, each with that tractate's size.
+  function renderOfflineDialog(units) {
+    if (!offlineDialogTractate) return;
+    var he = offlineDialogTractate.he;
+    var book = offlineDialogTractate.book;
+    document.getElementById("offline-dialog-title").textContent = t(locale, "offline.dialogTitle", { name: offlineDialogTractate.label });
+    var parts = book === READER_BOOK ? OFFLINE_BAVLI_PARTS : book === "mishnah" ? ["mishnah", "bartenura", "rambam", "tosafot-yom-tov"] : [book];
+    offlineDialogChooser.render(document.getElementById("offline-dialog-parts"), parts.filter(function (part) {
+      return !offlineSizes || offlinePartSize(part, he);
+    }).map(function (part) {
+      var label = book === READER_BOOK ? offlineKindName(part) : offlinePartName(part);
+      var choice = offlineChoice(units, part, he, label);
+      return { name: choice.label, parts: [choice] };
+    }));
+  }
+
+  function refreshOfflineSettings() {
+    renderOfflineUsed();
+    return Promise.all([
+      offlineStore.units(),
+      loadOfflineSizes().catch(function () { return null; }),
+      offlineTractates(READER_BOOK).catch(function () { return null; }),
+    ]).then(function (loaded) {
+      renderOfflineSettings(loaded[0]);
+      renderOfflineDialog(loaded[0]);
+      document.getElementById("offline-keep-ahead-label").textContent = t(locale, "offline.keepAhead")
+        + (offlineSizes ? " (" + aboutSize(offlineSizes.ahead) + ")" : "");
+    });
+  }
+
+  function openOfflineDialog() {
+    if (!readerData || !readerData.tractate) return;
+    var he = readerData.tractate.he;
+    offlineDialogTractate = { book: isMishnahData(readerData) ? chapterBookOf(he) : READER_BOOK, he: he, label: tractateLabel(readerData.tractate) };
+    offlineDialogProgress.hidden = true;
+    offlineDialogChooser.clear();
+    refreshOfflineSettings();
+    if (offlineDialog.showModal) offlineDialog.showModal();
+    else offlineDialog.setAttribute("open", "");
+  }
+
+  function closeOfflineDialog() {
+    offlineDialogTractate = null;
+    if (offlineDialog.close) offlineDialog.close();
+    else offlineDialog.removeAttribute("open");
+  }
+
+  // On the first visit only, a bar points to the settings. It is never shown again, answered or not.
+  function maybeOfferOffline() {
+    if (!navigator.onLine || localStorage.getItem(OFFLINE_OFFER_KEY)) return;
+    localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+    offlineStore.units().then(function (units) {
+      if (!Object.keys(units).length) offlineOffer.hidden = false;
+    });
+  }
+
+  if (offlineStore && offlineStore.supported) {
+    offlineSection.hidden = false;
+    readerOfflineBtn.hidden = false;
+    refreshOfflineSettings();
+    readerOfflineBtn.addEventListener("click", openOfflineDialog);
+    document.getElementById("offline-dialog-close").addEventListener("click", closeOfflineDialog);
+    offlineDialog.addEventListener("close", function () { offlineDialogTractate = null; });
+    window.addEventListener(LOCALE_CHANGED_EVENT, refreshOfflineSettings);
+    offlineDeleteAll.addEventListener("click", function () {
+      offlineStore.removeAll().then(refreshOfflineSettings);
+    });
+    document.getElementById("offline-offer-open").addEventListener("click", function () {
+      offlineOffer.hidden = true;
+      localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+      openAiSettings();
+      offlineSection.scrollIntoView({ block: "start" });
+    });
+    document.getElementById("offline-offer-later").addEventListener("click", function () {
+      offlineOffer.hidden = true;
+      localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+    });
+    try { maybeOfferOffline(); } catch (err) { /* no localStorage: no offer */ }
+  }
+
   apiFetch("/api/health")
     .catch(function () {})
     .then(disarmHealthWaking);
 
   // Once the page has settled, keep the coming days' pages ready on the device.
-  setTimeout(function () { keepAheadReady(0); }, 3000);
+  // The coming days are kept ready only when the visitor turns it on in the settings
+  // ("shas-radar:keep-ahead"), because it downloads without a tap each time the page opens, and
+  // by default only on Wi-Fi ("shas-radar:keep-ahead-wifi"), where the browser can tell.
+  if (window.OfflineStore) {
+    var keepAheadSetting = OfflineStore.keepAheadSetting({
+      key: "shas-radar:keep-ahead",
+      toggle: document.getElementById("offline-keep-ahead"),
+      wifi: document.getElementById("offline-keep-ahead-wifi"),
+      note: document.getElementById("offline-wifi-note"),
+      text: function (key) { return t(locale, key); },
+      run: function () { keepAheadReady(0); },
+    });
+    window.addEventListener(LOCALE_CHANGED_EVENT, keepAheadSetting.sync);
+  }
 
   var initialPosition = readerPositionFromAddress();
   var initial = fromHash();
