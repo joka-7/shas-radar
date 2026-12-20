@@ -5,14 +5,16 @@ The settings show a size beside every choice before the visitor taps, so the pag
 without asking the server. They are measured from the data files the API answers from, as the
 UTF-8 size of the text (close to what the saved answers take), and rounded to the kilobyte:
 
-    {"ahead": bytes, "books": {"bavli": {"<tractate>": [default, with everything]}, ...}}
+    {"ahead": bytes, "bundle": bytes,
+     "books": {"bavli": {"<tractate>": [default, with everything, text only]}, ...}}
 
 A Bavli tractate by default is its pages, Rashi (twice: the search's cards ask for it with no
 commentary named) and Tosafot; with everything it adds Steinsaltz and the English translation.
 A Mishnah tractate is its text and Bartenura, then the Rambam and Tosafot Yom Tov. The
-Yerushalmi and the Tosefta are their text either way. ``ahead`` is the most the coming days
-download when kept ready: the largest page bundle in ``static/pages/`` (the run reads those first)
-and ``AHEAD_PAGES`` average Bavli pages.
+Yerushalmi and the Tosefta are their text either way. ``bundle`` is the settings' one-tap
+choice: every Mishnah tractate with Bartenura, the Yerushalmi, and the Bavli's text only.
+``ahead`` is the most the coming days download when kept ready: the largest page bundle in
+``static/pages/`` (the run reads those first) and ``AHEAD_PAGES`` average Bavli pages.
 
     python -m scripts.build_offline_sizes
 """
@@ -86,10 +88,18 @@ def sizes(data_dir: Path = DATA_DIR, bundles: Path = PAGE_BUNDLES) -> dict[str, 
                 more = sum(extra.get(member, 0) for extra in mishnah_extra)
             else:
                 base, more = text, 0
-            found[book][tractate["he"]] = [round(base, -3), round(base + more, -3)]
+            sizes_of = [round(base, -3), round(base + more, -3)]
+            if book == "bavli":
+                sizes_of.append(round(text, -3))
+            found[book][tractate["he"]] = sizes_of
     largest_bundle = max((path.stat().st_size for path in bundles.glob("*.json")), default=0)
     ahead = largest_bundle + page_bytes * AHEAD_PAGES // pages
-    return {"ahead": round(ahead, -3), "books": found}
+    bundle = sum(
+        values[2] if book == "bavli" else values[0]
+        for book in ("bavli", "mishnah", "yerushalmi")
+        for values in found[book].values()
+    )
+    return {"ahead": round(ahead, -3), "bundle": bundle, "books": found}
 
 
 def render(data_dir: Path = DATA_DIR) -> str:

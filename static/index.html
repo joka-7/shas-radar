@@ -425,15 +425,23 @@
         <h3 class="settings-section-title" data-i18n="offline.heading">שימוש בלי אינטרנט</h3>
         <p class="settings-hint" data-i18n="offline.explain">אפשר לשמור מסכתות בטלפון, כדי ללמוד גם בלי חיבור. שום דבר לא יורד עד שלוחצים על כפתור שמירה, וליד כל מסכת כתוב כמה מקום היא תופסת.</p>
         <div class="offline-part">
-          <strong class="offline-part-title" data-i18n="offline.tractates">מסכת מסוימת</strong>
-          <p class="offline-hint" data-i18n="offline.tractatesHint">פותחים ספר ולוחצים "שמירה" ליד מסכת. מסכת בבלי נשמרת עם רש״י ותוספות, ומשנה עם ברטנורא.</p>
-          <label class="offline-check"><input type="checkbox" id="offline-with-all"> <span data-i18n="offline.withAll">לכלול גם את כל הפירושים והתרגום לאנגלית</span></label>
-          <p class="offline-hint offline-sub" data-i18n="offline.withAllHint">הסימון לא מוריד כלום. הוא רק קובע מה יישמר כשלוחצים "שמירה" ליד מסכת, והגדלים ברשימה משתנים בהתאם.</p>
-          <details class="offline-books-box" data-book="bavli"><summary data-i18n="offline.book.bavli">תלמוד בבלי</summary><ul class="offline-books"></ul></details>
-          <details class="offline-books-box" data-book="mishnah"><summary data-i18n="offline.book.mishnah">משנה</summary><ul class="offline-books"></ul></details>
-          <details class="offline-books-box" data-book="yerushalmi"><summary data-i18n="offline.book.yerushalmi">תלמוד ירושלמי</summary><ul class="offline-books"></ul></details>
-          <details class="offline-books-box" data-book="tosefta"><summary data-i18n="offline.book.tosefta">תוספתא</summary><ul class="offline-books"></ul></details>
+          <strong class="offline-part-title" id="offline-bundle-title">משנה, ירושלמי ובבלי (בלי פירושים)</strong>
+          <p class="offline-hint" data-i18n="offline.bundleHint">כל המשנה עם ברטנורא, כל הירושלמי, וכל הבבלי בלי רש״י ותוספות, בלחיצה אחת. ההורדה לוקחת זמן (אלפי דפים), וצריך להשאיר את הדף פתוח עד שהיא נגמרת.</p>
+          <button type="button" class="copy" id="offline-bundle-save" data-i18n="offline.bundleSave">הורדת הכל</button>
         </div>
+        <div class="offline-part">
+          <strong class="offline-part-title" data-i18n="offline.tractates">מסכתות מסוימות</strong>
+          <p class="offline-hint" data-i18n="offline.tractatesHint">פותחים ספר, מסמנים מסכת אחת או כמה, ולוחצים על "הורדת הנבחרים". מסכת בבלי נשמרת עם רש״י ותוספות, ומשנה עם ברטנורא.</p>
+          <label class="offline-check"><input type="checkbox" id="offline-with-all"> <span data-i18n="offline.withAll">לכלול גם את כל הפירושים והתרגום לאנגלית</span></label>
+          <p class="offline-hint offline-sub" data-i18n="offline.withAllHint">הסימון לא מוריד כלום. הוא רק קובע מה יישמר כשמורידים מסכתות, והגדלים ברשימה משתנים בהתאם.</p>
+          <details class="offline-books-box" data-book="bavli"><summary data-i18n="offline.book.bavli">תלמוד בבלי</summary><label class="offline-check"><input type="checkbox" class="offline-select-group"> <span data-i18n="offline.selectGroup">בחירת כל המסכתות כאן</span></label><ul class="offline-books"></ul></details>
+          <details class="offline-books-box" data-book="mishnah"><summary data-i18n="offline.book.mishnah">משנה</summary><label class="offline-check"><input type="checkbox" class="offline-select-group"> <span data-i18n="offline.selectGroup">בחירת כל המסכתות כאן</span></label><ul class="offline-books"></ul></details>
+          <details class="offline-books-box" data-book="yerushalmi"><summary data-i18n="offline.book.yerushalmi">תלמוד ירושלמי</summary><label class="offline-check"><input type="checkbox" class="offline-select-group"> <span data-i18n="offline.selectGroup">בחירת כל המסכתות כאן</span></label><ul class="offline-books"></ul></details>
+          <details class="offline-books-box" data-book="tosefta"><summary data-i18n="offline.book.tosefta">תוספתא</summary><label class="offline-check"><input type="checkbox" class="offline-select-group"> <span data-i18n="offline.selectGroup">בחירת כל המסכתות כאן</span></label><ul class="offline-books"></ul></details>
+          <p class="offline-hint offline-selected" id="offline-selected" hidden></p>
+          <button type="button" class="copy" id="offline-save-selected" hidden></button>
+        </div>
+        <p class="offline-hint" id="offline-progress" aria-live="polite" hidden></p>
         <div class="offline-part">
           <label class="offline-check"><input type="checkbox" id="offline-keep-ahead"> <span id="offline-keep-ahead-label">להוריד לבד את הדפים של הימים הקרובים</span></label>
           <p class="offline-hint offline-sub" data-i18n="offline.keepAheadHint">כשזה מסומן, האתר מוריד את הדפים האלה בכל פתיחה, בלי ללחוץ על כלום.</p>

@@ -26,5 +26,17 @@ def test_every_tractate_the_settings_list_has_a_size(client, book):
     sizes = json.loads(build_offline_sizes.TARGET.read_text(encoding="utf-8"))["books"][book]
     listed = client.get("/api/tractates", params={"book": book}).json()["tractates"]
     assert {tractate["he"] for tractate in listed} <= set(sizes)
-    for default, everything in sizes.values():
-        assert 0 < default <= everything
+    for values in sizes.values():
+        assert 0 < values[0] <= values[1]
+        if book == "bavli":
+            assert 0 < values[2] <= values[0]
+
+
+def test_the_bundle_is_mishnah_yerushalmi_and_the_bavli_text():
+    sizes = json.loads(build_offline_sizes.TARGET.read_text(encoding="utf-8"))
+    books = sizes["books"]
+    expected = sum(values[2] for values in books["bavli"].values())
+    expected += sum(
+        values[0] for book in ("mishnah", "yerushalmi") for values in books[book].values()
+    )
+    assert sizes["bundle"] == expected

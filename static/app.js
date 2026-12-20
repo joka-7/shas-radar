@@ -7466,11 +7466,12 @@
     return pages;
   }
 
-  // The API paths a tractate needs to be read with no network.
+  // The API paths a tractate needs to be read with no network. `all` is true for every
+  // commentary and the English, "text" for the text alone, and otherwise the default commentaries.
   function offlinePaths(books, book, tractate, all) {
     var info = books.books.filter(function (b) { return b.id === book; })[0] || { commentaries: [] };
     var listed = (info.commentaries || []).map(function (c) { return c.id; });
-    var ids = all ? listed : listed.filter(function (id) { return (OFFLINE_DEFAULT_COMMENTARIES[book] || []).indexOf(id) !== -1; });
+    var ids = all === true ? listed : all === "text" ? [] : listed.filter(function (id) { return (OFFLINE_DEFAULT_COMMENTARIES[book] || []).indexOf(id) !== -1; });
     var paths = ["/api/books", "/api/tractates?book=" + encodeURIComponent(book)];
     if (book === READER_BOOK) {
       bavliPages(tractate.pageRange).forEach(function (page) {
@@ -7483,7 +7484,7 @@
           params.set("commentary", id);
           paths.push("/api/commentary?" + params);
         });
-        if (all) {
+        if (all === true) {
           paths.push("/api/daf/translation?" + new URLSearchParams({ tractate: tractate.he, daf: String(page.daf), amud: page.amud }));
         }
       });
@@ -7561,6 +7562,8 @@
   function renderOfflineSizes() {
     document.getElementById("offline-keep-ahead-label").textContent =
       withSize(t(locale, "offline.keepAhead"), offlineSizes && offlineSizes.ahead);
+    document.getElementById("offline-bundle-title").textContent =
+      withSize(t(locale, "offline.bundle"), offlineSizes && offlineSizes.bundle);
     renderReaderOffline();
   }
 
@@ -7586,43 +7589,120 @@
     });
   }
 
-  // One row a tractate: its name, its size once saved, and a button to save it or delete it.
+  // Tractates are chosen with a checkbox each (or a whole book at once) and saved together with
+  // one button, which shows how much the chosen ones take; nothing is saved before that tap.
+  var offlinePicker = window.OfflineStore && OfflineStore.selection({
+    summary: document.getElementById("offline-selected"),
+    button: document.getElementById("offline-save-selected"),
+    text: function (key, vars) { return t(locale, key, vars); },
+    format: function (bytes) { return aboutSize(bytes) || OfflineStore.formatMb(0); },
+  });
+  var offlineProgress = document.getElementById("offline-progress");
+  var offlineSaving = false; // one batch at a time
+
+  function offlineListed(book, tractate) {
+    return book === READER_BOOK ? Boolean(tractate.pageRange) : Boolean(tractate.chapters);
+  }
+
+  // One row a tractate: a checkbox and what saving it takes, or, once saved, its size and a delete.
   function renderOfflineBook(details) {
     var book = details.getAttribute("data-book");
     var list = details.querySelector("ul");
+    var groupBox = details.querySelector(".offline-select-group");
     Promise.all([offlineTractates(book), refreshOfflineUnits()]).then(function (loaded) {
       var units = loaded[1];
+      var unsaved = 0;
+      var chosen = 0;
       list.innerHTML = "";
       loaded[0].tractates.forEach(function (tractate) {
-        if (book === READER_BOOK ? !tractate.pageRange : !tractate.chapters) return;
+        if (!offlineListed(book, tractate)) return;
         var unit = offlineUnit(book, tractate.he);
         var saved = units[unit];
+        var name = tractateLabel(tractate);
         var row = el("li", "offline-book");
-        row.appendChild(el("span", "offline-book-name", tractateLabel(tractate)));
-        var state = el("span", "offline-book-state", saved ? OfflineStore.formatMb(saved.bytes) : aboutSize(offlineTractateSize(book, tractate.he, offlineWithAll.checked)));
-        row.appendChild(state);
-        var button = el("button", "copy", t(locale, saved ? "offline.delete" : "offline.save"));
-        button.type = "button";
-        button.disabled = Boolean(offlineBusy[unit]);
-        button.addEventListener("click", function () {
-          button.disabled = true;
-          if (saved) {
+        if (saved) {
+          offlinePicker.set(unit, false);
+          row.appendChild(el("span", "offline-book-name", name));
+          row.appendChild(el("span", "offline-book-state", OfflineStore.formatMb(saved.bytes)));
+          var button = el("button", "copy", t(locale, "offline.delete"));
+          button.type = "button";
+          button.disabled = offlineSaving;
+          button.addEventListener("click", function () {
+            button.disabled = true;
             offlineStore.remove(unit).then(function () { renderOfflineBook(details); renderOfflineUsed(); });
-            return;
-          }
-          saveOfflineTractate(book, tractate.he, offlineWithAll.checked, function (done, total) {
-            state.textContent = t(locale, "offline.saving", { done: done, total: total });
-          }).then(function () { renderOfflineBook(details); renderOfflineUsed(); }, function () {
-            state.textContent = t(locale, "offline.failed");
-            button.disabled = false;
           });
-        });
-        row.appendChild(button);
+          row.appendChild(button);
+        } else {
+          unsaved += 1;
+          var size = offlineTractateSize(book, tractate.he, offlineWithAll.checked);
+          var label = el("label", "offline-book-name");
+          var box = offlinePicker.checkbox(unit, name, size);
+          box.disabled = offlineSaving;
+          if (box.checked) chosen += 1;
+          label.appendChild(box);
+          label.appendChild(document.createTextNode(" " + name));
+          row.appendChild(label);
+          row.appendChild(el("span", "offline-book-state", aboutSize(size)));
+        }
         list.appendChild(row);
       });
+      if (groupBox) {
+        groupBox.checked = unsaved > 0 && chosen === unsaved;
+        groupBox.disabled = offlineSaving || !unsaved;
+      }
+      offlinePicker.render();
     }, function () {
       list.innerHTML = "";
       list.appendChild(el("li", "offline-book", t(locale, "offline.needNetwork")));
+    });
+  }
+
+  // Save these tractates (`{book, he, label, mode}`) one after another, with the progress shown.
+  function saveOfflineTractates(items) {
+    if (offlineSaving || !items.length) return Promise.resolve();
+    offlineSaving = true;
+    offlineProgress.hidden = false;
+    renderOpenOfflineBooks();
+    var queue = items.map(function (item) {
+      return {
+        id: offlineUnit(item.book, item.he),
+        label: item.label,
+        save: function (onProgress) { return saveOfflineTractate(item.book, item.he, item.mode, onProgress); },
+      };
+    });
+    return OfflineStore.saveEach(queue, function (i, count, item, done, total) {
+      offlineProgress.textContent = t(locale, "offline.savingEach", { name: item.label, n: i + 1, count: count })
+        + (total ? " " + Math.round((done / total) * 100) + "%" : "");
+    }).then(function (result) {
+      offlineSaving = false;
+      offlineProgress.textContent = result.failed
+        ? t(locale, "offline.savedSome", { saved: result.saved, count: queue.length })
+        : t(locale, "offline.savedEach", { count: result.saved });
+      offlinePicker.clear();
+      renderOpenOfflineBooks();
+      renderOfflineUsed();
+      refreshOfflineUnits();
+    });
+  }
+
+  // The ready bundle: every Mishnah tractate with Bartenura, the Yerushalmi, and the Bavli's text.
+  var OFFLINE_BUNDLE = [{ book: "mishnah", mode: false }, { book: "yerushalmi", mode: false }, { book: READER_BOOK, mode: "text" }];
+
+  function saveOfflineBundle() {
+    if (offlineSaving) return;
+    Promise.all(OFFLINE_BUNDLE.map(function (part) { return offlineTractates(part.book); }).concat([offlineStore.units()])).then(function (loaded) {
+      var units = loaded[loaded.length - 1];
+      var items = [];
+      OFFLINE_BUNDLE.forEach(function (part, i) {
+        loaded[i].tractates.forEach(function (tractate) {
+          if (!offlineListed(part.book, tractate) || units[offlineUnit(part.book, tractate.he)]) return;
+          items.push({ book: part.book, he: tractate.he, label: tractateLabel(tractate), mode: part.mode });
+        });
+      });
+      return saveOfflineTractates(items);
+    }, function () {
+      offlineProgress.hidden = false;
+      offlineProgress.textContent = t(locale, "offline.needNetwork");
     });
   }
 
@@ -7677,6 +7757,27 @@
     loadOfflineSizes().then(renderOfflineSizes, function () { /* sizes need the network: labels stay without them */ });
     refreshOfflineUnits();
     offlineWithAll.addEventListener("change", function () { renderOpenOfflineBooks(); renderReaderOffline(); });
+    offlineSection.querySelectorAll(".offline-select-group").forEach(function (groupBox) {
+      var details = groupBox.closest("details[data-book]");
+      var book = details.getAttribute("data-book");
+      groupBox.addEventListener("change", function () {
+        Promise.all([offlineTractates(book), offlineStore.units()]).then(function (loaded) {
+          loaded[0].tractates.forEach(function (tractate) {
+            var unit = offlineUnit(book, tractate.he);
+            if (!offlineListed(book, tractate) || loaded[1][unit]) return;
+            offlinePicker.set(unit, groupBox.checked, tractateLabel(tractate), offlineTractateSize(book, tractate.he, offlineWithAll.checked));
+          });
+          renderOfflineBook(details);
+        });
+      });
+    });
+    document.getElementById("offline-save-selected").addEventListener("click", function () {
+      saveOfflineTractates(offlinePicker.items().map(function (item) {
+        var cut = item.id.indexOf("|");
+        return { book: item.id.slice(0, cut), he: item.id.slice(cut + 1), label: item.label, mode: offlineWithAll.checked };
+      }));
+    });
+    document.getElementById("offline-bundle-save").addEventListener("click", saveOfflineBundle);
     window.addEventListener(LOCALE_CHANGED_EVENT, function () { renderOfflineSizes(); renderOpenOfflineBooks(); });
     offlineDeleteAll.addEventListener("click", function () {
       offlineStore.removeAll().then(function () {

@@ -253,8 +253,11 @@ section lists each book's tractates (Bavli, Mishnah, Yerushalmi, Tosefta), loade
 is opened. "Save" keeps every page of the tractate as the API answers it: a Bavli tractate with Rashi
 and Tosafot, a Mishnah tractate with Bartenura, and with a checkbox every commentary and the
 English. Each row shows what saving it takes before it is tapped, from `static/offline/sizes.json`
-(`python -m scripts.build_offline_sizes`; `tests/test_offline_sizes.py` checks it is current). The
-reader has a button, named with the tractate and its size, that saves the tractate it shows, and a second visit shows a bar once that points to the settings. Nothing is
+(`python -m scripts.build_offline_sizes`; `tests/test_offline_sizes.py` checks it is current). Tractates are
+ticked one by one or a whole book at once and saved with one "download the chosen" button that
+shows their total, and one more button saves the Mishnah with Bartenura, the Yerushalmi and the
+Bavli's text in a tap. The reader has a button, named with the tractate and its size, that saves
+the tractate it shows, and a second visit shows a bar once that points to the settings. Nothing is
 saved without a tap. `static/offline-store.js` (shared with helech-va-ruach and ot-va-ot) does the
 saving: six requests a second, a 404 skipped, a 429 or gateway error retried; the answers go into
 the `shas-radar-offline-v1` cache under the request with its query sorted, which the service worker
