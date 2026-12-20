@@ -1903,6 +1903,41 @@
   });
   syncThemeButtons();
 
+  // The reading text's size: small, normal (none stored) or large. Only the study text and the
+  // commentaries follow it (styles.css, --read-scale).
+  var TEXT_SIZE_KEY = "shas-radar:text-size";
+  var textSizeSwitch = document.getElementById("text-size-switch");
+
+  function storedTextSize() {
+    try {
+      var value = localStorage.getItem(TEXT_SIZE_KEY);
+      return value === "small" || value === "large" ? value : "";
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function applyTextSize(size) {
+    if (size) document.documentElement.setAttribute("data-text-size", size);
+    else document.documentElement.removeAttribute("data-text-size");
+    Array.prototype.forEach.call(textSizeSwitch.querySelectorAll(".lang-btn"), function (button) {
+      var isActive = button.dataset.size === size;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+  }
+
+  textSizeSwitch.addEventListener("click", function (event) {
+    var button = event.target.closest(".lang-btn");
+    if (!button) return;
+    try {
+      if (button.dataset.size) localStorage.setItem(TEXT_SIZE_KEY, button.dataset.size);
+      else localStorage.removeItem(TEXT_SIZE_KEY);
+    } catch (err) { /* not kept, still shown */ }
+    applyTextSize(button.dataset.size);
+  });
+  applyTextSize(storedTextSize());
+
   // --- Install (Add to Home Screen) ---------------------------------------
   //
   // Always shown as soon as the page isn't already running standalone,
