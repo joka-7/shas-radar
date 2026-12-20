@@ -1818,6 +1818,8 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 /* A tractate's row: its name on a line of its own, its parts under it, each box beside its name. */
 .offline-seders .offline-book { flex-wrap: wrap; }
 .offline-seders .offline-book-name { flex: 1 1 100%; font-weight: 600; }
+.offline-seders .offline-book-parts { flex: 1 1 100%; flex-direction: column; gap: .15rem; }
+.offline-seders .offline-part-choice { display: flex; justify-content: space-between; width: 100%; }
 .offline-hint { margin: .35rem 0; font-size: .85rem; color: var(--text-soft); }
 .offline-check { display: block; margin: .5rem 0 .2rem; font-size: .9rem; }
 .offline-sub { margin-inline-start: 1.6rem; }
