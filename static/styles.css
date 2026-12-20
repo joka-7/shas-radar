@@ -874,7 +874,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   min-height: 34px;
   font-size: 1rem;
   font-weight: 700;
-  color: var(--on-accent);
+  color: var(--seg-on-text);
   cursor: pointer;
 }
 
@@ -1839,7 +1839,7 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .offline-dialog::backdrop { background: rgba(0, 0, 0, .35); }
 .offline-dialog-title { margin: 0 0 .4rem; font-size: 1.05rem; }
 .offline-dialog .offline-books { max-height: 50vh; }
-.offline-dialog-close { margin-top: .6rem; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+.offline-dialog-close { margin-top: .6rem; background: var(--accent); color: var(--seg-on-text); border-color: var(--accent); font-weight: 700; }
 .offline-books { list-style: none; margin: 0; padding: 0 .35rem; max-height: 40vh; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; }
 .offline-book { display: flex; align-items: center; gap: .5rem; padding: .25rem 0; }
 .offline-book-name { flex: 1; }
@@ -1860,7 +1860,7 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .offline-primary[hidden], .offline-danger[hidden], .offline-used[hidden] { display: none; }
 .offline-danger { --offline-danger: #b3261e; }
 @media (prefers-color-scheme: dark) { .offline-danger { --offline-danger: #f2b8b5; } }
-.offline-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; margin-top: .4rem;
+.offline-primary { background: var(--accent); color: var(--seg-on-text); border-color: var(--accent); font-weight: 600; margin-top: .4rem;
   --offline-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14'/%3E%3C/svg%3E"); }
 .offline-danger { font-size: .8rem; padding: .25rem .7rem; color: var(--offline-danger); border-color: currentColor; background: transparent; margin-top: .3rem;
   --offline-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/%3E%3C/svg%3E"); }
