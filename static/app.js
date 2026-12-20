@@ -5510,6 +5510,7 @@
   }
 
   function renderReaderPage(data) {
+    renderReaderOffline();
     if (isMishnahData(data)) return renderMishnahPage(data);
     setPageMeta(dafPageMeta(data));
     readerPageEl.textContent = "";
@@ -7423,7 +7424,7 @@
 
   // --- Saving for use with no network: the settings and the reader ----------------
   var OFFLINE_OFFER_KEY = "shas-radar:offline-offer";
-  var OFFLINE_DEFAULT_COMMENTARIES = { bavli: 2, mishnah: 1 }; // the first ones /api/books lists: Rashi, Tosafot; Bartenura
+  var OFFLINE_DEFAULT_COMMENTARIES = { bavli: ["rashi", "tosafot"], mishnah: ["bartenura"] }; // saved unless "with everything"
   var offlineSection = document.getElementById("offline-section");
   var offlineBooksEl = document.getElementById("offline-books");
   var offlineWithAll = document.getElementById("offline-with-all");
@@ -7468,16 +7469,16 @@
   // The API paths a tractate needs to be read with no network.
   function offlinePaths(books, book, tractate, all) {
     var info = books.books.filter(function (b) { return b.id === book; })[0] || { commentaries: [] };
-    var ids = (info.commentaries || []).map(function (c) { return c.id; });
-    if (!all) ids = ids.slice(0, OFFLINE_DEFAULT_COMMENTARIES[book] || 0);
+    var listed = (info.commentaries || []).map(function (c) { return c.id; });
+    var ids = all ? listed : listed.filter(function (id) { return (OFFLINE_DEFAULT_COMMENTARIES[book] || []).indexOf(id) !== -1; });
     var paths = ["/api/books", "/api/tractates?book=" + encodeURIComponent(book)];
     if (book === READER_BOOK) {
       bavliPages(tractate.pageRange).forEach(function (page) {
         var base = { book: book, tractate: tractate.he, daf: String(page.daf), amud: page.amud };
         paths.push("/api/daf?" + new URLSearchParams(base));
-        ids.forEach(function (id, i) {
-          // The first is the page's default commentary, which the search's cards ask for with no id.
-          if (i === 0) paths.push("/api/commentary?" + new URLSearchParams(base));
+        ids.forEach(function (id) {
+          // The first listed is the page's default commentary, which the search's cards ask for with no id.
+          if (id === listed[0]) paths.push("/api/commentary?" + new URLSearchParams(base));
           var params = new URLSearchParams(base);
           params.set("commentary", id);
           paths.push("/api/commentary?" + params);
@@ -7519,6 +7520,64 @@
     return locale === "he" ? tractate.he : tractate.en || tractate.he;
   }
 
+  // How much each tractate takes (scripts/build_offline_sizes.py), shown before anything is tapped.
+  var OFFLINE_SIZES_FILE = "/offline/sizes.json";
+  var offlineSizes = null; // {ahead, books: {book: {tractate: [default, with everything]}}}, once loaded
+  var offlineSavedUnits = {}; // what the store last said is saved, for the reader's button
+
+  function loadOfflineSizes() {
+    if (offlineSizes) return Promise.resolve(offlineSizes);
+    return fetch(OFFLINE_SIZES_FILE).then(function (response) {
+      if (!response.ok) throw new Error("sizes " + response.status);
+      return response.json();
+    }).then(function (sizes) { offlineSizes = sizes; return sizes; });
+  }
+
+  function aboutSize(bytes) {
+    return bytes ? t(locale, "offline.about", { size: OfflineStore.formatMb(bytes) }) : "";
+  }
+
+  function withSize(text, bytes) {
+    return bytes ? text + " (" + aboutSize(bytes) + ")" : text;
+  }
+
+  function offlineTractateSize(book, tractateHe, all) {
+    var pair = offlineSizes && offlineSizes.books[book] && offlineSizes.books[book][tractateHe];
+    return pair ? pair[all ? 1 : 0] : 0;
+  }
+
+  // The reader's button names the tractate it shows and what saving it takes, or that it is saved.
+  function renderReaderOffline() {
+    var label = document.getElementById("reader-offline-label");
+    if (!label || !offlineWithAll || !readerData || !readerData.tractate) return;
+    var tractateHe = readerData.tractate.he;
+    var book = isMishnahData(readerData) ? chapterBookOf(tractateHe) : READER_BOOK;
+    var name = tractateLabel(readerData.tractate);
+    label.textContent = offlineSavedUnits[offlineUnit(book, tractateHe)]
+      ? t(locale, "offline.readerSavedLabel", { name: name })
+      : withSize(t(locale, "offline.readerSave", { name: name }), offlineTractateSize(book, tractateHe, offlineWithAll.checked));
+  }
+
+  function renderOfflineSizes() {
+    document.getElementById("offline-keep-ahead-label").textContent =
+      withSize(t(locale, "offline.keepAhead"), offlineSizes && offlineSizes.ahead);
+    renderReaderOffline();
+  }
+
+  function refreshOfflineUnits() {
+    return offlineStore.units().then(function (units) {
+      offlineSavedUnits = units;
+      renderReaderOffline();
+      return units;
+    });
+  }
+
+  function renderOpenOfflineBooks() {
+    offlineSection.querySelectorAll("details[data-book]").forEach(function (details) {
+      if (details.open) renderOfflineBook(details);
+    });
+  }
+
   function renderOfflineUsed() {
     offlineStore.used().then(function (bytes) {
       if (bytes === null) return;
@@ -7531,7 +7590,7 @@
   function renderOfflineBook(details) {
     var book = details.getAttribute("data-book");
     var list = details.querySelector("ul");
-    Promise.all([offlineTractates(book), offlineStore.units()]).then(function (loaded) {
+    Promise.all([offlineTractates(book), refreshOfflineUnits()]).then(function (loaded) {
       var units = loaded[1];
       list.innerHTML = "";
       loaded[0].tractates.forEach(function (tractate) {
@@ -7540,7 +7599,7 @@
         var saved = units[unit];
         var row = el("li", "offline-book");
         row.appendChild(el("span", "offline-book-name", tractateLabel(tractate)));
-        var state = el("span", "offline-book-state", saved ? OfflineStore.formatMb(saved.bytes) : "");
+        var state = el("span", "offline-book-state", saved ? OfflineStore.formatMb(saved.bytes) : aboutSize(offlineTractateSize(book, tractate.he, offlineWithAll.checked)));
         row.appendChild(state);
         var button = el("button", "copy", t(locale, saved ? "offline.delete" : "offline.save"));
         button.type = "button";
@@ -7584,7 +7643,7 @@
         toast(t(locale, "offline.readerSaved", { name: name }), 3500);
       }, function () {
         toast(t(locale, "offline.failed"), 3500);
-      }).then(function () { readerOfflineBtn.disabled = false; });
+      }).then(function () { readerOfflineBtn.disabled = false; refreshOfflineUnits(); });
     });
   }
 
@@ -7614,12 +7673,16 @@
       details.addEventListener("toggle", function () { if (details.open) renderOfflineBook(details); });
     });
     readerOfflineBtn.addEventListener("click", saveReaderTractate);
+    renderOfflineSizes();
+    loadOfflineSizes().then(renderOfflineSizes, function () { /* sizes need the network: labels stay without them */ });
+    refreshOfflineUnits();
+    offlineWithAll.addEventListener("change", function () { renderOpenOfflineBooks(); renderReaderOffline(); });
+    window.addEventListener(LOCALE_CHANGED_EVENT, function () { renderOfflineSizes(); renderOpenOfflineBooks(); });
     offlineDeleteAll.addEventListener("click", function () {
       offlineStore.removeAll().then(function () {
-        offlineSection.querySelectorAll("details[data-book]").forEach(function (details) {
-          if (details.open) renderOfflineBook(details);
-        });
+        renderOpenOfflineBooks();
         renderOfflineUsed();
+        refreshOfflineUnits();
       });
     });
     document.getElementById("offline-offer-open").addEventListener("click", function () {
@@ -7641,20 +7704,19 @@
 
   // Once the page has settled, keep the coming days' pages ready on the device.
   // The coming days are kept ready only when the visitor turns it on in the settings
-  // ("shas-radar:keep-ahead"), because it downloads without a tap each time the page opens.
-  var KEEP_AHEAD_KEY = "shas-radar:keep-ahead";
-  function keepAheadOn() {
-    try { return localStorage.getItem(KEEP_AHEAD_KEY) === "on"; } catch (err) { return false; }
-  }
-  var keepAheadToggle = document.getElementById("offline-keep-ahead");
-  if (keepAheadToggle) {
-    keepAheadToggle.checked = keepAheadOn();
-    keepAheadToggle.addEventListener("change", function () {
-      try { localStorage.setItem(KEEP_AHEAD_KEY, keepAheadToggle.checked ? "on" : "off"); } catch (err) { /* not kept */ }
-      if (keepAheadToggle.checked) keepAheadReady(0);
+  // ("shas-radar:keep-ahead"), because it downloads without a tap each time the page opens, and
+  // by default only on Wi-Fi ("shas-radar:keep-ahead-wifi"), where the browser can tell.
+  if (window.OfflineStore) {
+    var keepAheadSetting = OfflineStore.keepAheadSetting({
+      key: "shas-radar:keep-ahead",
+      toggle: document.getElementById("offline-keep-ahead"),
+      wifi: document.getElementById("offline-keep-ahead-wifi"),
+      note: document.getElementById("offline-wifi-note"),
+      text: function (key) { return t(locale, key); },
+      run: function () { keepAheadReady(0); },
     });
+    window.addEventListener(LOCALE_CHANGED_EVENT, keepAheadSetting.sync);
   }
-  if (keepAheadOn()) setTimeout(function () { keepAheadReady(0); }, 3000);
 
   var initialPosition = readerPositionFromAddress();
   var initial = fromHash();

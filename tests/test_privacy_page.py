@@ -27,6 +27,7 @@ RETURN = "אז קבענו"
 # page still says what stays on the device.
 COVERED_BY = {
     "shas-radar:keep-ahead": SETTINGS,
+    "shas-radar:keep-ahead-wifi": SETTINGS,
     "shas-radar:locale": SETTINGS,
     "shas-radar:book": SETTINGS,
     "shas-radar:search-lang": SETTINGS,

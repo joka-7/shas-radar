@@ -82,6 +82,7 @@ shas-radar/
 │   ├── build_hebcal_calendars.mjs
 │   ├── build_mishnah_commentaries.py  # Build the commentaries the reader shows under each mishna but never searches.
 │   ├── build_mishnayomi.mjs
+│   ├── build_offline_sizes.py         # Write ``static/offline/sizes.json``: how much saving each tractate takes.
 │   ├── build_pages.py                 # Write the pages the page keeps ready, as files served with it, so they need no server.
 │   ├── build_sitemap.py               # Write ``static/sitemap.xml``: the home page, the Daf Yomi calendar and every page of the Bavli.
 │   ├── build_yerushalmi_yomi.py       # Write ``data/yerushalmi-yomi.json``: the daf of the Yerushalmi Yomi cycle for every day.
@@ -107,6 +108,8 @@ shas-radar/
 │   │   ├── apple-touch-icon.png
 │   │   ├── icon-192.png
 │   │   └── icon-512.png
+│   ├── offline/
+│   │   └── sizes.json
 │   ├── pages/
 │   │   ├── Arakhin.json
 │   │   ├── Berakhot.json
@@ -194,6 +197,7 @@ shas-radar/
 │   ├── test_memory_guard.py           # Tests for app/memory_guard.py: the RSS watchdog that evicts before a load.
 │   ├── test_mishnah_commentary.py     # Tests for app/mishnah_commentary.py and /api/mishnah-commentary, on the real archives.
 │   ├── test_mishnayomi.py             # Tests for app/mishnayomi.py and /api/mishnayomi: the Mishna Yomi calendar.
+│   ├── test_offline_sizes.py          # The sizes the settings show before a tractate is saved (scripts/build_offline_sizes.py).
 │   ├── test_operator_token.py         # Tests for app/operator_token.py.
 │   ├── test_pages.py                  # Tests for the addresses of the reader's pages (app/main.py serves the app at them).
 │   ├── test_privacy_page.py           # Tests for static/privacy.html: it names every kind of data the app keeps in the browser.
