@@ -325,6 +325,7 @@ the allowlist stay a plain list rather than a stricter per-request check.
 | `POST /api/analyze/prompt` | `AnalyzeBody` (`groups`, `locale`, `history`; unknown fields → 422) | `{system, messages}` — no model call; the browser sends it with the visitor's own key |
 | `POST /api/chat/prompt` | `ChatBody` (`history` of 1–20 turns, `page` `{citation, text}` or none, `selection`, `locale`; unknown fields → 422) | `{system, messages}` — the open page and selection as background, `SEARCH:` lines for suggested searches; no model call |
 | `POST /api/feedback` | `{kind: bug\|idea\|question, message (5–2000 chars), contact?, website?}` (unknown fields → 422); files a GitHub issue through `app/feedback.py` and answers 201 `{ok}`; 501 `feedback_unavailable` with no token, 500 `feedback_failed`, 429 after 3 reports in a row (one a minute after); a filled `website` (the hidden field) is answered 201 and dropped |
+| `POST /api/client-error` | `{kind: error\|rejection, message (≤2000 chars), source?, line?, column?, page?}` (unknown kind → 422); sent by `static/telemetry.js` for an uncaught browser error; writes one `client error (...)` warning to the log through `app/client_errors.py` (message cut to 300 chars, no query or hash) and answers 204; 429 past 10 reports at once from one visitor (5 a minute after), or 120 from all visitors together (60 a minute after) |
 | `GET /` + `/static/*` | — | The frontend, same origin |
 
 ### Error contract
