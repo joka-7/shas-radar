@@ -20,7 +20,10 @@
  * The API is deliberately excluded: a search result is not the app, and a stale
  * one would be worse than an honest error.
  */
-var CACHE = "shas-radar-shell-v2";
+var CACHE = "shas-radar-shell-v3";
+// The tractates the visitor chose to save (static/offline-store.js): kept by the page, never
+// cleared here.
+var OFFLINE_CACHE = "shas-radar-offline-v1";
 
 // Enough to render the page and have it ask for data. The font files and icons are
 // not listed -- they get cached opportunistically below if and when they are used.
@@ -29,6 +32,7 @@ var SHELL = [
   "/index.html",
   "/config.js",
   "/router.js",
+  "/offline-store.js",
   "/i18n.js",
   "/drive-sync.js",
   "/app.js",
@@ -59,7 +63,7 @@ self.addEventListener("activate", function (event) {
       .keys()
       .then(function (keys) {
         return Promise.all(
-          keys.map(function (key) { return key === CACHE ? null : caches.delete(key); })
+          keys.map(function (key) { return key === CACHE || key === OFFLINE_CACHE ? null : caches.delete(key); })
         );
       })
       .then(function () { return self.clients.claim(); })

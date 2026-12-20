@@ -26,12 +26,15 @@ RETURN = "אז קבענו"
 # test_every_stored_name_is_covered until it is added here: the moment to check that the privacy
 # page still says what stays on the device.
 COVERED_BY = {
+    "shas-radar:keep-ahead": SETTINGS,
+    "shas-radar:keep-ahead-wifi": SETTINGS,
     "shas-radar:locale": SETTINGS,
     "shas-radar:book": SETTINGS,
     "shas-radar:search-lang": SETTINGS,
     "shas-radar:text-lang": SETTINGS,
     "shas-radar:show-numbers": SETTINGS,
     "shas-radar:theme": SETTINGS,
+    "shas-radar:text-size": SETTINGS,
     "shas-radar:reader-commentaries": SETTINGS,
     "shas-radar:mishnah-commentaries": SETTINGS,
     "shas-radar:reader-rashi": SETTINGS,
@@ -56,6 +59,7 @@ COVERED_BY = {
     "shas-radar:tour-seen": MARKS,
     "shas-radar:reminder-time": MARKS,
     "shas-radar:installed": MARKS,
+    "shas-radar:offline-offer": MARKS,
     "shas-radar:storage-persist-asked": MARKS,
     "shas-radar:locale-changed": MARKS,
     "shas-radar:recent-limit": MARKS,
@@ -67,7 +71,8 @@ COVERED_BY = {
     "shas-radar:perekyomi-months": OFFLINE,
     "shas-radar:avot-months": OFFLINE,
     "shas-radar": SAVED,
-    "shas-radar-shell-v2": OFFLINE,
+    "shas-radar-shell-v3": OFFLINE,
+    "shas-radar-offline-v1": OFFLINE,
     "kavanu-return": RETURN,
 }
 

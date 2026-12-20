@@ -248,6 +248,22 @@ month names come from the browser's own calendar data, so they need no server.
   `calendar-amudyomi.json`, `calendar-perekyomi.json` and `calendar-avot.json`; they are not in the service worker's install
   list, so they are kept for offline use once they have been opened.
 
+**Saved for use with no network, on the visitor's tap.** The settings' "שימוש בלי אינטרנט"
+section lists each kind of content on a row of its own, with its size before it is tapped
+(`static/offline/sizes.json`, from `python -m scripts.build_offline_sizes`;
+`tests/test_offline_sizes.py` checks it is current): the Mishnah, Bartenura, the Rambam, Tosafot Yom
+Tov, the Yerushalmi and the Tosefta whole, and the Bavli's Gemara, Rashi, Tosafot, Steinsaltz and
+English for the whole Shas or by seder and tractate. The ones ticked are saved by one button, as
+the API answers each page or chapter; switches that only change behaviour sit apart under
+"download settings". The reader's "save on this device" opens the same rows for the tractate it
+shows, and the first visit shows a bar once that points to the settings. Nothing is
+saved without a tap. `static/offline-store.js` (shared with helech-va-ruach and ot-va-ot) does the
+saving: six requests a second, a 404 skipped, a 429 or gateway error retried; the answers go into
+the `shas-radar-offline-v1` cache under the request with its query sorted, which the service worker
+never clears, and the browser is asked to keep it. When the API can't be reached, `apiFetch`
+answers from there. Each row shows its size once saved, with a delete; the section shows what the
+site uses on the device and a delete-all.
+
 **Shipped with the page.** Both calendars' months for 2021 to 2031 are files served with the page,
 `static/calendar-bavli.json`, `static/calendar-mishnah.json` and `static/calendar-yerushalmi.json` (and the three above), each
 mapping `YYYY-MM` to exactly what the API answers for it, so the calendar paints on a first visit
@@ -255,7 +271,7 @@ while the server is asleep or unreachable. Only a month outside them asks `/api/
 `/api/mishnayomi`, and those answers are kept in `localStorage` as before. Rebuild them with
 `python -m scripts.build_calendar` (`tests/test_build_calendar.py` checks they equal the API).
 
-**Ready on the device.** Three seconds after the page loads, the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it) The pages themselves are also files served with the page, `static/pages/` (`index.json` and 13 bundles, about 8 MB, 2.5 MB gzipped), each page the same as `/api/mishnah` or `/api/daf` answers: every chapter of the Mishnah, one bundle a seder, and the dafim the Daf Yomi cycle reaches in the 240 days after the build, one bundle a tractate. The run reads them first and asks the API only for a page they lack, so after one visit the coming days are on the device even if the server never wakes. The Bavli is too big to ship whole, so build again to move the window on: `python -m scripts.build_pages` (`tests/test_build_pages.py` checks the files equal the API). If the server is still waking and the requests fail, the run is tried again after 15 s, 30 s, 1 min, 1 min, 2 min and 2 min while the page stays open.. A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse.
+**Ready on the device.** When the visitor turns on "להוריד לבד את הדפים של הימים הקרובים" in the settings (`shas-radar:keep-ahead`, off by default; with "רק כשיש Wi-Fi", `shas-radar:keep-ahead-wifi`, on by default, it runs only where the browser reports Wi-Fi or ethernet, which only Chrome on Android does, so on an iPhone it does not run until that box is cleared), three seconds after the page loads the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it) The pages themselves are also files served with the page, `static/pages/` (`index.json` and 13 bundles, about 8 MB, 2.5 MB gzipped), each page the same as `/api/mishnah` or `/api/daf` answers: every chapter of the Mishnah, one bundle a seder, and the dafim the Daf Yomi cycle reaches in the 240 days after the build, one bundle a tractate. The run reads them first and asks the API only for a page they lack, so after one visit the coming days are on the device even if the server never wakes. The Bavli is too big to ship whole, so build again to move the window on: `python -m scripts.build_pages` (`tests/test_build_pages.py` checks the files equal the API). If the server is still waking and the requests fail, the run is tried again after 15 s, 30 s, 1 min, 1 min, 2 min and 2 min while the page stays open.. A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse.
 
 Tapping a day selects it (today is selected at first) and a bar above the grid says what it asks for, with two
 buttons: **open in the reader**, and **I finished learning**, which puts a ✓ on the day (kept per cycle in
