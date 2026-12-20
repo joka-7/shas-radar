@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""Write ``static/offline/sizes.json``: how much saving each tractate takes.
+"""Write ``static/offline/sizes.json``: how much each thing the settings offer to save weighs.
 
-The settings show a size beside every choice before the visitor taps, so the page needs them
-without asking the server. They are measured from the data files the API answers from, as the
-UTF-8 size of the text (close to what the saved answers take), and rounded to the kilobyte:
+The settings and the reader show a size beside every choice before the visitor taps, so the page
+needs them without asking the server. They are measured from the data files the API answers from,
+as the UTF-8 size of the text (close to what the saved answers take), rounded to the kilobyte:
 
-    {"ahead": bytes, "bundle": bytes,
-     "books": {"bavli": {"<tractate>": [default, with everything, text only]}, ...}}
+    {"ahead": bytes,
+     "parts": {"<part>": {"book": "<book id>", "bytes": total, "tractates": {"<he>": bytes}}},
+     "seders": [["<seder>", ["<Bavli tractate>", ...]], ...]}
 
-A Bavli tractate by default is its pages, Rashi (twice: the search's cards ask for it with no
-commentary named) and Tosafot; with everything it adds Steinsaltz and the English translation.
-A Mishnah tractate is its text and Bartenura, then the Rambam and Tosafot Yom Tov. The
-Yerushalmi and the Tosefta are their text either way. ``bundle`` is the settings' one-tap
-choice: every Mishnah tractate with Bartenura, the Yerushalmi, and the Bavli's text only.
-``ahead`` is the most the coming days download when kept ready: the largest page bundle in
-``static/pages/`` (the run reads those first) and ``AHEAD_PAGES`` average Bavli pages.
+A part is one kind of content, saved whole or for one tractate: "mishnah", "yerushalmi" and
+"tosefta" are those books' text; "bartenura", "rambam" and "tosafot-yom-tov" the Mishnah's
+commentaries; "bavli-text" the Bavli's pages, and "bavli-rashi", "bavli-tosafot",
+"bavli-steinsaltz" and "bavli-english" what goes beside them. ``seders`` groups the Bavli's
+tractates for the settings. ``ahead`` is the most the coming days download when kept ready: the
+largest page bundle in ``static/pages/`` (the run reads those first) and ``AHEAD_PAGES`` average
+Bavli pages.
 
     python -m scripts.build_offline_sizes
 """
@@ -59,47 +60,49 @@ def _tractates(name: str, data_dir: Path) -> list[dict[str, Any]]:
         return json.load(handle)["tractates"]
 
 
+def _part(book: str, tractates: dict[str, int]) -> dict[str, Any]:
+    kept = {name: round(size, -3) for name, size in tractates.items() if size}
+    return {"book": book, "bytes": sum(kept.values()), "tractates": kept}
+
+
+def _title(tractate: dict[str, Any]) -> str:
+    return tractate.get("sefariaTitle") or tractate["en"]
+
+
 def sizes(data_dir: Path = DATA_DIR, bundles: Path = PAGE_BUNDLES) -> dict[str, Any]:
     """The sizes, from the datasets and commentary archives in ``data_dir``."""
-    rashi = _members("rashi", data_dir)
-    tosafot = _members("tosafot", data_dir)
-    steinsaltz = _members("steinsaltz", data_dir)
+    loaded = {book: _tractates(dataset, data_dir) for book, dataset in BOOKS.items()}
+    parts: dict[str, Any] = {}
+    for book in ("mishnah", "yerushalmi", "tosefta"):
+        parts[book] = _part(book, {t["he"]: _text_size(t["sections"]) for t in loaded[book]})
+    for commentary in ("bartenura", "rambam", "tosafot-yom-tov"):
+        members = _members(commentary, data_dir)
+        parts[commentary] = _part(
+            "mishnah", {t["he"]: members.get(f"{_title(t)}.json", 0) for t in loaded["mishnah"]}
+        )
+    bavli = loaded["bavli"]
+    parts["bavli-text"] = _part("bavli", {t["he"]: _text_size(t["sections"]) for t in bavli})
+    for name, prefix in (
+        ("rashi", "Rashi on "),
+        ("tosafot", "Tosafot on "),
+        ("steinsaltz", "Steinsaltz on "),
+    ):
+        members = _members(name, data_dir)
+        parts[f"bavli-{name}"] = _part(
+            "bavli", {t["he"]: members.get(f"{prefix}{_title(t)}.json", 0) for t in bavli}
+        )
     english = _by_folder(_members("gemara-en", data_dir))
-    mishnah_extra = [_members(name, data_dir) for name in ("rambam", "tosafot-yom-tov")]
-    bartenura = _members("bartenura", data_dir)
-    found: dict[str, dict[str, list[int]]] = {}
-    pages = 0
-    page_bytes = 0
-    for book, dataset in BOOKS.items():
-        found[book] = {}
-        for tractate in _tractates(dataset, data_dir):
-            text = _text_size(tractate["sections"])
-            title = tractate.get("sefariaTitle") or tractate["en"]
-            if book == "bavli":
-                pages += len(tractate["sections"])
-                page_bytes += text
-                commentary = f"{title}.json"
-                base = text + 2 * rashi.get(f"Rashi on {commentary}", 0)
-                base += tosafot.get(f"Tosafot on {commentary}", 0)
-                more = steinsaltz.get(f"Steinsaltz on {commentary}", 0) + english.get(title, 0)
-            elif book == "mishnah":
-                member = f"{title}.json"
-                base = text + bartenura.get(member, 0)
-                more = sum(extra.get(member, 0) for extra in mishnah_extra)
-            else:
-                base, more = text, 0
-            sizes_of = [round(base, -3), round(base + more, -3)]
-            if book == "bavli":
-                sizes_of.append(round(text, -3))
-            found[book][tractate["he"]] = sizes_of
+    parts["bavli-english"] = _part("bavli", {t["he"]: english.get(_title(t), 0) for t in bavli})
+    seders: list[list[Any]] = []
+    for tractate in bavli:
+        seder = tractate.get("sederHe") or tractate.get("seder") or ""
+        if not seders or seders[-1][0] != seder:
+            seders.append([seder, []])
+        seders[-1][1].append(tractate["he"])
+    pages = sum(len(t["sections"]) for t in bavli)
     largest_bundle = max((path.stat().st_size for path in bundles.glob("*.json")), default=0)
-    ahead = largest_bundle + page_bytes * AHEAD_PAGES // pages
-    bundle = sum(
-        values[2] if book == "bavli" else values[0]
-        for book in ("bavli", "mishnah", "yerushalmi")
-        for values in found[book].values()
-    )
-    return {"ahead": round(ahead, -3), "bundle": bundle, "books": found}
+    ahead = largest_bundle + parts["bavli-text"]["bytes"] * AHEAD_PAGES // pages
+    return {"ahead": round(ahead, -3), "parts": parts, "seders": seders}
 
 
 def render(data_dir: Path = DATA_DIR) -> str:

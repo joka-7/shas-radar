@@ -5510,7 +5510,6 @@
   }
 
   function renderReaderPage(data) {
-    renderReaderOffline();
     if (isMishnahData(data)) return renderMishnahPage(data);
     setPageMeta(dafPageMeta(data));
     readerPageEl.textContent = "";
@@ -7423,19 +7422,26 @@
   var disarmHealthWaking = armWaking();
 
   // --- Saving for use with no network: the settings and the reader ----------------
+  // Nothing is saved without the visitor's tap. The settings list each kind of content on a row of
+  // its own, with its size: the Mishnah, each of its commentaries, the Yerushalmi and the Tosefta
+  // whole, and the Bavli's text, Rashi, Tosafot, Steinsaltz and English for the whole Shas or by
+  // seder and tractate. The ones ticked are saved by one button. The reader's "save on this
+  // device" opens the same rows for the tractate it shows. A second visit points to the settings once.
   var OFFLINE_OFFER_KEY = "shas-radar:offline-offer";
-  var OFFLINE_DEFAULT_COMMENTARIES = { bavli: ["rashi", "tosafot"], mishnah: ["bartenura"] }; // saved unless "with everything"
+  var OFFLINE_SIZES_FILE = "/offline/sizes.json";
+  var OFFLINE_WHOLE_PARTS = ["mishnah", "bartenura", "rambam", "tosafot-yom-tov", "yerushalmi", "tosefta"];
+  var OFFLINE_BAVLI_PARTS = ["bavli-text", "bavli-rashi", "bavli-tosafot", "bavli-steinsaltz", "bavli-english"];
   var offlineSection = document.getElementById("offline-section");
-  var offlineBooksEl = document.getElementById("offline-books");
-  var offlineWithAll = document.getElementById("offline-with-all");
   var offlineUsed = document.getElementById("offline-used");
   var offlineDeleteAll = document.getElementById("offline-delete-all");
   var offlineOffer = document.getElementById("offline-offer");
+  var offlineProgress = document.getElementById("offline-progress");
+  var offlineDialog = document.getElementById("offline-dialog");
+  var offlineDialogProgress = document.getElementById("offline-dialog-progress");
   var readerOfflineBtn = document.getElementById("reader-offline");
-  var offlineBusy = {}; // unit -> true while it is being saved
   var offlineLists = {}; // book id -> GET /api/tractates, once loaded
-
-  function offlineUnit(book, tractateHe) { return book + "|" + tractateHe; }
+  var offlineSizes = null; // static/offline/sizes.json (scripts/build_offline_sizes.py), once loaded
+  var offlineDialogTractate = null; // {book, he, label} while the reader's window is open
 
   function offlineTractates(book) {
     if (offlineLists[book]) return Promise.resolve(offlineLists[book]);
@@ -7445,11 +7451,42 @@
     }).then(function (list) { offlineLists[book] = list; return list; });
   }
 
-  function offlineBooks() {
-    return networkFetch("/api/books", {}).then(function (response) {
-      if (!response.ok) throw new Error("books " + response.status);
+  function loadOfflineSizes() {
+    if (offlineSizes) return Promise.resolve(offlineSizes);
+    return fetch(OFFLINE_SIZES_FILE).then(function (response) {
+      if (!response.ok) throw new Error("sizes " + response.status);
       return response.json();
-    });
+    }).then(function (sizes) { offlineSizes = sizes; return sizes; });
+  }
+
+  function aboutSize(bytes) {
+    return bytes ? t(locale, "offline.about", { size: OfflineStore.formatMb(bytes) }) : "";
+  }
+
+  function tractateLabel(tractate) {
+    return locale === "he" ? tractate.he : tractate.en || tractate.he;
+  }
+
+  function offlinePartName(part) { return t(locale, "offline.part." + part); }
+
+  function offlinePartBook(part) {
+    if (offlineSizes && offlineSizes.parts[part]) return offlineSizes.parts[part].book;
+    return part.indexOf("bavli-") === 0 ? READER_BOOK : part === "yerushalmi" || part === "tosefta" ? part : "mishnah";
+  }
+
+  // What a part takes: whole, or for one tractate.
+  function offlinePartSize(part, tractateHe) {
+    var sized = offlineSizes && offlineSizes.parts[part];
+    if (!sized) return 0;
+    return tractateHe ? sized.tractates[tractateHe] || 0 : sized.bytes;
+  }
+
+  // A saved part is a unit: "part:<part>" whole, "<part>|<tractate>" for one tractate.
+  function offlineUnit(part, tractateHe) { return tractateHe ? part + "|" + tractateHe : "part:" + part; }
+
+  function offlinePartFromId(id) {
+    var cut = id.indexOf("|");
+    return cut === -1 ? { part: id.replace(/^part:/, ""), tractate: null } : { part: id.slice(0, cut), tractate: id.slice(cut + 1) };
   }
 
   // Every page of a Bavli tractate, from its first to its last, both sides.
@@ -7466,119 +7503,46 @@
     return pages;
   }
 
-  // The API paths a tractate needs to be read with no network. `all` is true for every
-  // commentary and the English, "text" for the text alone, and otherwise the default commentaries.
-  function offlinePaths(books, book, tractate, all) {
-    var info = books.books.filter(function (b) { return b.id === book; })[0] || { commentaries: [] };
-    var listed = (info.commentaries || []).map(function (c) { return c.id; });
-    var ids = all === true ? listed : all === "text" ? [] : listed.filter(function (id) { return (OFFLINE_DEFAULT_COMMENTARIES[book] || []).indexOf(id) !== -1; });
-    var paths = ["/api/books", "/api/tractates?book=" + encodeURIComponent(book)];
-    if (book === READER_BOOK) {
+  // The API answers a part needs for one tractate: one a page in the Bavli, one a chapter elsewhere.
+  function offlinePartPaths(part, tractate) {
+    var paths = [];
+    if (part.indexOf("bavli-") === 0) {
+      var kind = part.slice("bavli-".length);
       bavliPages(tractate.pageRange).forEach(function (page) {
-        var base = { book: book, tractate: tractate.he, daf: String(page.daf), amud: page.amud };
-        paths.push("/api/daf?" + new URLSearchParams(base));
-        ids.forEach(function (id) {
-          // The first listed is the page's default commentary, which the search's cards ask for with no id.
-          if (id === listed[0]) paths.push("/api/commentary?" + new URLSearchParams(base));
-          var params = new URLSearchParams(base);
-          params.set("commentary", id);
-          paths.push("/api/commentary?" + params);
-        });
-        if (all === true) {
-          paths.push("/api/daf/translation?" + new URLSearchParams({ tractate: tractate.he, daf: String(page.daf), amud: page.amud }));
-        }
+        var base = { book: READER_BOOK, tractate: tractate.he, daf: String(page.daf), amud: page.amud };
+        if (kind === "text") paths.push("/api/daf?" + new URLSearchParams(base));
+        else if (kind === "english") paths.push("/api/daf/translation?" + new URLSearchParams({ tractate: tractate.he, daf: String(page.daf), amud: page.amud }));
+        else paths.push("/api/commentary?" + new URLSearchParams(Object.assign(base, { commentary: kind })));
       });
-    } else {
-      for (var chapter = 1; chapter <= (tractate.chapters || 0); chapter++) {
-        paths.push("/api/mishnah?" + new URLSearchParams({ book: book, tractate: tractate.he, chapter: String(chapter) }));
-        if (book === "mishnah") {
-          ids.forEach(function (id) {
-            paths.push("/api/mishnah-commentary?" + new URLSearchParams({ tractate: tractate.he, chapter: String(chapter), commentary: id }));
-          });
-        }
+      return paths;
+    }
+    for (var chapter = 1; chapter <= (tractate.chapters || 0); chapter++) {
+      if (part === "mishnah" || part === "yerushalmi" || part === "tosefta") {
+        paths.push("/api/mishnah?" + new URLSearchParams({ book: part, tractate: tractate.he, chapter: String(chapter) }));
+      } else {
+        paths.push("/api/mishnah-commentary?" + new URLSearchParams({ tractate: tractate.he, chapter: String(chapter), commentary: part }));
       }
     }
-    return paths.filter(function (path, i) { return paths.indexOf(path) === i; });
+    return paths;
   }
 
-  function saveOfflineTractate(book, tractateHe, all, onProgress) {
-    var unit = offlineUnit(book, tractateHe);
-    offlineBusy[unit] = true;
-    return Promise.all([offlineBooks(), offlineTractates(book)]).then(function (loaded) {
-      var tractate = loaded[1].tractates.filter(function (t) { return t.he === tractateHe; })[0];
-      if (!tractate) throw new Error("no tractate " + tractateHe);
-      return offlineStore.save(unit, offlinePaths(loaded[0], book, tractate, all), { onProgress: onProgress });
-    }).then(function (entry) {
-      delete offlineBusy[unit];
-      return entry;
-    }, function (error) {
-      delete offlineBusy[unit];
-      throw error;
+  // Save one choice: a part for one tractate, or for every tractate it covers.
+  function saveOfflinePart(id, onProgress) {
+    var choice = offlinePartFromId(id);
+    var book = offlinePartBook(choice.part);
+    return Promise.all([offlineTractates(book), loadOfflineSizes().catch(function () { return null; })]).then(function (loaded) {
+      var covered = loaded[1] && loaded[1].parts[choice.part] ? loaded[1].parts[choice.part].tractates : null;
+      var paths = ["/api/books", "/api/tractates?book=" + encodeURIComponent(book)];
+      loaded[0].tractates.forEach(function (tractate) {
+        if (choice.tractate ? tractate.he !== choice.tractate : covered && !covered[tractate.he]) return;
+        paths = paths.concat(offlinePartPaths(choice.part, tractate));
+      });
+      return offlineStore.save(offlineUnit(choice.part, choice.tractate), paths, { onProgress: onProgress });
     });
   }
 
-  function tractateLabel(tractate) {
-    return locale === "he" ? tractate.he : tractate.en || tractate.he;
-  }
-
-  // How much each tractate takes (scripts/build_offline_sizes.py), shown before anything is tapped.
-  var OFFLINE_SIZES_FILE = "/offline/sizes.json";
-  var offlineSizes = null; // {ahead, books: {book: {tractate: [default, with everything]}}}, once loaded
-  var offlineSavedUnits = {}; // what the store last said is saved, for the reader's button
-
-  function loadOfflineSizes() {
-    if (offlineSizes) return Promise.resolve(offlineSizes);
-    return fetch(OFFLINE_SIZES_FILE).then(function (response) {
-      if (!response.ok) throw new Error("sizes " + response.status);
-      return response.json();
-    }).then(function (sizes) { offlineSizes = sizes; return sizes; });
-  }
-
-  function aboutSize(bytes) {
-    return bytes ? t(locale, "offline.about", { size: OfflineStore.formatMb(bytes) }) : "";
-  }
-
-  function withSize(text, bytes) {
-    return bytes ? text + " (" + aboutSize(bytes) + ")" : text;
-  }
-
-  function offlineTractateSize(book, tractateHe, all) {
-    var pair = offlineSizes && offlineSizes.books[book] && offlineSizes.books[book][tractateHe];
-    return pair ? pair[all ? 1 : 0] : 0;
-  }
-
-  // The reader's button names the tractate it shows and what saving it takes, or that it is saved.
-  function renderReaderOffline() {
-    var label = document.getElementById("reader-offline-label");
-    if (!label || !offlineWithAll || !readerData || !readerData.tractate) return;
-    var tractateHe = readerData.tractate.he;
-    var book = isMishnahData(readerData) ? chapterBookOf(tractateHe) : READER_BOOK;
-    var name = tractateLabel(readerData.tractate);
-    label.textContent = (offlineSavedUnits || {})[offlineUnit(book, tractateHe)]
-      ? t(locale, "offline.readerSavedLabel", { name: name })
-      : withSize(t(locale, "offline.readerSave", { name: name }), offlineTractateSize(book, tractateHe, offlineWithAll.checked));
-  }
-
-  function renderOfflineSizes() {
-    document.getElementById("offline-keep-ahead-label").textContent =
-      withSize(t(locale, "offline.keepAhead"), offlineSizes && offlineSizes.ahead);
-    document.getElementById("offline-bundle-title").textContent =
-      withSize(t(locale, "offline.bundle"), offlineSizes && offlineSizes.bundle);
-    renderReaderOffline();
-  }
-
-  function refreshOfflineUnits() {
-    return offlineStore.units().then(function (units) {
-      offlineSavedUnits = units;
-      renderReaderOffline();
-      return units;
-    });
-  }
-
-  function renderOpenOfflineBooks() {
-    offlineSection.querySelectorAll("details[data-book]").forEach(function (details) {
-      if (details.open) renderOfflineBook(details);
-    });
+  function deleteOfflinePart(id) {
+    return offlineStore.remove(id).then(refreshOfflineSettings);
   }
 
   function renderOfflineUsed() {
@@ -7589,142 +7553,134 @@
     });
   }
 
-  // Tractates are chosen with a checkbox each (or a whole book at once) and saved together with
-  // one button, which shows how much the chosen ones take; nothing is saved before that tap.
-  var offlinePicker = window.OfflineStore && OfflineStore.selection({
-    summary: document.getElementById("offline-selected"),
-    button: document.getElementById("offline-save-selected"),
-    text: function (key, vars) { return t(locale, key, vars); },
-    format: function (bytes) { return aboutSize(bytes) || OfflineStore.formatMb(0); },
-  });
-  var offlineProgress = document.getElementById("offline-progress");
-  var offlineSaving = false; // one batch at a time
-
-  function offlineListed(book, tractate) {
-    return book === READER_BOOK ? Boolean(tractate.pageRange) : Boolean(tractate.chapters);
-  }
-
-  // One row a tractate: a checkbox and what saving it takes, or, once saved, its size and a delete.
-  function renderOfflineBook(details) {
-    var book = details.getAttribute("data-book");
-    var list = details.querySelector("ul");
-    var groupBox = details.querySelector(".offline-select-group");
-    Promise.all([offlineTractates(book), refreshOfflineUnits()]).then(function (loaded) {
-      var units = loaded[1];
-      var unsaved = 0;
-      var chosen = 0;
-      list.innerHTML = "";
-      loaded[0].tractates.forEach(function (tractate) {
-        if (!offlineListed(book, tractate)) return;
-        var unit = offlineUnit(book, tractate.he);
-        var saved = units[unit];
-        var name = tractateLabel(tractate);
-        var row = el("li", "offline-book");
-        if (saved) {
-          offlinePicker.set(unit, false);
-          row.appendChild(el("span", "offline-book-name", name));
-          row.appendChild(el("span", "offline-book-state", OfflineStore.formatMb(saved.bytes)));
-          var button = el("button", "copy", t(locale, "offline.delete"));
-          button.type = "button";
-          button.disabled = offlineSaving;
-          button.addEventListener("click", function () {
-            button.disabled = true;
-            offlineStore.remove(unit).then(function () { renderOfflineBook(details); renderOfflineUsed(); });
-          });
-          row.appendChild(button);
-        } else {
-          unsaved += 1;
-          var size = offlineTractateSize(book, tractate.he, offlineWithAll.checked);
-          var label = el("label", "offline-book-name");
-          var box = offlinePicker.checkbox(unit, name, size);
-          box.disabled = offlineSaving;
-          if (box.checked) chosen += 1;
-          label.appendChild(box);
-          label.appendChild(document.createTextNode(" " + name));
-          row.appendChild(label);
-          row.appendChild(el("span", "offline-book-state", aboutSize(size)));
-        }
-        list.appendChild(row);
-      });
-      if (groupBox) {
-        groupBox.checked = unsaved > 0 && chosen === unsaved;
-        groupBox.disabled = offlineSaving || !unsaved;
-      }
-      offlinePicker.render();
-    }, function () {
-      list.innerHTML = "";
-      list.appendChild(el("li", "offline-book", t(locale, "offline.needNetwork")));
-    });
-  }
-
-  // Save these tractates (`{book, he, label, mode}`) one after another, with the progress shown.
-  function saveOfflineTractates(items) {
-    if (offlineSaving || !items.length) return Promise.resolve();
-    offlineSaving = true;
-    offlineProgress.hidden = false;
-    renderOpenOfflineBooks();
+  // Save what was ticked, one after another, with the progress shown under the button.
+  function runOfflineSave(items, progress) {
+    offlineSettingsChooser.busy(true);
+    offlineDialogChooser.busy(true);
+    progress.hidden = false;
     var queue = items.map(function (item) {
-      return {
-        id: offlineUnit(item.book, item.he),
-        label: item.label,
-        save: function (onProgress) { return saveOfflineTractate(item.book, item.he, item.mode, onProgress); },
-      };
+      return { id: item.id, label: item.label, save: function (onProgress) { return saveOfflinePart(item.id, onProgress); } };
     });
     return OfflineStore.saveEach(queue, function (i, count, item, done, total) {
-      offlineProgress.textContent = t(locale, "offline.savingEach", { name: item.label, n: i + 1, count: count })
+      progress.textContent = t(locale, "offline.savingEach", { name: item.label, n: i + 1, count: count })
         + (total ? " " + Math.round((done / total) * 100) + "%" : "");
     }).then(function (result) {
-      offlineSaving = false;
-      offlineProgress.textContent = result.failed
+      offlineSettingsChooser.busy(false);
+      offlineDialogChooser.busy(false);
+      progress.textContent = result.failed
         ? t(locale, "offline.savedSome", { saved: result.saved, count: queue.length })
         : t(locale, "offline.savedEach", { count: result.saved });
-      offlinePicker.clear();
-      renderOpenOfflineBooks();
-      renderOfflineUsed();
-      refreshOfflineUnits();
+      return refreshOfflineSettings();
     });
   }
 
-  // The ready bundle: every Mishnah tractate with Bartenura, the Yerushalmi, and the Bavli's text.
-  var OFFLINE_BUNDLE = [{ book: "mishnah", mode: false }, { book: "yerushalmi", mode: false }, { book: READER_BOOK, mode: "text" }];
+  function offlineChooser(prefix, progress) {
+    return OfflineStore.chooser({
+      summary: document.getElementById(prefix + "-selected"),
+      button: document.getElementById(prefix + "-save"),
+      text: function (key, vars) { return t(locale, key, vars); },
+      format: function (bytes) { return aboutSize(bytes) || OfflineStore.formatMb(0); },
+      formatSaved: OfflineStore.formatMb,
+      onSave: function (items) { return runOfflineSave(items, progress); },
+      onDelete: deleteOfflinePart,
+    });
+  }
+  var offlineSettingsChooser = window.OfflineStore && offlineChooser("offline", offlineProgress);
+  var offlineDialogChooser = window.OfflineStore && offlineChooser("offline-dialog", offlineDialogProgress);
 
-  function saveOfflineBundle() {
-    if (offlineSaving) return;
-    Promise.all(OFFLINE_BUNDLE.map(function (part) { return offlineTractates(part.book); }).concat([offlineStore.units()])).then(function (loaded) {
-      var units = loaded[loaded.length - 1];
-      var items = [];
-      OFFLINE_BUNDLE.forEach(function (part, i) {
-        loaded[i].tractates.forEach(function (tractate) {
-          if (!offlineListed(part.book, tractate) || units[offlineUnit(part.book, tractate.he)]) return;
-          items.push({ book: part.book, he: tractate.he, label: tractateLabel(tractate), mode: part.mode });
-        });
+  // A part's choice for a row: saved for this tractate, saved whole, or one to tick.
+  function offlineChoice(units, part, tractateHe, label) {
+    var whole = units[offlineUnit(part)];
+    var own = tractateHe ? units[offlineUnit(part, tractateHe)] : null;
+    if (tractateHe && whole && !own) {
+      var wholeLabel = label + " (" + t(locale, "offline.whole") + ")";
+      return { id: offlineUnit(part), label: wholeLabel, bytes: 0, saved: whole.bytes };
+    }
+    var saved = tractateHe ? own : whole;
+    return { id: offlineUnit(part, tractateHe), label: label, bytes: offlinePartSize(part, tractateHe), saved: saved ? saved.bytes : null };
+  }
+
+  function offlineKindName(part) { return t(locale, "offline.kind." + part.slice("bavli-".length)); }
+
+  // The settings: the whole books, the whole Bavli by kind, then each seder's tractates by kind.
+  function renderOfflineSettings(units) {
+    offlineSettingsChooser.render(document.getElementById("offline-parts"), OFFLINE_WHOLE_PARTS.map(function (part) {
+      return { name: offlinePartName(part), parts: [offlineChoice(units, part, null, offlinePartName(part))] };
+    }));
+    offlineSettingsChooser.render(document.getElementById("offline-bavli-whole"), [{
+      name: t(locale, "offline.wholeShas"),
+      parts: OFFLINE_BAVLI_PARTS.map(function (part) { return offlineChoice(units, part, null, offlineKindName(part)); }),
+    }]);
+    var seders = document.getElementById("offline-seders");
+    if (!offlineSizes) return;
+    if (seders.children.length !== offlineSizes.seders.length) {
+      seders.textContent = "";
+      offlineSizes.seders.forEach(function (seder) {
+        var details = el("details", "offline-books-box");
+        details.appendChild(el("summary", "", seder[0]));
+        details.appendChild(el("ul", "offline-books"));
+        seders.appendChild(details);
       });
-      return saveOfflineTractates(items);
-    }, function () {
-      offlineProgress.hidden = false;
-      offlineProgress.textContent = t(locale, "offline.needNetwork");
+    }
+    var labels = {};
+    (offlineLists[READER_BOOK] ? offlineLists[READER_BOOK].tractates : []).forEach(function (tractate) { labels[tractate.he] = tractateLabel(tractate); });
+    offlineSizes.seders.forEach(function (seder, i) {
+      offlineSettingsChooser.render(seders.children[i].querySelector("ul"), seder[1].map(function (he) {
+        return {
+          name: labels[he] || he,
+          parts: OFFLINE_BAVLI_PARTS.filter(function (part) { return offlinePartSize(part, he); }).map(function (part) {
+            return offlineChoice(units, part, he, offlineKindName(part));
+          }),
+        };
+      }));
     });
   }
 
-  // The reader's own button: save the tractate it shows, with what the settings choose.
-  function saveReaderTractate() {
-    if (!readerData || !readerData.tractate) return;
-    var tractateHe = readerData.tractate.he;
-    var book = isMishnahData(readerData) ? chapterBookOf(tractateHe) : READER_BOOK;
-    var name = tractateLabel(readerData.tractate);
-    offlineStore.units().then(function (units) {
-      if (units[offlineUnit(book, tractateHe)]) {
-        toast(t(locale, "offline.readerAlready", { name: name }), 3500);
-        return null;
-      }
-      readerOfflineBtn.disabled = true;
-      toast(t(locale, "offline.readerSaving", { name: name }), 3500);
-      return saveOfflineTractate(book, tractateHe, offlineWithAll.checked, null).then(function () {
-        toast(t(locale, "offline.readerSaved", { name: name }), 3500);
-      }, function () {
-        toast(t(locale, "offline.failed"), 3500);
-      }).then(function () { readerOfflineBtn.disabled = false; refreshOfflineUnits(); });
+  // The reader's window: the parts of the tractate it shows, each with that tractate's size.
+  function renderOfflineDialog(units) {
+    if (!offlineDialogTractate) return;
+    var he = offlineDialogTractate.he;
+    var book = offlineDialogTractate.book;
+    document.getElementById("offline-dialog-title").textContent = t(locale, "offline.dialogTitle", { name: offlineDialogTractate.label });
+    var parts = book === READER_BOOK ? OFFLINE_BAVLI_PARTS : book === "mishnah" ? ["mishnah", "bartenura", "rambam", "tosafot-yom-tov"] : [book];
+    offlineDialogChooser.render(document.getElementById("offline-dialog-parts"), parts.filter(function (part) {
+      return !offlineSizes || offlinePartSize(part, he);
+    }).map(function (part) {
+      var label = book === READER_BOOK ? offlineKindName(part) : offlinePartName(part);
+      var choice = offlineChoice(units, part, he, label);
+      return { name: choice.label, parts: [choice] };
+    }));
+  }
+
+  function refreshOfflineSettings() {
+    renderOfflineUsed();
+    return Promise.all([
+      offlineStore.units(),
+      loadOfflineSizes().catch(function () { return null; }),
+      offlineTractates(READER_BOOK).catch(function () { return null; }),
+    ]).then(function (loaded) {
+      renderOfflineSettings(loaded[0]);
+      renderOfflineDialog(loaded[0]);
+      document.getElementById("offline-keep-ahead-label").textContent = t(locale, "offline.keepAhead")
+        + (offlineSizes ? " (" + aboutSize(offlineSizes.ahead) + ")" : "");
     });
+  }
+
+  function openOfflineDialog() {
+    if (!readerData || !readerData.tractate) return;
+    var he = readerData.tractate.he;
+    offlineDialogTractate = { book: isMishnahData(readerData) ? chapterBookOf(he) : READER_BOOK, he: he, label: tractateLabel(readerData.tractate) };
+    offlineDialogProgress.hidden = true;
+    offlineDialogChooser.clear();
+    refreshOfflineSettings();
+    if (offlineDialog.showModal) offlineDialog.showModal();
+    else offlineDialog.setAttribute("open", "");
+  }
+
+  function closeOfflineDialog() {
+    offlineDialogTractate = null;
+    if (offlineDialog.close) offlineDialog.close();
+    else offlineDialog.removeAttribute("open");
   }
 
   // On the second visit, once, a bar points to the settings. A choice either way ends it.
@@ -7748,43 +7704,13 @@
   if (offlineStore && offlineStore.supported) {
     offlineSection.hidden = false;
     readerOfflineBtn.hidden = false;
-    renderOfflineUsed();
-    offlineSection.querySelectorAll("details[data-book]").forEach(function (details) {
-      details.addEventListener("toggle", function () { if (details.open) renderOfflineBook(details); });
-    });
-    readerOfflineBtn.addEventListener("click", saveReaderTractate);
-    renderOfflineSizes();
-    loadOfflineSizes().then(renderOfflineSizes, function () { /* sizes need the network: labels stay without them */ });
-    refreshOfflineUnits();
-    offlineWithAll.addEventListener("change", function () { renderOpenOfflineBooks(); renderReaderOffline(); });
-    offlineSection.querySelectorAll(".offline-select-group").forEach(function (groupBox) {
-      var details = groupBox.closest("details[data-book]");
-      var book = details.getAttribute("data-book");
-      groupBox.addEventListener("change", function () {
-        Promise.all([offlineTractates(book), offlineStore.units()]).then(function (loaded) {
-          loaded[0].tractates.forEach(function (tractate) {
-            var unit = offlineUnit(book, tractate.he);
-            if (!offlineListed(book, tractate) || loaded[1][unit]) return;
-            offlinePicker.set(unit, groupBox.checked, tractateLabel(tractate), offlineTractateSize(book, tractate.he, offlineWithAll.checked));
-          });
-          renderOfflineBook(details);
-        });
-      });
-    });
-    document.getElementById("offline-save-selected").addEventListener("click", function () {
-      saveOfflineTractates(offlinePicker.items().map(function (item) {
-        var cut = item.id.indexOf("|");
-        return { book: item.id.slice(0, cut), he: item.id.slice(cut + 1), label: item.label, mode: offlineWithAll.checked };
-      }));
-    });
-    document.getElementById("offline-bundle-save").addEventListener("click", saveOfflineBundle);
-    window.addEventListener(LOCALE_CHANGED_EVENT, function () { renderOfflineSizes(); renderOpenOfflineBooks(); });
+    refreshOfflineSettings();
+    readerOfflineBtn.addEventListener("click", openOfflineDialog);
+    document.getElementById("offline-dialog-close").addEventListener("click", closeOfflineDialog);
+    offlineDialog.addEventListener("close", function () { offlineDialogTractate = null; });
+    window.addEventListener(LOCALE_CHANGED_EVENT, refreshOfflineSettings);
     offlineDeleteAll.addEventListener("click", function () {
-      offlineStore.removeAll().then(function () {
-        renderOpenOfflineBooks();
-        renderOfflineUsed();
-        refreshOfflineUnits();
-      });
+      offlineStore.removeAll().then(refreshOfflineSettings);
     });
     document.getElementById("offline-offer-open").addEventListener("click", function () {
       offlineOffer.hidden = true;
