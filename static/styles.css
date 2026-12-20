@@ -893,7 +893,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
    header's colored background, so it needs its own readable palette rather
    than the white-on-color one further up this file. */
 .ai-settings-dialog .lang-switch { background: var(--surface-2); }
-.ai-settings-dialog .lang-btn { color: var(--text-soft); }
+.ai-settings-dialog .lang-btn { flex: 1; color: var(--text-soft); }
 .ai-settings-dialog .lang-btn:hover { opacity: 1; color: var(--text); }
 .ai-settings-dialog .lang-btn.active { background: var(--accent); color: var(--seg-on-text); }
 
@@ -1654,8 +1654,6 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 @media (max-width: 560px) {
   .reader-head { gap: .35rem; }
   .reader-citation { font-size: 1rem; overflow-wrap: anywhere; }
-  .reader-icons:not([hidden]) { gap: .2rem; }
-  .reader-icons .ibtn { width: 34px; height: 34px; }
 }
 
 /* Book, tractate, daf and side stay in one row on a phone too: the tractate takes what is left, the
