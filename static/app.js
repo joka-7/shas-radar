@@ -3314,7 +3314,14 @@
     });
   }
 
+  // Where the page is not split into passages (another layout), there is nothing to tap, so the
+  // button opens the chat, as the one at the top of the page does.
   readerAiToggle.addEventListener("click", function () {
+    if (!readerPageEl.querySelector(".reader-segment")) {
+      readerAiToggle.setAttribute("aria-pressed", "false");
+      openFreeChat();
+      return;
+    }
     var on = readerAiToggle.getAttribute("aria-pressed") !== "true";
     readerAiToggle.setAttribute("aria-pressed", String(on));
     readerPageEl.classList.toggle("ai-open", on);
