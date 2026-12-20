@@ -15,33 +15,33 @@ shas-radar/
 │   │   ├── ci.yml
 │   │   ├── security.yml
 │   │   └── shared-files.yml
-│   ├── copilot-instructions.md
+│   ├── copilot-instructions.md        # AGENTS.md
 │   └── dependabot.yml
 ├── app/
-│   ├── ai.py                  # AI-assisted analysis: the prompt for finding connections across search results.
-│   ├── archive_corpus.py      # A book kept as one zip, a member per tractate, indexed one tractate at a time.
-│   ├── books.py               # The books the app can search, which are enabled, and which are loaded.
-│   ├── citation.py            # Where a passage sits in its book, and how that location is cited.
-│   ├── commentary.py          # A commentary's comments on one page of the book it is keyed to.
-│   ├── commentary_store.py    # Commentaries shown beside a page but never searched: Steinsaltz and Tosafot.
-│   ├── corpus.py              # Loading and indexing the Talmud corpus.
-│   ├── dafyomi.py             # The Daf Yomi calendar: which daf of the Bavli the worldwide cycle reaches on a date.
-│   ├── feedback.py            # User feedback: validate a report and file it as an issue in the app's GitHub repository.
-│   ├── gemara_search.py       # Search in the English of the Gemara, through an index kept in a file on disk.
-│   ├── gemara_translation.py  # The English translation of the Gemara, read a tractate at a time.
-│   ├── health.py              # The memory report behind ``/api/health``: what is resident and how the caches have fared.
-│   ├── hebcalcycles.py        # Three more worldwide cycles: Perek Yomi, Daf-a-Week and Dirshu's Amud Yomi.
-│   ├── hebrew.py              # Hebrew/Aramaic text normalization primitives.
-│   ├── lru.py                 # A small thread-safe LRU cache with a size bound, pinned keys and counters.
-│   ├── main.py                # FastAPI application.
-│   ├── memory_guard.py        # Keep the process under a memory budget by dropping cached data before loading more.
-│   ├── mishnah_commentary.py  # Commentaries shown under each mishna but never searched: Bartenura, Rambam, Tosafot Yom Tov.
-│   ├── mishnayomi.py          # The Mishna Yomi calendar: the two mishnayot the worldwide cycle reaches on a date.
-│   ├── operator_token.py      # The secret that unlocks the operator-only health figures.
-│   ├── rate_limit.py          # Per-client request limits for the API: a token bucket per client address.
-│   ├── reader.py              # Reading one page of the Bavli, or one chapter of the Mishnah: its text and its neighbours.
-│   ├── search.py              # Talmud search: exact word, attached-prefix, exact phrase, and KWIC context.
-│   └── yerushalmiyomi.py      # The Yerushalmi Yomi calendar: the daf the cycle reaches on a date, and where it lies in the text.
+│   ├── ai.py                          # AI-assisted analysis: the prompt for finding connections across search…
+│   ├── archive_corpus.py              # A book kept as one zip, a member per tractate, indexed one tractate at a time.
+│   ├── books.py                       # The books the app can search, which are enabled, and which are loaded.
+│   ├── citation.py                    # Where a passage sits in its book, and how that location is cited.
+│   ├── commentary.py                  # A commentary's comments on one page of the book it is keyed to.
+│   ├── commentary_store.py            # Commentaries shown beside a page but never searched: Steinsaltz and Tosafot.
+│   ├── corpus.py                      # Loading and indexing the Talmud corpus.
+│   ├── dafyomi.py                     # The Daf Yomi calendar: which daf of the Bavli the worldwide cycle reaches on…
+│   ├── feedback.py                    # User feedback: validate a report and file it as an issue in the app's GitHub…
+│   ├── gemara_search.py               # Search in the English of the Gemara, through an index kept in a file on disk.
+│   ├── gemara_translation.py          # The English translation of the Gemara, read a tractate at a time.
+│   ├── health.py                      # The memory report behind `/api/health`: what is resident and how the caches…
+│   ├── hebcalcycles.py                # Three more worldwide cycles: Perek Yomi, Daf-a-Week and Dirshu's Amud Yomi.
+│   ├── hebrew.py                      # Hebrew/Aramaic text normalization primitives.
+│   ├── lru.py                         # A small thread-safe LRU cache with a size bound, pinned keys and counters.
+│   ├── main.py                        # FastAPI application.
+│   ├── memory_guard.py                # Keep the process under a memory budget by dropping cached data before loading…
+│   ├── mishnah_commentary.py          # Commentaries shown under each mishna but never searched: Bartenura, Rambam,…
+│   ├── mishnayomi.py                  # The Mishna Yomi calendar: the two mishnayot the worldwide cycle reaches on a…
+│   ├── operator_token.py              # The secret that unlocks the operator-only health figures.
+│   ├── rate_limit.py                  # Per-client request limits for the API: a token bucket per client address.
+│   ├── reader.py                      # Reading one page of the Bavli, or one chapter of the Mishnah: its text and…
+│   ├── search.py                      # Talmud search: exact word, attached-prefix, exact phrase, and KWIC context.
+│   └── yerushalmiyomi.py              # The Yerushalmi Yomi calendar: the daf the cycle reaches on a date, and where…
 ├── data/
 │   ├── bartenura.zip
 │   ├── gemara-en.zip
@@ -58,10 +58,10 @@ shas-radar/
 │   ├── yerushalmi-yomi.json
 │   └── yerushalmi.json.gz
 ├── docs/
-│   ├── HLD.md
-│   ├── LLD.md
-│   └── STRUCTURE.md
-├── frontend/
+│   ├── HLD.md                         # High-level design — Shas Radar
+│   ├── LLD.md                         # Low-level design — Shas Radar
+│   └── STRUCTURE.md                   # Repository structure
+├── frontend/                          # Frontend/
 │   ├── src/
 │   │   ├── browserAi.ts
 │   │   ├── currentConfig.ts
@@ -69,7 +69,7 @@ shas-radar/
 │   │   └── modelDiscovery.ts
 │   ├── .gitignore
 │   ├── .prettierrc
-│   ├── README.md          # frontend/
+│   ├── README.md                      # Frontend/
 │   ├── eslint.config.js
 │   ├── package-lock.json
 │   ├── package.json
@@ -82,13 +82,25 @@ shas-radar/
 │   ├── build_hebcal_calendars.mjs
 │   ├── build_mishnah_commentaries.py  # Build the commentaries the reader shows under each mishna but never searches.
 │   ├── build_mishnayomi.mjs
-│   ├── build_pages.py                 # Write the pages the page keeps ready, as files served with it, so they need no server.
-│   ├── build_sitemap.py               # Write ``static/sitemap.xml``: the home page, the Daf Yomi calendar and every page of the Bavli.
-│   ├── build_yerushalmi_yomi.py       # Write ``data/yerushalmi-yomi.json``: the daf of the Yerushalmi Yomi cycle for every day.
+│   ├── build_pages.py                 # Write the pages the page keeps ready, as files served with it, so they need…
+│   ├── build_sitemap.py               # Write `static/sitemap.xml`: the home page, the Daf Yomi calendar and every…
+│   ├── build_yerushalmi_yomi.py       # Write `data/yerushalmi-yomi.json`: the daf of the Yerushalmi Yomi cycle for…
 │   ├── check_shared_files.py          # Check the files these sibling apps copy from one another for drift.
 │   ├── gen_tree.py                    # Generate or check the annotated repository tree used in the docs.
-│   └── load_test.py                   # Drive a running server with concurrent visitors and report whether memory and latency hold.
+│   └── load_test.py                   # Drive a running server with concurrent visitors and report whether memory and…
 ├── static/
+│   ├── fonts/
+│   │   ├── 145bb454ae2ecea6.woff2
+│   │   ├── 47fd31b9f82c47e7.woff2
+│   │   ├── 49521b7424b7bf05.woff2
+│   │   ├── 5de3cdf83e9e77e4.woff2
+│   │   ├── OFL-frankruhllibre.txt
+│   │   ├── OFL-heebo.txt
+│   │   ├── c865f41c1449a848.woff2
+│   │   ├── dfc65b566deaa578.woff2
+│   │   ├── e48ed53ba920bb79.woff2
+│   │   ├── ee611cb35f14bb2f.woff2
+│   │   └── fonts.css
 │   ├── icons/
 │   │   ├── app-icon.png
 │   │   ├── app-icon.svg
@@ -117,12 +129,12 @@ shas-radar/
 │   │   ├── 4.webp
 │   │   └── 5.webp
 │   ├── vendor/
-│   │   ├── daf-renderer/
+│   │   ├── daf-renderer/              # Daf-renderer (vendored)
 │   │   │   ├── LICENSE-daf-renderer
 │   │   │   ├── Mekorot-Rashi.ttf
 │   │   │   ├── Mekorot-Vilna.ttf
 │   │   │   ├── OFL-mekorot.txt
-│   │   │   ├── README.md             # daf-renderer (vendored)
+│   │   │   ├── README.md              # Daf-renderer (vendored)
 │   │   │   └── daf-renderer.umd.js
 │   │   └── model-picker/
 │   │       ├── browser-ai.js
@@ -153,53 +165,53 @@ shas-radar/
 │   ├── static/
 │   │   ├── drive-sync.test.js
 │   │   └── router.test.js
-│   ├── conftest.py                    # Test configuration: every book and commentary is enabled, so the API tests can reach them.
+│   ├── conftest.py                    # Test configuration: every book and commentary is enabled, so the API tests…
 │   ├── test_ai.py                     # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
-│   ├── test_archive_corpus.py         # Tests for app/archive_corpus.py: a book indexed one tractate at a time from a zip.
+│   ├── test_archive_corpus.py         # Tests for app/archive_corpus.py: a book indexed one tractate at a time from a…
 │   ├── test_books.py                  # Tests for app/books.py: the book registry, configuration, and lazy loading.
-│   ├── test_build_calendar.py         # Tests for scripts/build_calendar.py: the calendar months shipped with the page.
+│   ├── test_build_calendar.py         # Tests for scripts/build_calendar.py: the calendar months shipped with the…
 │   ├── test_build_dataset.py          # Tests for scripts/build_dataset.py: the pure helpers, not the network fetches.
 │   ├── test_build_gemara_english.py   # Tests for scripts/build_gemara_english.py, on synthetic data (no network).
-│   ├── test_build_pages.py            # Tests for scripts/build_pages.py: the Mishnah and the coming dafim shipped with the page.
+│   ├── test_build_pages.py            # Tests for scripts/build_pages.py: the Mishnah and the coming dafim shipped…
 │   ├── test_build_sitemap.py          # Tests for scripts/build_sitemap.py: the sitemap shipped with the page.
-│   ├── test_build_yerushalmi_yomi.py  # Tests for scripts/build_yerushalmi_yomi.py: reading a day of Sefaria's calendar.
-│   ├── test_check_shared_files.py     # Tests for scripts/check_shared_files.py: drift between the files the sibling apps share.
+│   ├── test_build_yerushalmi_yomi.py  # Tests for scripts/build_yerushalmi_yomi.py: reading a day of Sefaria's…
+│   ├── test_check_shared_files.py     # Tests for scripts/check_shared_files.py: drift between the files the sibling…
 │   ├── test_citation.py               # Tests for app/citation.py: ref packing and the folio citation scheme.
-│   ├── test_commentary.py             # Tests for app/commentary.py: a commentary's comments on one page, on the real data.
-│   ├── test_commentary_store.py       # Tests for app/commentary_store.py: display-only commentaries, read a tractate at a time.
+│   ├── test_commentary.py             # Tests for app/commentary.py: a commentary's comments on one page, on the real…
+│   ├── test_commentary_store.py       # Tests for app/commentary_store.py: display-only commentaries, read a tractate…
 │   ├── test_corpus.py                 # Tests for app/corpus.py: the compact word index.
 │   ├── test_dafyomi.py                # Tests for app/dafyomi.py and /api/dafyomi: the Daf Yomi calendar.
 │   ├── test_feedback.py               # Tests for app/feedback.py and POST /api/feedback.
-│   ├── test_gemara_search.py          # Tests for app/gemara_search.py and /api/search?lang=en, on a small archive and the real one.
-│   ├── test_gemara_translation.py     # Tests for app/gemara_translation.py and /api/daf/translation, on the real archive.
+│   ├── test_gemara_search.py          # Tests for app/gemara_search.py and /api/search?lang=en, on a small archive…
+│   ├── test_gemara_translation.py     # Tests for app/gemara_translation.py and /api/daf/translation, on the real…
 │   ├── test_health.py                 # Tests for app/health.py and the health routes that report memory.
-│   ├── test_hebcalcycles.py           # Tests for app/hebcalcycles.py and its endpoints: Perek Yomi, Daf-a-Week and Amud Yomi.
+│   ├── test_hebcalcycles.py           # Tests for app/hebcalcycles.py and its endpoints: Perek Yomi, Daf-a-Week and…
 │   ├── test_hebrew.py                 # Tests for the Hebrew/Aramaic normalization primitives.
 │   ├── test_load_test.py              # Tests for scripts/load_test.py: whether a run passes or fails.
 │   ├── test_lru.py                    # Tests for app/lru.py: the bounded LRU cache.
 │   ├── test_manifest.py               # Tests for static/manifest.json: what the installed app is allowed to do.
 │   ├── test_memory_guard.py           # Tests for app/memory_guard.py: the RSS watchdog that evicts before a load.
-│   ├── test_mishnah_commentary.py     # Tests for app/mishnah_commentary.py and /api/mishnah-commentary, on the real archives.
+│   ├── test_mishnah_commentary.py     # Tests for app/mishnah_commentary.py and /api/mishnah-commentary, on the real…
 │   ├── test_mishnayomi.py             # Tests for app/mishnayomi.py and /api/mishnayomi: the Mishna Yomi calendar.
 │   ├── test_operator_token.py         # Tests for app/operator_token.py.
-│   ├── test_pages.py                  # Tests for the addresses of the reader's pages (app/main.py serves the app at them).
-│   ├── test_privacy_page.py           # Tests for static/privacy.html: it names every kind of data the app keeps in the browser.
+│   ├── test_pages.py                  # Tests for the addresses of the reader's pages (app/main.py serves the app at…
+│   ├── test_privacy_page.py           # Tests for static/privacy.html: it names every kind of data the app keeps in…
 │   ├── test_rate_limit.py             # Tests for app/rate_limit.py: per-client token buckets for the API.
 │   ├── test_reader.py                 # Tests for app/reader.py: reading one page of the Bavli, on the real data.
-│   ├── test_search.py                 # Tests for the corpus, matching logic, and API -- against the real committed corpus rather than a fixture, the same way פסוק לשם's tests do.
-│   └── test_yerushalmiyomi.py         # Tests for app/yerushalmiyomi.py and /api/yerushalmiyomi: the Yerushalmi Yomi calendar.
+│   ├── test_search.py                 # Tests for the corpus, matching logic, and API -- against the real
+│   └── test_yerushalmiyomi.py         # Tests for app/yerushalmiyomi.py and /api/yerushalmiyomi: the Yerushalmi Yomi…
 ├── .ai
 ├── .ai-sync-state.json
 ├── .env.example
 ├── .gitignore
 ├── .gitmodules
-├── AGENTS.md
-├── CLAUDE.md
+├── AGENTS.md                          # AGENTS.md
+├── CLAUDE.md                          # AGENTS.md
 ├── Dockerfile
-├── GEMINI.md
+├── GEMINI.md                          # AGENTS.md
 ├── LICENSE
-├── README.md             # Shas Radar — search the Talmud for words, names, and phrases
-├── SECURITY.md
+├── README.md                          # Shas Radar — search the Talmud for words, names, and phrases
+├── SECURITY.md                        # Security Policy
 ├── ai-config.toml
 ├── pyproject.toml
 ├── pytest.ini
