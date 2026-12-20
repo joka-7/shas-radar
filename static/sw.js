@@ -22,8 +22,8 @@
  */
 var CACHE = "shas-radar-shell-v2";
 
-// Enough to render the page and have it ask for data. Fonts and icons are not
-// listed -- they get cached opportunistically below if and when they are used.
+// Enough to render the page and have it ask for data. The font files and icons are
+// not listed -- they get cached opportunistically below if and when they are used.
 var SHELL = [
   "/",
   "/index.html",
@@ -33,6 +33,7 @@ var SHELL = [
   "/drive-sync.js",
   "/app.js",
   "/styles.css",
+  "/fonts/fonts.css",
   "/theme.js",
   "/manifest.json",
   "/calendar-bavli.json",
