@@ -24,6 +24,7 @@ equivalent tradition for.
 
 from __future__ import annotations
 
+import bisect
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -195,22 +196,38 @@ def find_phrase_with_prefix(
 
 
 def find_proximity(
-    corpus: SearchableCorpus, word_a: str, word_b: str, within: int
-) -> list[dict[str, Any]]:
-    """Pairs of positions where ``word_a`` and ``word_b`` occur within
-    ``within`` tokens of each other, in the same tractate, either order.
+    corpus: SearchableCorpus, word_a: str, word_b: str, within: int, limit: int
+) -> tuple[int, list[dict[str, Any]]]:
+    """Pairs of positions where ``word_a`` and ``word_b`` occur within ``within``
+    tokens of each other, in the same tractate, either order.
+
+    Each position of A finds its partners by binary search in B's ascending
+    positions, so the cost grows with A's matches rather than with A times B,
+    and only the first ``limit`` pairs are built; the rest are only counted.
+
+    Returns:
+        The number of pairs, and the first ``limit`` of them, tractate by
+        tractate, A's positions in order and B's partners in order within each.
     """
-    results: list[dict[str, Any]] = []
+    total = 0
+    shown: list[dict[str, Any]] = []
     for tr in corpus.tractates:
         positions_a = tr.by_word.get(word_a)
         positions_b = tr.by_word.get(word_b)
         if not positions_a or not positions_b:
             continue
         for pa in positions_a:
-            for pb in positions_b:
-                if pa != pb and abs(pa - pb) <= within:
-                    results.append({"tractate": tr, "posA": pa, "posB": pb})
-    return results
+            lo = bisect.bisect_left(positions_b, pa - within)
+            hi = bisect.bisect_right(positions_b, pa + within, lo)
+            same = bisect.bisect_left(positions_b, pa, lo, hi)
+            total += hi - lo - (same < hi and positions_b[same] == pa)
+            if len(shown) < limit:
+                shown.extend(
+                    {"tractate": tr, "posA": pa, "posB": pb}
+                    for pb in positions_b[lo:hi]
+                    if pb != pa
+                )
+    return total, shown[:limit]
 
 
 # --- Context window (KWIC) ---------------------------------------------------
