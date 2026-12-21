@@ -786,6 +786,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   color: var(--accent-text); font: inherit; font-size: .9rem; text-decoration: underline;
 }
 .footer-memorial { margin: .6rem 0 0; }
+.footer-memorial summary { cursor: pointer; }
 .footer-dedication { display: block; margin: .2rem 0 0; }
 .footer-credits { margin: 0 0 .6rem; color: var(--text-faint); font-size: .85rem; }
 .footer-credits summary { cursor: pointer; }
