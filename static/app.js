@@ -2005,6 +2005,7 @@
       body: JSON.stringify({
         kind: document.getElementById("feedback-kind").value,
         message: message,
+        contact: document.getElementById("feedback-contact").value.trim(),
         website: document.getElementById("feedback-website").value,
       }),
     })
