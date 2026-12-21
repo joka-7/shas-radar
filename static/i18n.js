@@ -194,6 +194,7 @@ var I18N = (function () {
       "feedback.kindBug": "תקלה",
       "feedback.kindQuestion": "שאלה",
       "feedback.message": "ההודעה",
+      "feedback.contact": "מייל לתשובה (לא חובה; רק מפתח האתר יראה אותו)",
       "feedback.send": "שליחה",
       "feedback.sending": "שולח…",
       "feedback.thanks": "תודה, ההודעה נשלחה.",
@@ -525,6 +526,7 @@ var I18N = (function () {
       "footer.link.privacy": "פרטיות",
       "footer.link.email": "אימייל",
       "footer.link.feedback": "משוב",
+      "footer.sendFeedback": "שלח משוב",
     },
 
     en: {
@@ -693,6 +695,7 @@ var I18N = (function () {
       "feedback.kindBug": "Problem",
       "feedback.kindQuestion": "Question",
       "feedback.message": "Message",
+      "feedback.contact": "Email for a reply (optional; only the site's developer sees it)",
       "feedback.send": "Send",
       "feedback.sending": "Sending…",
       "feedback.thanks": "Thank you, your message was sent.",
@@ -1024,6 +1027,7 @@ var I18N = (function () {
       "footer.link.privacy": "Privacy",
       "footer.link.email": "Email",
       "footer.link.feedback": "Feedback",
+      "footer.sendFeedback": "Send feedback",
     },
 
     fr: {
@@ -1192,6 +1196,7 @@ var I18N = (function () {
       "feedback.kindBug": "Problème",
       "feedback.kindQuestion": "Question",
       "feedback.message": "Message",
+      "feedback.contact": "E-mail pour la réponse (facultatif ; visible seulement par le développeur du site)",
       "feedback.send": "Envoyer",
       "feedback.sending": "Envoi…",
       "feedback.thanks": "Merci, votre message a été envoyé.",
@@ -1523,6 +1528,7 @@ var I18N = (function () {
       "footer.link.privacy": "Confidentialité",
       "footer.link.email": "E-mail",
       "footer.link.feedback": "Avis",
+      "footer.sendFeedback": "Envoyer un avis",
     },
   };
 
