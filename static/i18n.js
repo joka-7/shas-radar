@@ -525,6 +525,7 @@ var I18N = (function () {
       "footer.link.privacy": "פרטיות",
       "footer.link.email": "אימייל",
       "footer.link.feedback": "משוב",
+      "footer.sendFeedback": "שלח משוב",
     },
 
     en: {
@@ -1024,6 +1025,7 @@ var I18N = (function () {
       "footer.link.privacy": "Privacy",
       "footer.link.email": "Email",
       "footer.link.feedback": "Feedback",
+      "footer.sendFeedback": "Send feedback",
     },
 
     fr: {
@@ -1523,6 +1525,7 @@ var I18N = (function () {
       "footer.link.privacy": "Confidentialité",
       "footer.link.email": "E-mail",
       "footer.link.feedback": "Avis",
+      "footer.sendFeedback": "Envoyer un avis",
     },
   };
 
