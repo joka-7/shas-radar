@@ -529,6 +529,7 @@ var I18N = (function () {
       "footer.link.feedback": "משוב",
       "footer.sendFeedback": "שלח משוב",
       "footer.dedication": "לעילוי נשמת",
+      "footer.memorialTitle": "לע״נ",
     },
 
     en: {
@@ -1032,6 +1033,7 @@ var I18N = (function () {
       "footer.link.feedback": "Feedback",
       "footer.sendFeedback": "Send feedback",
       "footer.dedication": "In memory of",
+      "footer.memorialTitle": "In memory",
     },
 
     fr: {
@@ -1535,6 +1537,7 @@ var I18N = (function () {
       "footer.link.feedback": "Avis",
       "footer.sendFeedback": "Envoyer un avis",
       "footer.dedication": "À la mémoire de",
+      "footer.memorialTitle": "À la mémoire",
     },
   };
 
