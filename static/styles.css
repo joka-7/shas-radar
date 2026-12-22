@@ -787,7 +787,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 }
 .footer-memorial { margin: .6rem 0 0; }
 .footer-memorial summary { cursor: pointer; }
-.footer-dedication { display: block; margin: .2rem 0 0; }
+.footer-dedication { display: block; margin: .1rem 0 0; font-size: .8rem; line-height: 1.3; }
 .footer-credits { margin: 0 0 .6rem; color: var(--text-faint); font-size: .85rem; }
 .footer-credits summary { cursor: pointer; }
 .footer-credits p { margin: .4rem 0 0; }
@@ -873,8 +873,8 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   margin-bottom: .6rem;
 }
 .ai-settings-head h2 { margin: 0; font-family: var(--font-verse); font-size: 1.2rem; }
-.ai-chat-tools { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .6rem; }
-.ai-chat-tools .copy { padding: .4rem .7rem; font-size: .85rem; min-height: 0; }
+.ai-chat-tools { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.ai-chat-tools .copy { padding: .4rem .6rem; font-size: .85rem; min-height: 0; }
 .ai-chat-saved { max-height: 50vh; overflow-y: auto; }
 /* Close: coloured and bold wherever it appears, so it is easy to find. */
 .dialog-close {
