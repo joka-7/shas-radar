@@ -51,6 +51,7 @@ COVERED_BY = {
     "shas-radar:drive-on": DRIVE,
     "shas-radar:drive-token": DRIVE,
     "shas-radar:drive-ledger": DRIVE,
+    "shas-radar:drive-deleted": DRIVE,
     "shas-radar:drive-account": ACCOUNT,
     "shas-radar:drive-device": DEVICE,
     "shas-radar:drive-recent-sig": DEVICE,
