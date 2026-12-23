@@ -876,6 +876,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .ai-settings-head h2 { margin: 0; font-family: var(--font-verse); font-size: 1.2rem; }
 .ai-chat-tools { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .6rem; }
 .ai-chat-tools .copy { padding: .4rem .6rem; font-size: .85rem; min-height: 0; }
+@media (max-width: 400px) { .ai-chat-tools { gap: .3rem; } .ai-chat-tools .copy { padding: .4rem .45rem; font-size: .78rem; } }
 .ai-chat-saved { max-height: 50vh; overflow-y: auto; }
 /* Close: coloured and bold wherever it appears, so it is easy to find. */
 .dialog-close {
@@ -1154,6 +1155,8 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 /* A fixed dark ink: --accent-text turns light in dark mode, which the white pill can't carry. */
 .view-tab.active { background: #fff; color: #1f2c42; opacity: 1; }
 .view-tab:focus-visible { outline: 2.5px solid #fff; outline-offset: 2px; }
+/* Four tabs in French need more than a narrow phone has at the usual padding. */
+@media (max-width: 400px) { .view-tab { padding: .4rem .7rem; font-size: .85rem; } }
 
 .reader:not([hidden]) { display: block; margin-top: 1.25rem; }
 /* minmax(0, 1fr), not auto: an auto column grows to the longest option inside a
