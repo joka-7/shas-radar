@@ -248,6 +248,22 @@ month names come from the browser's own calendar data, so they need no server.
   `calendar-amudyomi.json`, `calendar-perekyomi.json` and `calendar-avot.json`; they are not in the service worker's install
   list, so they are kept for offline use once they have been opened.
 
+**Saved for use with no network, on the visitor's tap.** The settings' "שימוש בלי אינטרנט"
+section lists each kind of content on a row of its own, with its size before it is tapped
+(`static/offline/sizes.json`, from `python -m scripts.build_offline_sizes`;
+`tests/test_offline_sizes.py` checks it is current): the Mishnah, Bartenura, the Rambam, Tosafot Yom
+Tov, the Yerushalmi and the Tosefta whole, and the Bavli's Gemara, Rashi, Tosafot, Steinsaltz and
+English for the whole Shas or by seder and tractate. The ones ticked are saved by one button, as
+the API answers each page or chapter; switches that only change behaviour sit apart under
+"download settings". The reader's "save on this device" opens the same rows for the tractate it
+shows, and the first visit shows a bar once that points to the settings. Nothing is
+saved without a tap. `static/offline-store.js` (shared with helech-va-ruach and ot-va-ot) does the
+saving: six requests a second, a 404 skipped, a 429 or gateway error retried; the answers go into
+the `shas-radar-offline-v1` cache under the request with its query sorted, which the service worker
+never clears, and the browser is asked to keep it. When the API can't be reached, `apiFetch`
+answers from there. Each row shows its size once saved, with a delete; the section shows what the
+site uses on the device and a delete-all.
+
 **Shipped with the page.** Both calendars' months for 2021 to 2031 are files served with the page,
 `static/calendar-bavli.json`, `static/calendar-mishnah.json` and `static/calendar-yerushalmi.json` (and the three above), each
 mapping `YYYY-MM` to exactly what the API answers for it, so the calendar paints on a first visit
@@ -255,13 +271,26 @@ while the server is asleep or unreachable. Only a month outside them asks `/api/
 `/api/mishnayomi`, and those answers are kept in `localStorage` as before. Rebuild them with
 `python -m scripts.build_calendar` (`tests/test_build_calendar.py` checks they equal the API).
 
-**Ready on the device.** Three seconds after the page loads, the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it) The pages themselves are also files served with the page, `static/pages/` (`index.json` and 13 bundles, about 8 MB, 2.5 MB gzipped), each page the same as `/api/mishnah` or `/api/daf` answers: every chapter of the Mishnah, one bundle a seder, and the dafim the Daf Yomi cycle reaches in the 240 days after the build, one bundle a tractate. The run reads them first and asks the API only for a page they lack, so after one visit the coming days are on the device even if the server never wakes. The Bavli is too big to ship whole, so build again to move the window on: `python -m scripts.build_pages` (`tests/test_build_pages.py` checks the files equal the API). If the server is still waking and the requests fail, the run is tried again after 15 s, 30 s, 1 min, 1 min, 2 min and 2 min while the page stays open.. A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse.
+**Ready on the device.** When the visitor turns on "להוריד לבד את הדפים של הימים הקרובים" in the settings (`shas-radar:keep-ahead`, off by default; with "רק כשיש Wi-Fi", `shas-radar:keep-ahead-wifi`, on by default, it runs only where the browser reports Wi-Fi or ethernet, which only Chrome on Android does, so on an iPhone it does not run until that box is cleared), three seconds after the page loads the pages of the next seven days (both sides of each Daf Yomi daf, and the chapter of each Mishna Yomi mishna; up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items, apart from the recent pages and from saved ones (pages no longer in those days are dropped, and Data Saver skips it) The pages themselves are also files served with the page, `static/pages/` (`index.json` and 13 bundles, about 8 MB, 2.5 MB gzipped), each page the same as `/api/mishnah` or `/api/daf` answers: every chapter of the Mishnah, one bundle a seder, and the dafim the Daf Yomi cycle reaches in the 240 days after the build, one bundle a tractate. The run reads them first and asks the API only for a page they lack, so after one visit the coming days are on the device even if the server never wakes. The Bavli is too big to ship whole, so build again to move the window on: `python -m scripts.build_pages` (`tests/test_build_pages.py` checks the files equal the API). If the server is still waking and the requests fail, the run is tried again after 15 s, 30 s, 1 min, 1 min, 2 min and 2 min while the page stays open.. A day's "open in the reader" draws that copy at once, so it opens even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse.
 
 Tapping a day selects it (today is selected at first) and a bar above the grid says what it asks for, with two
 buttons: **open in the reader**, and **I finished learning**, which puts a ✓ on the day (kept per cycle in
 `localStorage`, as `bavli|<date>` or `mishnah|<date>`). For the Bavli the mark also sets both sides of the
 daf in the reader's done marks, and a day the reader has both sides of counts as learned; a Mishna Yomi day is
 marked only in the calendar.
+
+**What was learned on a day.** Every page marked learned in the reader keeps the moment it was marked, so the
+calendar lists, in the day's bar (`#calendar-day-learned`), the pages marked on that date, and a dot sits on
+the day's cell. Nothing extra is stored: the list is read from the reader's done marks and from the calendar's
+marks of the other cycles (`learnedOn` in `static/app.js`), so unmarking removes it from the calendar too; a
+cycle's day is listed by the cycle's name, with its date when it is not the day shown. Keys that are not of the
+expected shape are ignored. The same mark is repeated below the
+text (`#reader-done-bottom`, with its own counter), and the two follow each other. Coming back from Az Kavanu
+marks the page, and a page already marked counts one more time.
+
+While the network is slow the service worker (`static/sw.js`) shows the saved copy after
+`NETWORK_WAIT_MS`, and for the next `SLOW_MODE_MS` it answers from the saved copies at once instead of waiting
+that long for every file again.
 
 The month shown and the ones around it are kept on the device, so the tab opens at once even while the
 server sleeps.
@@ -524,7 +553,9 @@ then sends it to the vendor itself with the visitor's own key, using
 opens the same dialog without a search first (with no key saved, the AI settings' key picker appears inside the chat, and "Try again" resends the question): `POST /api/chat/prompt`
 (`ai.build_chat_prompt`, pure) puts the open page, and any passage the visitor
 selected, in the prompt as background. A line of the answer that starts with
-`SEARCH:` becomes a button that runs that search. A conversation can be kept with "שמירת השיחה" in the chat dialog: it is stored in the same IndexedDB `saved` store as a `chat` item (`data`: `turns`, `groups`, `page`, `selection`), updated after every later reply, listed under "שיחות שמורות" in the dialog (open to continue, ✕ to delete), and synced to Drive like the other kinds (`validSyncedChat` rebuilds it). So neither
+`SEARCH:` becomes a button that runs that search. A conversation can be kept with "שמירת השיחה" in the chat dialog: it is stored in the same IndexedDB `saved` store as a `chat` item (`data`: `turns`, `groups`, `page`, `selection`), updated after every later reply, listed under "שיחות שמורות" in the dialog as a row per chat (its first question, date and length; the open chat is marked; as many rows as the "rows to show" setting says, then "show more"; ✕ needs a second tap to delete; the save button only says "נשמר ✓" once kept), and synced to Drive like the other kinds (`validSyncedChat` rebuilds it). A tap on a message offers copy, share (the OS share sheet, or a copy where there is none) and "select more"; "בחירה" picks several messages or all of them; "AI חיצוני ↗" sends the picked messages, or the whole chat, to an outside AI app with no key (the saved favourite opens with the text copied, otherwise the list of apps shows) (a single message is copied as it is, several carry who said what). So neither
+
+Reading copy and share: a tap on a passage (verse, segment, mishnah) shows copy and share for it, the share button also offers the text of the whole page, and selected text gets a bar at the bottom (static/app.js, "Copy and share the text being read"); every copy ends with its source and keeps the vocalization as shown.
 the key nor the model's answer passes through the server. If every provider fails because its model has been retired, the browser asks the vendor's own model list (with the visitor's key; `frontend/src/modelDiscovery.ts`), picks its newest fast model, saves it and retries once, so the saved model does not go stale. A visitor without
 a key gets the **"ask an external AI"** links instead (see "No key at all"
 below). The app's runtime stays fully offline: everything else runs off the

@@ -292,7 +292,35 @@
     }, function () { return false; });
   }
 
+  // --- Saving for use with no network ------------------------------------------
+  // Nothing is saved without the visitor's tap. The settings list each book's tractates, to save one
+  // with its pages and Rashi and Tosafot (or every commentary and the English, by a checkbox); the
+  // reader can save the tractate it shows; the first visit points once to the settings. A saved
+  // tractate is the API's own answers, kept by static/offline-store.js, and answered from there when
+  // the API can't be reached (no network, or no server after the wake budget).
+  var offlineStore = window.OfflineStore
+    ? window.OfflineStore.create("shas-radar-offline-v1", function (path) { return networkFetch(path, {}); })
+    : null;
+
   function apiFetch(path, options) {
+    options = options || {};
+    var saved = function () {
+      if (!offlineStore || (options.method || "GET").toUpperCase() !== "GET") return Promise.resolve(null);
+      return offlineStore.answer(path);
+    };
+    return networkFetch(path, options).then(function (response) {
+      if (GATEWAY_STATUSES.indexOf(response.status) === -1) return response;
+      return saved().then(function (local) { return local || response; });
+    }, function (error) {
+      if (error && error.name === "AbortError") throw error;
+      return saved().then(function (local) {
+        if (local) return local;
+        throw error;
+      });
+    });
+  }
+
+  function networkFetch(path, options) {
     options = options || {};
     // With no connection at all there is no server to wake: fail now rather than retry.
     if (navigator.onLine === false && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
@@ -1383,6 +1411,9 @@
   var chatSendBtn = document.getElementById("ai-chat-send");
   var chatSaveBtn = document.getElementById("ai-chat-save");
   var chatSavedToggle = document.getElementById("ai-chat-saved-toggle");
+  var chatSelectBtn = document.getElementById("ai-chat-select");
+  var chatActionsEl = document.getElementById("ai-chat-actions");
+  var chatPickedEl = document.getElementById("ai-chat-picked");
   var chatSavedEl = document.getElementById("ai-chat-saved");
 
   var chatGroups = null; // set: a chat about search results; null: a free chat about the open page
@@ -1396,6 +1427,168 @@
   function chatBubble(role, text) {
     return el("p", "ai-chat-bubble ai-chat-bubble-" + role, text);
   }
+
+  // --- Copy and share parts of the chat -----------------------------------
+  // A tap on a message offers copy / share / select more; "בחירה" picks several messages (or all).
+  var CHAT_BUBBLES = ".ai-chat-bubble-user, .ai-chat-bubble-assistant";
+  var CHAT_SKIPPED = ".ai-chat-intro, .ai-chat-bubble-pending";
+
+  function chatBubbles() {
+    return Array.prototype.filter.call(chatMessagesEl.querySelectorAll(CHAT_BUBBLES), function (bubble) {
+      return !bubble.matches(CHAT_SKIPPED);
+    });
+  }
+
+  function bubbleText(bubble) {
+    var copy = bubble.cloneNode(true);
+    Array.prototype.forEach.call(copy.querySelectorAll(".ai-chat-search"), function (button) { button.remove(); });
+    return copy.textContent.trim();
+  }
+
+  // One message is copied as it is; several carry who said what.
+  function chatPayload(bubbles) {
+    if (bubbles.length === 1) return bubbleText(bubbles[0]);
+    return bubbles.map(function (bubble) {
+      var who = bubble.classList.contains("ai-chat-bubble-user") ? "chat.roleUser" : "chat.roleAi";
+      return t(locale, who) + ": " + bubbleText(bubble);
+    }).join("\n\n");
+  }
+
+  function copyText(text) {
+    function legacy() {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+      document.body.removeChild(area);
+      toast(t(locale, ok ? "copy.toastCopied" : "copy.toastFailed"));
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(t(locale, "copy.toastCopied")); }, legacy);
+    } else {
+      legacy();
+    }
+  }
+
+  // The OS share sheet where there is one; otherwise the same copy, so it is never a dead end.
+  function shareText(text) {
+    if (!navigator.share) {
+      copyText(text);
+      return;
+    }
+    navigator.share({ text: text }).catch(function (err) {
+      if (err && err.name === "AbortError") return; // the visitor cancelled the share sheet
+      copyText(text);
+    });
+  }
+
+  function closeChatMenu() {
+    var menu = chatMessagesEl.querySelector(".chat-menu");
+    if (menu) menu.remove();
+  }
+
+  function syncChatPicked() {
+    // The links were made from the messages picked then; picking differently makes them stale.
+    chatExternalWrap.hidden = true;
+    var picked = chatMessagesEl.querySelectorAll(".chat-picked").length;
+    chatPickedEl.textContent = t(locale, "chat.picked", { n: picked });
+    document.getElementById("ai-chat-copy").disabled = !picked;
+    document.getElementById("ai-chat-share").disabled = !picked;
+  }
+
+  function enterChatSelect(first) {
+    closeChatMenu();
+    chatMessagesEl.classList.add("chat-selecting");
+    chatDialog.classList.add("chat-selecting");
+    chatActionsEl.hidden = false;
+    if (first) first.classList.add("chat-picked");
+    syncChatPicked();
+  }
+
+  function exitChatSelect() {
+    chatMessagesEl.classList.remove("chat-selecting");
+    chatDialog.classList.remove("chat-selecting");
+    chatActionsEl.hidden = true;
+    Array.prototype.forEach.call(chatMessagesEl.querySelectorAll(".chat-picked"), function (bubble) {
+      bubble.classList.remove("chat-picked");
+    });
+  }
+
+  function openChatMenu(bubble) {
+    closeChatMenu();
+    var role = bubble.classList.contains("ai-chat-bubble-user") ? "user" : "assistant";
+    var menu = el("div", "chat-menu chat-menu-" + role);
+    [["chat.copy", function () { copyText(bubbleText(bubble)); closeChatMenu(); }],
+      ["chat.share", function () { shareText(bubbleText(bubble)); closeChatMenu(); }],
+      ["chat.pickMore", function () { enterChatSelect(bubble); }]].forEach(function (entry) {
+      var button = el("button", "copy", t(locale, entry[0]));
+      button.type = "button";
+      button.addEventListener("click", entry[1]);
+      menu.appendChild(button);
+    });
+    bubble.after(menu);
+  }
+
+  chatMessagesEl.addEventListener("click", function (event) {
+    var bubble = event.target.closest(CHAT_BUBBLES);
+    if (!bubble || bubble.matches(CHAT_SKIPPED) || event.target.closest("button, a")) return;
+    if (String(window.getSelection())) return; // the visitor is selecting text, not tapping
+    if (chatMessagesEl.classList.contains("chat-selecting")) {
+      bubble.classList.toggle("chat-picked");
+      syncChatPicked();
+    } else if (bubble.nextElementSibling && bubble.nextElementSibling.classList.contains("chat-menu")) {
+      closeChatMenu();
+    } else {
+      openChatMenu(bubble);
+    }
+  });
+
+  // What goes to an outside AI: the messages picked, or else the whole conversation. No key is used:
+  // the favourite app opens with the text copied, or the list of apps shows.
+  var chatExternalBtn = document.getElementById("ai-chat-external");
+  var chatExternalWrap = document.getElementById("ai-chat-external-wrap");
+
+  chatExternalBtn.addEventListener("click", function () {
+    if (chatMessagesEl.hidden || !chatBubbles().length) {
+      toast(t(locale, "chat.externalEmpty"));
+      return;
+    }
+    var picked = chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); });
+    var text = chatPayload(picked.length ? picked : chatBubbles());
+    var favorite = loadExternalChatFavorite();
+    if (favorite) {
+      copyToClipboard(text);
+      toast(t(locale, "external.copiedToast"), 7000);
+      window.open(favorite.buildUrl ? favorite.buildUrl(text) : favorite.homeUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    chatExternalWrap.innerHTML = "";
+    chatExternalWrap.appendChild(externalChatLinks(text));
+    chatExternalWrap.hidden = !chatExternalWrap.hidden;
+  });
+
+  chatSelectBtn.addEventListener("click", function () {
+    if (chatMessagesEl.hidden || !chatBubbles().length) return;
+    enterChatSelect(null);
+  });
+  document.getElementById("ai-chat-select-done").addEventListener("click", exitChatSelect);
+  document.getElementById("ai-chat-pick-all").addEventListener("click", function () {
+    var bubbles = chatBubbles();
+    var every = bubbles.every(function (bubble) { return bubble.classList.contains("chat-picked"); });
+    bubbles.forEach(function (bubble) { bubble.classList.toggle("chat-picked", !every); });
+    syncChatPicked();
+  });
+  document.getElementById("ai-chat-copy").addEventListener("click", function () {
+    copyText(chatPayload(chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); })));
+  });
+  document.getElementById("ai-chat-share").addEventListener("click", function () {
+    shareText(chatPayload(chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); })));
+  });
 
   // An answer's "SEARCH: term" lines become buttons that run that search; the rest stays text.
   function assistantBubble(text) {
@@ -1510,18 +1703,25 @@
       ? t(locale, "chat.introPage", { citation: chatPage.citation })
       : t(locale, "chat.intro");
     // The passage card already says what the question is about, so the greeting is left out.
-    if (!chatSelectionText) chatMessagesEl.appendChild(chatBubble("assistant", intro));
+    if (!chatSelectionText) {
+      var greeting = chatBubble("assistant", intro);
+      greeting.classList.add("ai-chat-intro");
+      chatMessagesEl.appendChild(greeting);
+    }
     chatInput.value = "";
     autosizeTextarea(chatInput);
     showChatDialog();
   }
 
   function showChatDialog() {
+    exitChatSelect();
+    chatExternalWrap.hidden = true;
     chatOpen = true;
     chatInput.placeholder = t(locale, chatSelectionText ? "chat.placeholderPassage" : "chat.placeholder");
     chatSavedEl.hidden = true;
     chatMessagesEl.hidden = false;
     syncChatSaveButton();
+    syncChatSavedCount();
     if (typeof chatDialog.showModal === "function") {
       chatDialog.showModal();
     } else {
@@ -1572,21 +1772,37 @@
     });
   }
 
+  // Once kept, the button only says so (a second tap must not delete the chat); a kept chat is removed
+  // from the saved list.
   function syncChatSaveButton() {
     var kept = Boolean(chatSavedId);
     chatSaveBtn.setAttribute("aria-pressed", kept ? "true" : "false");
     chatSaveBtn.textContent = t(locale, kept ? "chat.saved" : "chat.save");
-    chatSaveBtn.disabled = !chatTurns.length;
+    chatSaveBtn.disabled = kept || !chatTurns.length;
+  }
+
+  // "Saved chats (3)": how many are kept, so a saved chat is seen to have been added.
+  function syncChatSavedCount() {
+    savedAll().then(function (items) {
+      var count = items.filter(function (item) { return item.kind === "chat" && item.kept; }).length;
+      chatSavedToggle.textContent = t(locale, "chat.savedList") + (count ? " (" + count + ")" : "");
+    }).catch(function () {});
   }
 
   chatSaveBtn.addEventListener("click", function () {
-    var action = chatSavedId ? savedDelete(chatSavedId).then(function () { chatSavedId = null; }) : keepChat();
-    action.then(syncChatSaveButton).catch(function () {
+    if (chatSavedId) return;
+    keepChat().then(function () {
+      syncChatSaveButton();
+      syncChatSavedCount();
+      toast(t(locale, "chat.savedToast"), 3500);
+    }).catch(function () {
       chatSaveBtn.textContent = "!"; // not kept: the browser refused the write
     });
   });
 
   function restoreChat(item) {
+    exitChatSelect();
+    chatExternalWrap.hidden = true;
     var data = item.data;
     chatSavedId = item.id;
     chatTurns = data.turns;
@@ -1604,30 +1820,52 @@
     scrollChatToEnd();
   }
 
+  // One saved chat as a row of its own: the first question, then its date and length. The chat open
+  // now is marked, and a delete needs a second tap.
+  function savedChatRow(item) {
+    var row = el("div", "reader-saved-row chat-saved-row");
+    row.classList.toggle("chat-saved-current", item.id === chatSavedId);
+    var opener = el("button", "reader-saved-open chat-saved-open");
+    opener.type = "button";
+    opener.appendChild(el("span", "chat-saved-title", item.title));
+    var meta = [];
+    if (item.id === chatSavedId) meta.push(t(locale, "chat.current"));
+    if (item.savedAt) meta.push(new Date(item.savedAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }));
+    meta.push(t(locale, "chat.messageCount", { n: item.data.turns.length }));
+    opener.appendChild(el("span", "chat-saved-meta", meta.join(" · ")));
+    opener.addEventListener("click", function () { restoreChat(item); });
+    var remove = el("button", "reader-saved-remove chat-saved-remove", "✕");
+    remove.type = "button";
+    remove.setAttribute("aria-label", t(locale, "reader.delete"));
+    remove.addEventListener("click", function () {
+      if (!remove.classList.contains("chat-saved-sure")) {
+        remove.classList.add("chat-saved-sure");
+        remove.textContent = t(locale, "chat.deleteSure");
+        setTimeout(function () {
+          remove.classList.remove("chat-saved-sure");
+          remove.textContent = "✕";
+        }, 4000);
+        return;
+      }
+      savedDelete(item.id).then(function () {
+        if (chatSavedId === item.id) { chatSavedId = null; syncChatSaveButton(); }
+        renderSavedChats();
+        syncChatSavedCount();
+      }).catch(function () { remove.textContent = "!"; });
+    });
+    row.appendChild(opener);
+    row.appendChild(remove);
+    return row;
+  }
+
+  // The newest rows show, as many as the "rows to show" setting says; the rest wait behind a button.
   function renderSavedChats() {
     savedAll().then(function (items) {
       var chats = items.filter(function (item) { return item.kind === "chat" && item.kept; });
       chats.sort(function (a, b) { return b.savedAt - a.savedAt; });
       chatSavedEl.textContent = "";
-      if (!chats.length) chatSavedEl.appendChild(el("p", "reader-saved-heading", t(locale, "chat.savedEmpty")));
-      chats.forEach(function (item) {
-        var row = el("div", "reader-saved-row");
-        var opener = el("button", "reader-saved-open", item.title);
-        opener.type = "button";
-        opener.addEventListener("click", function () { restoreChat(item); });
-        var remove = el("button", "reader-saved-remove", "✕");
-        remove.type = "button";
-        remove.setAttribute("aria-label", t(locale, "reader.delete"));
-        remove.addEventListener("click", function () {
-          savedDelete(item.id).then(function () {
-            if (chatSavedId === item.id) { chatSavedId = null; syncChatSaveButton(); }
-            renderSavedChats();
-          }).catch(function () { remove.textContent = "!"; });
-        });
-        row.appendChild(opener);
-        row.appendChild(remove);
-        chatSavedEl.appendChild(row);
-      });
+      chatSavedEl.appendChild(el("p", "reader-saved-heading", t(locale, chats.length ? "chat.savedCount" : "chat.savedEmpty", { n: chats.length })));
+      appendLimited(chatSavedEl, chats.map(savedChatRow), "chats", renderSavedChats);
     }).catch(function () {});
   }
 
@@ -1875,6 +2113,41 @@
   });
   syncThemeButtons();
 
+  // The reading text's size: small, normal (none stored) or large. Only the study text and the
+  // commentaries follow it (styles.css, --read-scale).
+  var TEXT_SIZE_KEY = "shas-radar:text-size";
+  var textSizeSwitch = document.getElementById("text-size-switch");
+
+  function storedTextSize() {
+    try {
+      var value = localStorage.getItem(TEXT_SIZE_KEY);
+      return value === "small" || value === "large" ? value : "";
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function applyTextSize(size) {
+    if (size) document.documentElement.setAttribute("data-text-size", size);
+    else document.documentElement.removeAttribute("data-text-size");
+    Array.prototype.forEach.call(textSizeSwitch.querySelectorAll(".lang-btn"), function (button) {
+      var isActive = button.dataset.size === size;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+  }
+
+  textSizeSwitch.addEventListener("click", function (event) {
+    var button = event.target.closest(".lang-btn");
+    if (!button) return;
+    try {
+      if (button.dataset.size) localStorage.setItem(TEXT_SIZE_KEY, button.dataset.size);
+      else localStorage.removeItem(TEXT_SIZE_KEY);
+    } catch (err) { /* not kept, still shown */ }
+    applyTextSize(button.dataset.size);
+  });
+  applyTextSize(storedTextSize());
+
   // --- Install (Add to Home Screen) ---------------------------------------
   //
   // Always shown as soon as the page isn't already running standalone,
@@ -1913,11 +2186,14 @@
   var feedbackSend = document.getElementById("feedback-send");
   var FEEDBACK_ERRORS = { 429: "feedback.rateLimited", 501: "feedback.unavailable" };
 
-  document.getElementById("feedback-link").addEventListener("click", function (event) {
-    event.preventDefault();
-    feedbackStatus.textContent = "";
-    if (typeof feedbackDialog.showModal === "function") feedbackDialog.showModal();
-    else feedbackDialog.setAttribute("open", "");
+  // Opened from the settings footer link and from the button at the bottom of the page.
+  ["feedback-link", "footer-feedback"].forEach(function (id) {
+    document.getElementById(id).addEventListener("click", function (event) {
+      event.preventDefault();
+      feedbackStatus.textContent = "";
+      if (typeof feedbackDialog.showModal === "function") feedbackDialog.showModal();
+      else feedbackDialog.setAttribute("open", "");
+    });
   });
   document.getElementById("feedback-close").addEventListener("click", function () {
     if (typeof feedbackDialog.close === "function") feedbackDialog.close();
@@ -2643,8 +2919,23 @@
     });
   }
 
+  // A kept item the visitor removes is told to Drive as a deletion. Nothing else is: an item that is
+  // only missing here (the browser dropped this site's storage) comes back from Drive.
+  function driveDeleted(id) {
+    if (drive) drive.markDeleted(id);
+  }
+
   function savedDelete(id) {
-    return savedRequest("readwrite", function (store) { return store.delete(id); }).then(function (result) {
+    var wasKept = false;
+    return savedRequest("readwrite", function (store) {
+      var read = store.get(id);
+      read.onsuccess = function () {
+        wasKept = Boolean(read.result && read.result.kept);
+        store["delete"](id);
+      };
+      return read;
+    }).then(function (result) {
+      if (wasKept) driveDeleted(id);
       if (drive) drive.changed();
       return result;
     });
@@ -2926,6 +3217,9 @@
   var DONE_STORAGE_KEY = "shas-radar:done";
   var readerDoneBtn = document.getElementById("reader-done");
   var readerDoneLabel = document.getElementById("reader-done-label");
+  // The same button again below the text, for marking the page at the end of the study.
+  var readerDoneBottom = document.getElementById("reader-done-bottom");
+  var readerDoneLabelBottom = document.getElementById("reader-done-label-bottom");
 
   function readDone() {
     try {
@@ -2952,6 +3246,12 @@
   var readerTimesLabel = document.getElementById("reader-times-label");
   var readerTimesMinus = document.getElementById("reader-times-minus");
   var readerTimesPlus = document.getElementById("reader-times-plus");
+  var readerTimesBottom = {
+    box: document.getElementById("reader-done-times-bottom"),
+    label: document.getElementById("reader-times-label-bottom"),
+    minus: document.getElementById("reader-times-minus-bottom"),
+    plus: document.getElementById("reader-times-plus-bottom"),
+  };
 
   function readDoneTimes() {
     try {
@@ -2996,22 +3296,30 @@
 
   readerTimesMinus.addEventListener("click", function () { adjustDoneTimes(-1); });
   readerTimesPlus.addEventListener("click", function () { adjustDoneTimes(1); });
+  readerTimesBottom.minus.addEventListener("click", function () { adjustDoneTimes(-1); });
+  readerTimesBottom.plus.addEventListener("click", function () { adjustDoneTimes(1); });
 
   function syncDoneTimes(learned) {
     readerTimesEl.hidden = !learned;
+    readerTimesBottom.box.hidden = !learned;
     if (!learned) return;
     var count = doneTimesOf(savedKey(readerData));
-    readerTimesLabel.textContent = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
-    readerTimesMinus.disabled = count <= 1;
-    readerTimesPlus.disabled = count >= MAX_DONE_TIMES;
+    var text = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
+    readerTimesLabel.textContent = text;
+    readerTimesBottom.label.textContent = text;
+    readerTimesMinus.disabled = readerTimesBottom.minus.disabled = count <= 1;
+    readerTimesPlus.disabled = readerTimesBottom.plus.disabled = count >= MAX_DONE_TIMES;
   }
 
   function syncDoneButton() {
     refreshPositionNote();
     readerDoneBtn.disabled = !readerData;
     var done = !!readerData && !!readDone()[savedKey(readerData)];
-    readerDoneBtn.setAttribute("aria-pressed", done ? "true" : "false");
-    readerDoneLabel.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
+    readerDoneBottom.disabled = !readerData;
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) {
+      button.setAttribute("aria-pressed", done ? "true" : "false");
+    });
+    readerDoneLabel.textContent = readerDoneLabelBottom.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
     syncDoneTimes(done);
     readerKavanuBtn.hidden = !readKavanuContext() || !readerData;
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
@@ -3025,11 +3333,19 @@
     var keys = isMishnahData(data)
       ? [savedKey(data)]
       : ["a", "b"].map(function (side) { return data.tractate.he + "|" + data.daf + side; });
+    var times = readDoneTimes();
     keys.forEach(function (key) {
-      if (!done[key]) done[key] = when;
+      if (done[key]) {
+        // Learned again: one more time on the count, as the reader's plus does.
+        times[key] = Math.min(MAX_DONE_TIMES, doneTimesOf(key) + 1);
+      } else {
+        done[key] = when;
+        delete times[key];
+      }
     });
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
+      writeDoneTimes(times);
     } catch (err) {
       /* the mark is not kept here; Az Kavanu still gets it */
     }
@@ -3090,8 +3406,8 @@
       delete done[key];
     } else {
       done[key] = new Date().toISOString();
-      forgetDoneTimes(key);
     }
+    forgetDoneTimes(key);
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
     } catch (err) {
@@ -3262,6 +3578,7 @@
       });
     } else {
       delete notes[target.key];
+      driveDeleted(NOTES_SYNC_PREFIX + target.key);
     }
     if (!writeNotes(notes)) {
       flashFailed(readerNoteSummary, "reader.saveFailed", syncNoteBox);
@@ -3690,6 +4007,7 @@
         return fetchCommentaryForSave(commentary.id, data);
       })).then(function () { return savedPut(savedItem(data, true)); });
     step.then(function () {
+      if (wasSaved) driveDeleted(savedKey(data));
       syncSaveButton();
       renderSavedList();
       toast(t(locale, wasSaved ? "reader.toastUnsaved" : "reader.toastSaved"));
@@ -4180,6 +4498,11 @@
   // open) in one self-contained .html file, styled with the app's own stylesheet.
   function downloadReaderPage() {
     if (!readerData) return;
+    // The scan is another site's picture the browser may not read, so the page file would hold no image.
+    if (effectiveReaderView() === "scan") {
+      toast(t(locale, "reader.scanDownloadHow"));
+      return;
+    }
     // An English name: a Hebrew file name is lost in some browsers' downloads.
     var where = isMishnahData(readerData) ? "ch" + readerData.chapter : readerData.daf + readerData.amud;
     var fileName = readerData.tractate.en.replace(/[^A-Za-z0-9]+/g, "_") + "_" + where + ".html";
@@ -4328,6 +4651,7 @@
       };
       return read;
     }).then(pruneRecent).then(function () {
+      if (!nowSaved) driveDeleted(fresh.id);
       syncSearchSaveButton();
       renderSearchSavedList();
       toast(t(locale, nowSaved ? "reader.toastSaved" : "reader.toastUnsaved"));
@@ -4677,7 +5001,9 @@
   }
 
   function mishnahPageMeta(data) {
-    var vars = { tractate: tractateName(data.tractate), chapter: String(data.chapter) };
+    // The title's template already says "Mishnah", and the tractate's own name begins with it.
+    var name = locale === "he" ? shortTractateName(data.tractate.he) : data.tractate.en.replace(/^Mishnah /, "");
+    var vars = { tractate: name, chapter: String(data.chapter) };
     return {
       title: t(locale, "meta.mishnahTitle", vars),
       description: t(locale, "meta.mishnahDescription", vars),
@@ -5995,10 +6321,132 @@
 
   readerSaveBtn.addEventListener("click", toggleSaved);
   readerDoneBtn.addEventListener("click", toggleDone);
+  readerDoneBottom.addEventListener("click", toggleDone);
   readerDownloadBtn.addEventListener("click", downloadReaderPage);
-  readerShareBtn.addEventListener("click", function () {
-    if (readerPosition) shareLink(pageUrl(sharedReaderPath(readerPosition)), readerCitationEl.textContent);
+  // --- Copy and share the text being read -------------------------------------------------------
+  // A tap on a passage offers copy and share for it; the share button also offers the whole page;
+  // text the visitor selects gets a bar at the bottom. Every copy ends with where it is from.
+  var READER_UNIT = ".reader-segment";
+  var READER_BAR_HIDE_MS = 600; // a tap on the bar clears the selection first; the bar outlives it for this long
+  var readerSelectionText = "";
+  var readerBarTimer = null;
+
+  function readerCitationText() {
+    return readerCitationEl.textContent;
+  }
+
+  function withSource(text, source) {
+    return text + "\n\n— " + source;
+  }
+
+  function readerCopyUnits() {
+    return Array.prototype.slice.call(readerPageEl.querySelectorAll(READER_UNIT));
+  }
+
+  function closeReaderCopyRow() {
+    Array.prototype.forEach.call(document.querySelectorAll(".copy-row"), function (row) {
+      if (row.previousElementSibling) row.previousElementSibling.classList.remove("copy-row-anchor");
+      row.remove();
+    });
+  }
+
+  function openReaderCopyRow(anchor, entries) {
+    closeReaderCopyRow();
+    var row = el("div", "copy-row");
+    entries.forEach(function (entry) {
+      var button = el("button", "copy", t(locale, entry[0]));
+      button.type = "button";
+      button.addEventListener("click", function () {
+        closeReaderCopyRow();
+        entry[1]();
+      });
+      row.appendChild(button);
+    });
+    if (!anchor.classList.contains("reader-head")) anchor.classList.add("copy-row-anchor");
+    anchor.after(row);
+  }
+
+  readerPageEl.addEventListener("click", function (event) {
+    var unit = event.target.closest(READER_UNIT);
+    if (!unit || event.target.closest("a, button, summary, details, input, textarea")) return;
+    if (String(window.getSelection())) return; // the visitor is selecting text, not tapping
+    if (unit.classList.contains("copy-row-anchor")) {
+      closeReaderCopyRow();
+      return;
+    }
+    openReaderCopyRow(unit, [
+      [readerData && isMishnahData(readerData) ? "reader.copyMishnah" : "reader.copySegment", function () { copyText(withSource(unit.textContent.trim(), readerCitationEl.textContent)); }],
+      ["reader.share", function () { shareText(withSource(unit.textContent.trim(), readerCitationEl.textContent)); }],
+    ]);
   });
+
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest(".copy-row, .copy-row-anchor, #reader-share")) closeReaderCopyRow();
+  });
+
+  var readerSelectionBar = el("div", "reader-selection-bar");
+  readerSelectionBar.hidden = true;
+  var readerSelectionLabels = [];
+  var readerSelectionLabel = el("span", "reader-selection-label");
+  readerSelectionBar.appendChild(readerSelectionLabel);
+  [["reader.copy", copyText], ["reader.share", shareText]].forEach(function (entry) {
+    var button = el("button", "submit");
+    readerSelectionLabels.push([button, entry[0]]);
+    button.type = "button";
+    button.addEventListener("click", function () {
+      if (!readerSelectionText) return;
+      entry[1](withSource(readerSelectionText, readerCitationText()));
+      readerSelectionBar.hidden = true;
+    });
+    readerSelectionBar.appendChild(button);
+  });
+  readerSelectionBar.addEventListener("mousedown", function (event) { event.preventDefault(); });
+  document.body.appendChild(readerSelectionBar);
+
+  document.addEventListener("selectionchange", function () {
+    var selection = window.getSelection();
+    var text = selection ? selection.toString().trim() : "";
+    var inside = text && selection.anchorNode && readerPageEl.contains(selection.anchorNode);
+    clearTimeout(readerBarTimer);
+    if (inside) {
+      readerSelectionText = text;
+      readerSelectionLabel.textContent = t(locale, "reader.selected");
+      readerSelectionLabels.forEach(function (entry) { entry[0].textContent = t(locale, entry[1]); });
+      readerSelectionBar.hidden = false;
+      return;
+    }
+    readerBarTimer = setTimeout(function () {
+      readerSelectionBar.hidden = true;
+      readerSelectionText = "";
+    }, READER_BAR_HIDE_MS);
+  });
+
+  // The share button offers the address, as it always did, and the text of the whole page.
+  readerShareBtn.addEventListener("click", function () {
+    if (!readerPosition) return;
+    var head = readerShareBtn.closest(".reader-head");
+    if (head.nextElementSibling && head.nextElementSibling.classList.contains("copy-row")) {
+      closeReaderCopyRow();
+      return;
+    }
+    openReaderCopyRow(head, [
+      ["reader.shareLinkOption", function () { if (readerPosition) shareLink(pageUrl(sharedReaderPath(readerPosition)), readerCitationEl.textContent); }],
+      ["reader.copyPage", function () { copyText(withSource(readerPageText(), readerCitationText())); }],
+      ["reader.sharePage", function () { shareText(withSource(readerPageText(), readerCitationText())); }],
+    ]);
+  });
+
+  function readerPageText() {
+    var units = readerCopyUnits();
+    if (units.length) return units.map(function (unit) { return unit.textContent.trim(); }).join("\n\n");
+    // The print-layout, Steinsaltz and scan views have no tappable units, and their page holds buttons and
+    // notes: the page's own text is copied instead.
+    if (!readerData) return "";
+    var parts = Array.isArray(readerData.segments)
+      ? readerData.segments
+      : (readerData.mishnayot || []).map(function (mishnah) { return mishnah.text; });
+    return parts.join("\n\n");
+  }
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#reader-saved")) readerSavedEl.open = false;
   });
@@ -6274,6 +6722,11 @@
     var number = el("span", "dafyomi-num", hebrewLeads ? hebrewText : String(date.getDate()));
     // The two dates sit on separate lines on a phone and side by side on a wide screen (see the CSS).
     number.appendChild(el("span", "dafyomi-hebrew", hebrewLeads ? gregorianText : hebrewText));
+    if (learnedOn(isoDate).length) {
+      var dot = el("span", "dafyomi-logged", "•");
+      dot.title = t(locale, "calendar.learnedOnDay");
+      number.appendChild(dot);
+    }
     return number;
   }
 
@@ -6317,8 +6770,13 @@
     var readerDone = readDone();
     if (calendarBook === "bavli" && day.inBavli) {
       bavliSides(day).forEach(function (key) {
-        if (learned) readerDone[key] = readerDone[key] || when;
-        else delete readerDone[key];
+        if (learned && !readerDone[key]) {
+          readerDone[key] = when;
+          forgetDoneTimes(key);
+        } else if (!learned) {
+          delete readerDone[key];
+          forgetDoneTimes(key);
+        }
       });
     }
     try {
@@ -6438,6 +6896,73 @@
   }
 
   // What the selected day asks for, as one line: "ערכין י״א", or "נגעים ד:ג–ד".
+  // What was marked learned on one calendar date, from the marks the reader and the calendar already keep
+  // (each remembers when it was made): nothing extra is stored, so unmarking removes the entry here too.
+  // An entry is {key} for a page of the reader, or {cycle, date} for a day marked in the calendar.
+  var learnedLogCache = { raw: null, byDate: {} };
+  var DONE_KEY_SHAPE = /^[^|]{1,60}\|[1-9]\d{0,2}[ab]?$/;
+  var CALENDAR_MARK_SHAPE = /^([a-z]+)\|(\d{4}-\d{2}-\d{2})$/;
+
+  function localIsoDate(when) {
+    if (typeof when !== "string") return null;
+    var date = new Date(when);
+    if (isNaN(date.getTime())) return null;
+    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+  }
+
+  function learnedLogByDate() {
+    var byDate = {};
+    function add(when, entry) {
+      var day = localIsoDate(when);
+      if (day) (byDate[day] = byDate[day] || []).push(entry);
+    }
+    var done = readDone();
+    Object.keys(done).forEach(function (key) {
+      if (DONE_KEY_SHAPE.test(key)) add(done[key], { key: key });
+    });
+    var marks = readCalendarDone();
+    Object.keys(marks).forEach(function (mark) {
+      var parts = CALENDAR_MARK_SHAPE.exec(mark);
+      // A Bavli day is already there through the two sides of its daf.
+      if (parts && CALENDARS[parts[1]] && parts[1] !== "bavli") add(marks[mark], { cycle: parts[1], date: parts[2] });
+    });
+    return byDate;
+  }
+
+  function learnedOn(date) {
+    var raw;
+    try {
+      raw = localStorage.getItem(DONE_STORAGE_KEY) + "\n" + localStorage.getItem(CALENDAR_DONE_KEY);
+    } catch (err) {
+      return []; // private browsing: nothing is logged
+    }
+    if (raw !== learnedLogCache.raw) learnedLogCache = { raw: raw, byDate: learnedLogByDate() };
+    return learnedLogCache.byDate[date] || [];
+  }
+
+  function loggedTractateName(he) {
+    if (locale === "he") return he;
+    var info = readerTractateInfo(he) || readerMishnahInfo(he);
+    return (info && info.en) || he;
+  }
+
+  // "ברכות|2a" is a daf side, "ברכות|4" a chapter of the Mishnah.
+  function doneKeyLabel(key) {
+    var cut = key.indexOf("|");
+    var name = loggedTractateName(key.slice(0, cut));
+    var rest = key.slice(cut + 1);
+    var side = /^(\d+)([ab])$/.exec(rest);
+    if (side) return name + " " + dafLabel(Number(side[1])) + amudSuffix({ side: side[2] });
+    return name + " " + chapterLabel(Number(rest));
+  }
+
+  function learnedEntryLabel(entry, shownDate) {
+    if (entry.key) return doneKeyLabel(entry.key);
+    var name = t(locale, CALENDARS[entry.cycle].label);
+    if (entry.date === shownDate) return name;
+    return name + " (" + new Date(entry.date + "T00:00:00").toLocaleDateString(dafyomiLocale(), { day: "numeric", month: "short" }) + ")";
+  }
+
   function calendarDayLearning(day) {
     if (calendarBook === "mishnah") {
       var parts = mishnayotParts(day);
@@ -6465,6 +6990,12 @@
     var mark = document.getElementById("calendar-day-done");
     mark.setAttribute("aria-pressed", learned ? "true" : "false");
     mark.textContent = t(locale, learned ? "calendar.unmark" : "calendar.markDone");
+    var logged = document.getElementById("calendar-day-learned");
+    var entries = learnedOn(selected.date);
+    logged.hidden = entries.length === 0;
+    logged.textContent = entries.length
+      ? t(locale, "calendar.learnedOnDay") + ": " + entries.map(function (entry) { return learnedEntryLabel(entry, selected.date); }).join(" · ")
+      : "";
   }
 
   // The picker of cycles, named in the language on screen.
@@ -7392,12 +7923,344 @@
   applyStaticTranslations();
 
   var disarmHealthWaking = armWaking();
+
+  // --- Saving for use with no network: the settings and the reader ----------------
+  // Nothing is saved without the visitor's tap. The settings list each kind of content on a row of
+  // its own, with its size: the Mishnah, each of its commentaries, the Yerushalmi and the Tosefta
+  // whole, and the Bavli's text, Rashi, Tosafot, Steinsaltz and English for the whole Shas or by
+  // seder and tractate. The ones ticked are saved by one button. The reader's "save on this
+  // device" opens the same rows for the tractate it shows. The first visit points to the settings once.
+  var OFFLINE_OFFER_KEY = "shas-radar:offline-offer";
+  var OFFLINE_SIZES_FILE = "/offline/sizes.json";
+  var OFFLINE_MISHNAH_PARTS = ["mishnah", "bartenura", "rambam", "tosafot-yom-tov"];
+  var OFFLINE_YERUSHALMI_PARTS = ["yerushalmi", "tosefta"];
+  var OFFLINE_BAVLI_PARTS = ["bavli-text", "bavli-rashi", "bavli-tosafot", "bavli-steinsaltz", "bavli-english"];
+  var offlineSection = document.getElementById("offline-section");
+  var offlineUsed = document.getElementById("offline-used");
+  var offlineDeleteAll = document.getElementById("offline-delete-all");
+  var offlineOffer = document.getElementById("offline-offer");
+  var offlineProgress = document.getElementById("offline-progress");
+  var offlineDialog = document.getElementById("offline-dialog");
+  var offlineDialogProgress = document.getElementById("offline-dialog-progress");
+  var readerOfflineBtn = document.getElementById("reader-offline");
+  var offlineLists = {}; // book id -> GET /api/tractates, once loaded
+  var offlineSizes = null; // static/offline/sizes.json (scripts/build_offline_sizes.py), once loaded
+  var offlineDialogTractate = null; // {book, he, label} while the reader's window is open
+
+  function offlineTractates(book) {
+    if (offlineLists[book]) return Promise.resolve(offlineLists[book]);
+    return networkFetch("/api/tractates?book=" + encodeURIComponent(book), {}).then(function (response) {
+      if (!response.ok) throw new Error("tractates " + response.status);
+      return response.json();
+    }).then(function (list) { offlineLists[book] = list; return list; });
+  }
+
+  function loadOfflineSizes() {
+    if (offlineSizes) return Promise.resolve(offlineSizes);
+    return fetch(OFFLINE_SIZES_FILE).then(function (response) {
+      if (!response.ok) throw new Error("sizes " + response.status);
+      return response.json();
+    }).then(function (sizes) { offlineSizes = sizes; return sizes; });
+  }
+
+  function aboutSize(bytes) {
+    return bytes ? t(locale, "offline.about", { size: OfflineStore.formatMb(bytes) }) : "";
+  }
+
+  function tractateLabel(tractate) {
+    return locale === "he" ? tractate.he : tractate.en || tractate.he;
+  }
+
+  function offlinePartName(part) { return t(locale, "offline.part." + part); }
+
+  function offlinePartBook(part) {
+    if (offlineSizes && offlineSizes.parts[part]) return offlineSizes.parts[part].book;
+    return part.indexOf("bavli-") === 0 ? READER_BOOK : part === "yerushalmi" || part === "tosefta" ? part : "mishnah";
+  }
+
+  // What a part takes: whole, or for one tractate.
+  function offlinePartSize(part, tractateHe) {
+    var sized = offlineSizes && offlineSizes.parts[part];
+    if (!sized) return 0;
+    return tractateHe ? sized.tractates[tractateHe] || 0 : sized.bytes;
+  }
+
+  // A saved part is a unit: "part:<part>" whole, "<part>|<tractate>" for one tractate.
+  function offlineUnit(part, tractateHe) { return tractateHe ? part + "|" + tractateHe : "part:" + part; }
+
+  function offlinePartFromId(id) {
+    var cut = id.indexOf("|");
+    return cut === -1 ? { part: id.replace(/^part:/, ""), tractate: null } : { part: id.slice(0, cut), tractate: id.slice(cut + 1) };
+  }
+
+  // Every page of a Bavli tractate, from its first to its last, both sides.
+  function bavliPages(range) {
+    var pages = [];
+    if (!range) return pages;
+    for (var daf = range.first.daf; daf <= range.last.daf; daf++) {
+      ["a", "b"].forEach(function (amud) {
+        if (daf === range.first.daf && amud < range.first.amud) return;
+        if (daf === range.last.daf && amud > range.last.amud) return;
+        pages.push({ daf: daf, amud: amud });
+      });
+    }
+    return pages;
+  }
+
+  // The API answers a part needs for one tractate: one a page in the Bavli, one a chapter elsewhere.
+  function offlinePartPaths(part, tractate) {
+    var paths = [];
+    if (part.indexOf("bavli-") === 0) {
+      var kind = part.slice("bavli-".length);
+      bavliPages(tractate.pageRange).forEach(function (page) {
+        var base = { book: READER_BOOK, tractate: tractate.he, daf: String(page.daf), amud: page.amud };
+        if (kind === "text") paths.push("/api/daf?" + new URLSearchParams(base));
+        else if (kind === "english") paths.push("/api/daf/translation?" + new URLSearchParams({ tractate: tractate.he, daf: String(page.daf), amud: page.amud }));
+        else paths.push("/api/commentary?" + new URLSearchParams(Object.assign(base, { commentary: kind })));
+      });
+      return paths;
+    }
+    for (var chapter = 1; chapter <= (tractate.chapters || 0); chapter++) {
+      if (part === "mishnah" || part === "yerushalmi" || part === "tosefta") {
+        paths.push("/api/mishnah?" + new URLSearchParams({ book: part, tractate: tractate.he, chapter: String(chapter) }));
+      } else {
+        paths.push("/api/mishnah-commentary?" + new URLSearchParams({ tractate: tractate.he, chapter: String(chapter), commentary: part }));
+      }
+    }
+    return paths;
+  }
+
+  // Save one choice: a part for one tractate, or for every tractate it covers.
+  function saveOfflinePart(id, onProgress) {
+    var choice = offlinePartFromId(id);
+    var book = offlinePartBook(choice.part);
+    return Promise.all([offlineTractates(book), loadOfflineSizes().catch(function () { return null; })]).then(function (loaded) {
+      var covered = loaded[1] && loaded[1].parts[choice.part] ? loaded[1].parts[choice.part].tractates : null;
+      var paths = ["/api/books", "/api/tractates?book=" + encodeURIComponent(book)];
+      loaded[0].tractates.forEach(function (tractate) {
+        if (choice.tractate ? tractate.he !== choice.tractate : covered && !covered[tractate.he]) return;
+        paths = paths.concat(offlinePartPaths(choice.part, tractate));
+      });
+      return offlineStore.save(offlineUnit(choice.part, choice.tractate), paths, { onProgress: onProgress });
+    });
+  }
+
+  function deleteOfflinePart(id) {
+    return offlineStore.remove(id).then(refreshOfflineSettings);
+  }
+
+  function renderOfflineUsed() {
+    offlineStore.used().then(function (bytes) {
+      if (bytes === null) return;
+      offlineUsed.hidden = false;
+      offlineUsed.textContent = t(locale, "offline.used", { size: OfflineStore.formatMb(bytes) });
+    });
+  }
+
+  // Save what was ticked, one after another, with the progress shown under the button.
+  function runOfflineSave(items, progress) {
+    offlineSettingsChooser.busy(true);
+    offlineDialogChooser.busy(true);
+    progress.hidden = false;
+    var queue = items.map(function (item) {
+      return { id: item.id, label: item.label, save: function (onProgress) { return saveOfflinePart(item.id, onProgress); } };
+    });
+    return OfflineStore.saveEach(queue, function (i, count, item, done, total) {
+      progress.textContent = t(locale, "offline.savingEach", { name: item.label, n: i + 1, count: count })
+        + (total ? " " + Math.round((done / total) * 100) + "%" : "");
+    }).then(function (result) {
+      offlineSettingsChooser.busy(false);
+      offlineDialogChooser.busy(false);
+      progress.textContent = result.failed
+        ? t(locale, "offline.savedSome", { saved: result.saved, count: queue.length })
+        : t(locale, "offline.savedEach", { count: result.saved });
+      return refreshOfflineSettings();
+    });
+  }
+
+  // A download tapped on a connection the browser names and that is not Wi-Fi asks first. Where
+  // the browser doesn't tell (most but Chrome on Android), it goes ahead. Rejects on "cancel".
+  function confirmWithoutWifi(items) {
+    var type = OfflineStore.connectionType();
+    if (!type || type === "unknown" || type === "none" || OfflineStore.onWifi()) return Promise.resolve();
+    var dialog = document.getElementById("offline-wifi-confirm");
+    var bytes = items.reduce(function (sum, item) { return sum + (item.bytes || 0); }, 0);
+    document.getElementById("offline-wifi-confirm-text").textContent = t(locale, "offline.noWifiConfirm", { size: OfflineStore.formatMb(bytes) });
+    return new Promise(function (resolve, reject) {
+      function answer(yes) {
+        dialog.querySelector("#offline-wifi-confirm-yes").onclick = null;
+        dialog.querySelector("#offline-wifi-confirm-no").onclick = null;
+        if (dialog.close) dialog.close(); else dialog.removeAttribute("open");
+        if (yes) resolve(); else reject(new Error("cancelled"));
+      }
+      dialog.querySelector("#offline-wifi-confirm-yes").onclick = function () { answer(true); };
+      dialog.querySelector("#offline-wifi-confirm-no").onclick = function () { answer(false); };
+      dialog.oncancel = function (event) { event.preventDefault(); answer(false); };
+      if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
+    });
+  }
+
+  function offlineChooser(prefix, progress) {
+    return OfflineStore.chooser({
+      summary: document.getElementById(prefix + "-selected"),
+      button: document.getElementById(prefix + "-save"),
+      text: function (key, vars) { return t(locale, key, vars); },
+      format: function (bytes) { return aboutSize(bytes) || OfflineStore.formatMb(0); },
+      formatSaved: OfflineStore.formatMb,
+      onSave: function (items) {
+        return confirmWithoutWifi(items).then(function () { return runOfflineSave(items, progress); });
+      },
+      onDelete: deleteOfflinePart,
+    });
+  }
+  var offlineSettingsChooser = window.OfflineStore && offlineChooser("offline", offlineProgress);
+  var offlineDialogChooser = window.OfflineStore && offlineChooser("offline-dialog", offlineDialogProgress);
+
+  // A part's choice for a row: saved for this tractate, saved whole, or one to tick.
+  function offlineChoice(units, part, tractateHe, label) {
+    var whole = units[offlineUnit(part)];
+    var own = tractateHe ? units[offlineUnit(part, tractateHe)] : null;
+    if (tractateHe && whole && !own) {
+      var wholeLabel = label + " (" + t(locale, "offline.whole") + ")";
+      return { id: offlineUnit(part), label: wholeLabel, bytes: 0, saved: whole.bytes };
+    }
+    var saved = tractateHe ? own : whole;
+    return { id: offlineUnit(part, tractateHe), label: label, bytes: offlinePartSize(part, tractateHe), saved: saved ? saved.bytes : null };
+  }
+
+  function offlineKindName(part) { return t(locale, "offline.kind." + part.slice("bavli-".length)); }
+
+  // The settings: three groups that open. The Mishnah and its commentaries, the Yerushalmi and the
+  // Tosefta, and the Bavli: each kind for the whole Shas, then each seder's tractates by kind.
+  function renderOfflineSettings(units) {
+    function row(part, label) { return { name: label, parts: [offlineChoice(units, part, null, label)] }; }
+    offlineSettingsChooser.render(document.getElementById("offline-mishnah-parts"), OFFLINE_MISHNAH_PARTS.map(function (part) { return row(part, offlinePartName(part)); }));
+    offlineSettingsChooser.render(document.getElementById("offline-yerushalmi-parts"), OFFLINE_YERUSHALMI_PARTS.map(function (part) { return row(part, offlinePartName(part)); }));
+    offlineSettingsChooser.render(document.getElementById("offline-bavli-whole"), OFFLINE_BAVLI_PARTS.map(function (part) { return row(part, offlineKindName(part)); }));
+    var seders = document.getElementById("offline-seders");
+    if (!offlineSizes) return;
+    if (seders.children.length !== offlineSizes.seders.length) {
+      seders.textContent = "";
+      offlineSizes.seders.forEach(function (seder) {
+        var details = el("details", "offline-books-box");
+        details.appendChild(el("summary", "", seder[0]));
+        details.appendChild(el("ul", "offline-books"));
+        seders.appendChild(details);
+      });
+    }
+    var labels = {};
+    (offlineLists[READER_BOOK] ? offlineLists[READER_BOOK].tractates : []).forEach(function (tractate) { labels[tractate.he] = tractateLabel(tractate); });
+    offlineSizes.seders.forEach(function (seder, i) {
+      offlineSettingsChooser.render(seders.children[i].querySelector("ul"), seder[1].map(function (he) {
+        return {
+          name: labels[he] || he,
+          parts: OFFLINE_BAVLI_PARTS.filter(function (part) { return offlinePartSize(part, he); }).map(function (part) {
+            return offlineChoice(units, part, he, offlineKindName(part));
+          }),
+        };
+      }));
+    });
+  }
+
+  // The reader's window: the parts of the tractate it shows, each with that tractate's size.
+  function renderOfflineDialog(units) {
+    if (!offlineDialogTractate) return;
+    var he = offlineDialogTractate.he;
+    var book = offlineDialogTractate.book;
+    document.getElementById("offline-dialog-title").textContent = t(locale, "offline.dialogTitle", { name: offlineDialogTractate.label });
+    var parts = book === READER_BOOK ? OFFLINE_BAVLI_PARTS : book === "mishnah" ? ["mishnah", "bartenura", "rambam", "tosafot-yom-tov"] : [book];
+    offlineDialogChooser.render(document.getElementById("offline-dialog-parts"), parts.filter(function (part) {
+      return !offlineSizes || offlinePartSize(part, he);
+    }).map(function (part) {
+      var label = book === READER_BOOK ? offlineKindName(part) : offlinePartName(part);
+      var choice = offlineChoice(units, part, he, label);
+      return { name: choice.label, parts: [choice] };
+    }));
+  }
+
+  function refreshOfflineSettings() {
+    renderOfflineUsed();
+    return Promise.all([
+      offlineStore.units(),
+      loadOfflineSizes().catch(function () { return null; }),
+      offlineTractates(READER_BOOK).catch(function () { return null; }),
+    ]).then(function (loaded) {
+      renderOfflineSettings(loaded[0]);
+      renderOfflineDialog(loaded[0]);
+      document.getElementById("offline-keep-ahead-label").textContent = t(locale, "offline.keepAhead")
+        + (offlineSizes ? " (" + aboutSize(offlineSizes.ahead) + ")" : "");
+    });
+  }
+
+  function openOfflineDialog() {
+    if (!readerData || !readerData.tractate) return;
+    var he = readerData.tractate.he;
+    offlineDialogTractate = { book: isMishnahData(readerData) ? chapterBookOf(he) : READER_BOOK, he: he, label: tractateLabel(readerData.tractate) };
+    offlineDialogProgress.hidden = true;
+    offlineDialogChooser.clear();
+    refreshOfflineSettings();
+    if (offlineDialog.showModal) offlineDialog.showModal();
+    else offlineDialog.setAttribute("open", "");
+  }
+
+  function closeOfflineDialog() {
+    offlineDialogTractate = null;
+    if (offlineDialog.close) offlineDialog.close();
+    else offlineDialog.removeAttribute("open");
+  }
+
+  // On the first visit only, a bar points to the settings. It is never shown again, answered or not.
+  function maybeOfferOffline() {
+    if (!navigator.onLine || localStorage.getItem(OFFLINE_OFFER_KEY)) return;
+    localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+    offlineStore.units().then(function (units) {
+      if (!Object.keys(units).length) offlineOffer.hidden = false;
+    });
+  }
+
+  if (offlineStore && offlineStore.supported) {
+    offlineSection.hidden = false;
+    readerOfflineBtn.hidden = false;
+    refreshOfflineSettings();
+    readerOfflineBtn.addEventListener("click", openOfflineDialog);
+    document.getElementById("offline-dialog-close").addEventListener("click", closeOfflineDialog);
+    offlineDialog.addEventListener("close", function () { offlineDialogTractate = null; });
+    window.addEventListener(LOCALE_CHANGED_EVENT, refreshOfflineSettings);
+    offlineDeleteAll.addEventListener("click", function () {
+      offlineStore.removeAll().then(refreshOfflineSettings);
+    });
+    document.getElementById("offline-offer-open").addEventListener("click", function () {
+      offlineOffer.hidden = true;
+      localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+      openAiSettings();
+      offlineSection.scrollIntoView({ block: "start" });
+    });
+    document.getElementById("offline-offer-later").addEventListener("click", function () {
+      offlineOffer.hidden = true;
+      localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+    });
+    try { maybeOfferOffline(); } catch (err) { /* no localStorage: no offer */ }
+  }
+
   apiFetch("/api/health")
     .catch(function () {})
     .then(disarmHealthWaking);
 
   // Once the page has settled, keep the coming days' pages ready on the device.
-  setTimeout(function () { keepAheadReady(0); }, 3000);
+  // The coming days are kept ready only when the visitor turns it on in the settings
+  // ("shas-radar:keep-ahead"), because it downloads without a tap each time the page opens, and
+  // by default only on Wi-Fi ("shas-radar:keep-ahead-wifi"), where the browser can tell.
+  if (window.OfflineStore) {
+    var keepAheadSetting = OfflineStore.keepAheadSetting({
+      key: "shas-radar:keep-ahead",
+      toggle: document.getElementById("offline-keep-ahead"),
+      wifi: document.getElementById("offline-keep-ahead-wifi"),
+      note: document.getElementById("offline-wifi-note"),
+      text: function (key) { return t(locale, key); },
+      run: function () { keepAheadReady(0); },
+    });
+    window.addEventListener(LOCALE_CHANGED_EVENT, keepAheadSetting.sync);
+  }
 
   var initialPosition = readerPositionFromAddress();
   var initial = fromHash();

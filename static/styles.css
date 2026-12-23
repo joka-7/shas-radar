@@ -528,6 +528,10 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .commentary-body { margin-top: .5rem; color: var(--text-soft); }
 .commentary-body .copy { display: inline-block; margin-top: .6rem; }
 .commentary-body .attribution { margin-top: .6rem; font-size: .85em; }
+/* The reading text follows the settings' text size (app.js sets data-text-size on <html>). */
+:root { --read-scale: 1; }
+:root[data-text-size="small"] { --read-scale: .88; }
+:root[data-text-size="large"] { --read-scale: 1.2; }
 .paragraph-text {
   margin: .5rem 0 0;
   padding: .65rem .8rem;
@@ -535,7 +539,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   border-radius: var(--radius-sm);
   color: var(--text);
   font-family: var(--font-verse);
-  font-size: 1.05rem;
+  font-size: calc(1.05rem * var(--read-scale));
   line-height: 1.9;
   direction: rtl;
 }
@@ -775,8 +779,16 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 }
 .footer a { color: var(--accent-text); }
 #footer-attribution { margin-bottom: .2rem; }
-.card-translation { margin: .5rem 0 0; font-size: .92rem; line-height: 1.5; color: var(--text-soft); text-align: start; }
+.card-translation { margin: .5rem 0 0; font-size: calc(.92rem * var(--read-scale)); line-height: 1.5; color: var(--text-soft); text-align: start; }
 .card-translation-credit { display: block; margin-top: .2rem; font-size: .72rem; color: var(--text-faint); }
+.footer-feedback {
+  margin: 0 0 .6rem; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--accent-text); font: inherit; font-size: .9rem; text-decoration: underline;
+}
+.footer-dedications { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: .4rem 1.4rem; margin: .6rem 0 0; }
+.footer-memorial { margin: 0; }
+.footer-memorial summary { cursor: pointer; }
+.footer-dedication { display: block; margin: .1rem 0 0; font-size: .8rem; line-height: 1.3; }
 .footer-credits { margin: 0 0 .6rem; color: var(--text-faint); font-size: .85rem; }
 .footer-credits summary { cursor: pointer; }
 .footer-credits p { margin: .4rem 0 0; }
@@ -862,17 +874,21 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   margin-bottom: .6rem;
 }
 .ai-settings-head h2 { margin: 0; font-family: var(--font-verse); font-size: 1.2rem; }
-.ai-chat-tools { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.ai-chat-tools { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.ai-chat-tools .copy { padding: .4rem .6rem; font-size: .85rem; min-height: 0; }
+@media (max-width: 400px) { .ai-chat-tools { gap: .3rem; } .ai-chat-tools .copy { padding: .4rem .45rem; font-size: .78rem; } }
 .ai-chat-saved { max-height: 50vh; overflow-y: auto; }
+/* Close: coloured and bold wherever it appears, so it is easy to find. */
 .dialog-close {
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  background: var(--accent);
+  border: 1px solid var(--accent);
   border-radius: 999px;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  font-size: .9rem;
-  color: var(--text-soft);
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--seg-on-text);
   cursor: pointer;
 }
 
@@ -881,17 +897,31 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   padding-top: 1.1rem;
   border-top: 1px dashed var(--line);
 }
+/* Two levels only: a section's title, then its rows' titles, each one size everywhere. */
 .settings-section-title {
   margin: 0 0 .6rem;
-  font-size: .85rem;
+  font-size: 1.05rem;
   font-weight: 700;
+  color: var(--text);
+}
+.settings-sub-title {
+  margin: .9rem 0 .35rem;
+  font-size: .85rem;
+  font-weight: 600;
   color: var(--text-soft);
+}
+.settings-section-title + .settings-sub-title { margin-top: 0; }
+.settings-credit {
+  margin: 0 0 .4rem;
+  font-size: .75rem;
+  color: var(--text-faint);
+  text-align: center;
 }
 /* Inside the dialog the lang switch sits on a light surface, not the
    header's colored background, so it needs its own readable palette rather
    than the white-on-color one further up this file. */
 .ai-settings-dialog .lang-switch { background: var(--surface-2); }
-.ai-settings-dialog .lang-btn { color: var(--text-soft); }
+.ai-settings-dialog .lang-btn { flex: 1; color: var(--text-soft); }
 .ai-settings-dialog .lang-btn:hover { opacity: 1; color: var(--text); }
 .ai-settings-dialog .lang-btn.active { background: var(--accent); color: var(--seg-on-text); }
 
@@ -915,6 +945,8 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   cursor: pointer;
 }
 .settings-install-btn:hover { opacity: .92; }
+.settings-install-btn[hidden] { display: none; }
+.settings-install-btn:not([hidden]) { margin-bottom: .6rem; }
 .settings-install-btn svg {
   width: 18px;
   height: 18px;
@@ -1013,6 +1045,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .ai-chat-dialog[open] { display: flex; flex-direction: column; }
 .ai-chat-form { display: flex; flex-direction: column; min-height: 0; }
 
+.ai-chat-messages[hidden] { display: none; }
 .ai-chat-messages {
   flex: 1;
   min-height: 8rem;
@@ -1034,6 +1067,48 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .ai-chat-bubble-assistant { align-self: flex-start; background: var(--surface-2); color: var(--text); }
 .ai-chat-bubble-user { align-self: flex-end; background: var(--accent-soft); color: var(--accent-text); }
 .ai-chat-bubble-pending { opacity: .65; }
+.chat-menu { display: flex; gap: .4rem; margin-top: -.2rem; }
+.copy-row { display: flex; gap: .4rem; flex-wrap: wrap; margin: .2rem 0 .6rem; }
+.copy-row button { padding: .3rem .8rem; font-size: .8rem; min-height: 0; }
+.copy-row-anchor { background: var(--accent-soft); border-radius: var(--radius-sm); }
+.reader-selection-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .6rem .8rem calc(.6rem + env(safe-area-inset-bottom));
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border, rgba(0, 0, 0, .15));
+  box-shadow: 0 -3px 12px rgba(0, 0, 0, .12);
+  user-select: none;
+}
+.reader-selection-bar[hidden] { display: none; }
+.reader-selection-label { flex: 1; font-size: .85rem; }
+.reader-selection-bar button { padding: .45rem 1rem; font-size: .85rem; min-height: 0; }
+.chat-menu.chat-menu-user { align-self: flex-end; }
+.chat-menu.chat-menu-assistant { align-self: flex-start; }
+.chat-menu button { padding: .3rem .8rem; font-size: .8rem; }
+.ai-chat-messages.chat-selecting .ai-chat-bubble { cursor: pointer; }
+.ai-chat-messages.chat-selecting .ai-chat-bubble::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: .8rem;
+  height: .8rem;
+  margin-inline-end: .7rem;
+  border: 1.5px solid var(--muted, #8a8576);
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.ai-chat-messages.chat-selecting .ai-chat-bubble.chat-picked::before { background: var(--accent); border-color: var(--accent); }
+.ai-chat-actions { display: flex; align-items: center; gap: .4rem; padding-top: .5rem; border-top: 1px solid var(--border, rgba(0, 0, 0, .12)); }
+.ai-chat-actions[hidden] { display: none; }
+.ai-chat-picked { flex: 1; font-size: .85rem; white-space: nowrap; }
+.ai-chat-actions button { padding: .4rem .7rem; font-size: .85rem; min-height: 0; }
+.ai-chat-dialog.chat-selecting .ai-chat-composer { display: none; }
 .ai-chat-bubble-error {
   align-self: stretch;
   max-width: 100%;
@@ -1080,6 +1155,8 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 /* A fixed dark ink: --accent-text turns light in dark mode, which the white pill can't carry. */
 .view-tab.active { background: #fff; color: #1f2c42; opacity: 1; }
 .view-tab:focus-visible { outline: 2.5px solid #fff; outline-offset: 2px; }
+/* Four tabs in French need more than a narrow phone has at the usual padding. */
+@media (max-width: 400px) { .view-tab { padding: .4rem .7rem; font-size: .85rem; } }
 
 .reader:not([hidden]) { display: block; margin-top: 1.25rem; }
 /* minmax(0, 1fr), not auto: an auto column grows to the longest option inside a
@@ -1215,7 +1292,11 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .reader-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
 .search-head:not([hidden]) { display: flex; align-items: center; gap: .5rem; margin: .6rem 0; }
 .search-title { margin: 0; flex: 1 1 auto; min-width: 0; font-size: 1.05rem; color: var(--accent-text); overflow-wrap: anywhere; }
-.reader-icons:not([hidden]) { display: flex; gap: .35rem; flex: 0 0 auto; margin-inline-start: auto; }
+.reader-icons:not([hidden]) { display: flex; gap: .25rem; flex: 0 0 auto; margin-inline-start: auto; }
+/* The reader's top icons are a little smaller, so the page's name keeps its room. */
+.reader-icons .ibtn { width: 38px; height: 38px; }
+.reader-icons .ibtn svg { width: 18px; height: 18px; }
+.reader-icons #reader-offline svg { width: 22px; height: 22px; stroke-width: 2; }
 /* An icon button: the bookmark fills when the page is saved, the list carries a count. */
 .ibtn {
   position: relative;
@@ -1269,6 +1350,12 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   border: 0;
   cursor: pointer;
 }
+.chat-saved-row { border-bottom: 1px solid var(--line); }
+.chat-saved-open { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: .1rem; padding: .5rem .6rem; }
+.chat-saved-title { font-weight: 600; }
+.chat-saved-meta { font-size: .8rem; color: var(--text-faint); }
+.chat-saved-current { background: var(--surface-2, rgba(127, 127, 127, .14)); border-radius: var(--radius); }
+.chat-saved-sure { color: var(--danger, #b3261e); font-weight: 700; }
 .reader-saved-panel { min-width: 14rem; max-height: 60vh; overflow-y: auto; }
 .reader-card {
   background: var(--surface);
@@ -1281,7 +1368,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .reader-segment {
   margin: 0 0 .6rem;
   font-family: var(--font-verse);
-  font-size: 1.2rem;
+  font-size: calc(1.2rem * var(--read-scale));
   line-height: 2;
   direction: rtl;
   unicode-bidi: isolate;
@@ -1302,7 +1389,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .daf-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; direction: rtl; } /* the page is Hebrew whatever the UI language, and the scroll code relies on it */
 /* The renderer places its columns absolutely; without a positioned parent they escape the scroller and widen the whole page. */
 .daf { position: relative; }
-.daf-plain { margin: 0; font-family: Vilna, var(--font-verse); font-size: 1.15rem; line-height: 1.8; text-align: justify; hyphens: none; }
+.daf-plain { margin: 0; font-family: Vilna, var(--font-verse); font-size: calc(1.15rem * var(--read-scale)); line-height: 1.8; text-align: justify; hyphens: none; }
 /* The fonts daf-renderer sets the page in: its own names, Vilna for the Gemara and Rashi for both
    commentaries (the print sets Tosafot in Rashi script too). SIL OFL, see static/vendor/daf-renderer. */
 @font-face { font-family: Vilna; src: url("/vendor/daf-renderer/Mekorot-Vilna.ttf"); font-display: block; }
@@ -1349,6 +1436,7 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .dafyomi-num { display: flex; flex-direction: column; font-size: .8rem; line-height: 1.25; font-weight: 600; color: var(--text); }
 .dafyomi-daf { font-size: .8rem; line-height: 1.25; overflow-wrap: anywhere; }
 .dafyomi-done { position: absolute; top: .2rem; inset-inline-end: .25rem; color: var(--accent); font-weight: 700; }
+.dafyomi-logged { position: absolute; bottom: .15rem; inset-inline-end: .3rem; color: var(--accent); font-size: 1rem; line-height: 1; }
 .dafyomi-hebrew { color: var(--text-faint); font-size: .66rem; font-weight: 400; }
 @media (min-width: 560px) {
   .dafyomi-num { flex-direction: row; gap: .3rem; align-items: baseline; font-size: .75rem; font-weight: 400; color: var(--text-faint); }
@@ -1380,6 +1468,8 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 /* --- The selected day in the calendar: what it asks for, open it, mark it learned ---- */
 .cal-day { margin: .75rem 0 0; padding: .6rem .8rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .cal-day-title { margin: 0 0 .5rem; font-weight: 700; }
+.cal-day-learned { margin: 0 0 .5rem; font-size: .9rem; color: var(--text-faint); }
+.cal-day-learned[hidden] { display: none; }
 .cal-day-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .cal-day-actions .copy[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .dafyomi-day.selected { box-shadow: 0 0 0 2px var(--accent); }
@@ -1388,6 +1478,8 @@ button.dafyomi-day:hover { background: var(--surface-2); }
    they came from Az Kavanu) going back there. Icons alone left both unclear on a phone. */
 .reader-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .9rem; }
 /* One row of tools under the title: learned and note. An open note takes a row of its own. */
+/* the repeat of the done button below the text */
+.reader-actions-bottom { margin: .75rem 0 0; }
 .reader-actions .reader-note-box { margin: 0; align-self: center; }
 .reader-actions .reader-note-box[open] { flex: 1 1 100%; order: 9; }
 .reader-actions .reader-note-box > summary { min-height: 40px; }
@@ -1644,13 +1736,6 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .reader-info-list { margin: .3rem 0 .5rem; padding-inline-start: 1.2rem; color: var(--text-soft); }
 .reader-multiline { white-space: pre-line; }
 
-/* On a phone the title gets its own line and the icons sit under it, so a long name is never squeezed. */
-@media (max-width: 560px) {
-  .reader-head { gap: .35rem; }
-  .reader-citation { font-size: 1rem; overflow-wrap: anywhere; }
-  .reader-icons:not([hidden]) { gap: .2rem; }
-  .reader-icons .ibtn { width: 34px; height: 34px; }
-}
 
 /* Book, tractate, daf and side stay in one row on a phone too: the tractate takes what is left, the
    daf and the side buttons are small. */
@@ -1802,3 +1887,62 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .ai-chat-quote-open .ai-chat-quote-text { display: block; max-height: 12rem; overflow: auto; }
 .ai-chat-quote-actions { display: flex; gap: .4rem; margin-top: .4rem; }
 .ai-chat-quote-actions .copy { font-size: .8rem; }
+
+/* Saving for use with no network: the settings list, and the one-time offer. */
+.offline-books-box { margin: .4rem 0; }
+.offline-books-box summary { cursor: pointer; padding: .25rem 0; }
+/* The three groups (Mishnah, Yerushalmi, Bavli) open one at a time; the seders open inside the Bavli. */
+.offline-group { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .2rem .6rem; }
+.offline-group > summary { font-weight: 700; color: var(--text); }
+.offline-seders { padding-inline-start: .4rem; }
+/* A tractate's row: its name on a line of its own, its parts under it, each box beside its name. */
+.offline-seders .offline-book { flex-wrap: wrap; }
+.offline-seders .offline-book-name { flex: 1 1 100%; font-weight: 600; }
+.offline-seders .offline-book-parts { flex: 1 1 100%; flex-direction: column; gap: .15rem; }
+.offline-seders .offline-part-choice { display: flex; justify-content: space-between; width: 100%; }
+.offline-hint { margin: .35rem 0; font-size: .85rem; color: var(--text-soft); }
+.offline-check { display: block; margin: .5rem 0 .2rem; font-size: .9rem; }
+.offline-sub { margin-inline-start: 1.6rem; }
+.offline-check input:disabled + span { opacity: .5; }
+.offline-selected { font-weight: 600; color: var(--text); }
+.offline-book-parts { display: flex; flex-wrap: wrap; gap: .25rem .9rem; flex: 1; }
+.offline-part-choice { display: inline-flex; align-items: center; gap: .4rem; }
+.offline-part-alone { flex: 1; justify-content: space-between; }
+/* On a phone a long name wraps rather than widening the row. */
+.offline-book, .offline-book-parts, .offline-part-choice, .offline-choice-name { min-width: 0; }
+.offline-choice-name { overflow-wrap: anywhere; }
+.offline-part-choice { flex-wrap: wrap; }
+.offline-book-state { white-space: nowrap; flex: 0 0 auto; }
+.offline-choice-name input { margin-inline-end: .35rem; }
+.offline-remove { padding: .15rem .5rem; font-size: .8rem; }
+.offline-dialog { box-sizing: border-box; max-width: min(28rem, calc(100vw - 1.5rem)); width: calc(100vw - 1.5rem); padding: .9rem; overflow-x: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+.offline-dialog::backdrop { background: rgba(0, 0, 0, .35); }
+.offline-dialog-title { margin: 0 0 .4rem; font-size: 1.05rem; }
+.offline-dialog .offline-books { max-height: 50vh; }
+.offline-dialog-close { margin-top: .6rem; background: var(--accent); color: var(--seg-on-text); border-color: var(--accent); font-weight: 700; }
+.offline-books { list-style: none; margin: 0; padding: 0 .35rem; max-height: 40vh; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; }
+.offline-book { display: flex; align-items: center; gap: .5rem; padding: .25rem 0; }
+.offline-book-name { flex: 1; }
+.offline-book-state { font-size: .8rem; color: var(--text-soft); }
+.offline-offer { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .75rem 0; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); }
+.offline-offer span { flex: 1 1 14rem; }
+.offline-offer[hidden] { display: none; }
+
+/* The offline section's three kinds of control, each its own look: the download (filled, arrow
+   down), the remove-all (small, red, bin) and the space used (plain grey text, phone). The icons
+   are masks so they take the text's colour; the button's text is rewritten by offline-store.js,
+   so the icon cannot be an element inside it. */
+.offline-primary, .offline-danger, .offline-used { display: inline-flex; align-items: center; gap: .4rem; }
+.offline-primary::before, .offline-danger::before, .offline-used::before {
+  content: ""; flex: 0 0 auto; width: 1.05em; height: 1.05em; background: currentColor;
+  -webkit-mask: var(--offline-icon) center / contain no-repeat; mask: var(--offline-icon) center / contain no-repeat;
+}
+.offline-primary[hidden], .offline-danger[hidden], .offline-used[hidden] { display: none; }
+.offline-danger { --offline-danger: #b3261e; }
+@media (prefers-color-scheme: dark) { .offline-danger { --offline-danger: #f2b8b5; } }
+.offline-primary { background: var(--accent); color: var(--seg-on-text); border-color: var(--accent); font-weight: 600; margin-top: .4rem;
+  --offline-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14'/%3E%3C/svg%3E"); }
+.offline-danger { font-size: .8rem; padding: .25rem .7rem; color: var(--offline-danger); border-color: currentColor; background: transparent; margin-top: .3rem;
+  --offline-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/%3E%3C/svg%3E"); }
+.offline-used { display: flex;
+  --offline-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='2.5' width='10' height='19' rx='2'/%3E%3Cpath d='M10.8 18.5h2.4'/%3E%3C/svg%3E"); }

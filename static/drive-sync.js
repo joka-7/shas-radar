@@ -43,8 +43,6 @@
   // allows between a tap and a window opened for it.
   var NOTICE_MS = 2500;
   var PARALLEL = 4;
-  // How many synced items must be missing at once, and more than half of the ledger, to count as lost storage.
-  var LOST_STORAGE_MIN = 3;
 
   function SyncError(code, message) {
     var error = new Error(message);
@@ -55,16 +53,11 @@
 
   // What to do so local and remote agree. `local` and `remote` map a file name to the saved item
   // ({savedAt}) or the Drive file ({fileId, sa, del}); `ledger` is what this device last synced
-  // ({sa}), which is how "deleted here" is told from "never had it".
-  function reconcile(local, remote, ledger, now) {
-    // Items this device synced before and no longer has, that are still live on Drive. One or two are
-    // deletions made here; many at once mean the device lost its storage (the browser cleared it), and
-    // then Drive's copy is restored instead of being marked deleted for every device.
-    var vanished = Object.keys(ledger).filter(function (name) {
-      var r = remote[name];
-      return !local[name] && r && !r.del && r.sa <= ledger[name].sa;
-    });
-    var storageLost = vanished.length >= LOST_STORAGE_MIN && vanished.length * 2 > Object.keys(ledger).length;
+  // ({sa}). `deleted` maps the names of the items the visitor deleted or unsaved here to true: only
+  // those are marked deleted on Drive. An item that is merely missing here (the browser dropped this
+  // site's storage, say) is never taken as a deletion; Drive's copy is brought back instead.
+  function reconcile(local, remote, ledger, now, deleted) {
+    deleted = deleted || {};
     var names = {};
     [local, remote, ledger].forEach(function (map) {
       Object.keys(map).forEach(function (name) { names[name] = true; });
@@ -84,7 +77,7 @@
         if (r.sa > l.savedAt) actions.push({ type: "removeLocal", name: name });
         else actions.push({ type: "push", name: name, fileId: r.fileId, sa: l.savedAt });
       } else if (r && !r.del) {
-        if (e && r.sa <= e.sa && !storageLost) actions.push({ type: "tombstone", name: name, fileId: r.fileId, sa: now });
+        if (e && r.sa <= e.sa && deleted[name]) actions.push({ type: "tombstone", name: name, fileId: r.fileId, sa: now });
         else actions.push({ type: "pull", name: name, fileId: r.fileId, sa: r.sa });
       } else if (r) {
         if (now - r.sa > TOMBSTONE_MS) actions.push({ type: "prune", name: name, fileId: r.fileId });
@@ -94,6 +87,19 @@
       }
     });
     return actions;
+  }
+
+  // The entries this device writes to its own recent file: what it has now and what the file already
+  // held, minus what was hidden. A device whose storage was cleared therefore never writes an empty list
+  // over a file that had entries.
+  function mergeOwnRecents(current, previous, hidden) {
+    var best = {};
+    (previous || []).concat(current || []).forEach(function (entry) {
+      if (!best[entry.id] || best[entry.id].at <= entry.at) best[entry.id] = entry;
+    });
+    return Object.keys(best).map(function (id) { return best[id]; }).filter(function (entry) {
+      return entry.at > (hidden[entry.id] || 0);
+    }).sort(function (a, b) { return b.at - a.at; }).slice(0, RECENT_MAX);
   }
 
   function hex(buffer) {
@@ -146,6 +152,7 @@
     var accountKey = options.prefix + ":drive-account";
     var deviceKey = options.prefix + ":drive-device";
     var recentSigKey = options.prefix + ":drive-recent-sig";
+    var deletedKey = options.prefix + ":drive-deleted";
 
     var status = { phase: clientId ? "signedOut" : "off", at: 0, detail: "", skipped: 0 };
     var listeners = [];
@@ -178,6 +185,17 @@
     function readLedger() {
       try {
         var parsed = JSON.parse(read(local, ledgerKey) || "{}");
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+      } catch (err) {
+        return {};
+      }
+    }
+
+    // The ids the visitor deleted or unsaved here (id -> when), kept until Drive has been told. Only these
+    // are marked deleted on Drive; see reconcile.
+    function readDeleted() {
+      try {
+        var parsed = JSON.parse(read(local, deletedKey) || "{}");
         return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
       } catch (err) {
         return {};
@@ -444,9 +462,13 @@
       var handler = options.recents;
       if (!handler) return Promise.resolve();
       var mine = deviceName();
-      var others = Object.keys(recentFiles).filter(function (name) { return name !== mine; });
-      return Promise.all(others.map(function (name) {
-        return download(recentFiles[name].fileId).then(readRecentFile).catch(function (err) {
+      var ownBefore = [];
+      // This device's own file is read too: when its storage was cleared, what it held comes back from there.
+      return Promise.all(Object.keys(recentFiles).map(function (name) {
+        return download(recentFiles[name].fileId).then(readRecentFile).then(function (file) {
+          if (name === mine) ownBefore = file.entries;
+          return file;
+        }).catch(function (err) {
           if (err && err.name === "SyncError") throw err;
           return null; // a damaged file is left alone
         });
@@ -464,7 +486,7 @@
       }).then(function () {
         return Promise.resolve(handler.own());
       }).then(function (own) {
-        var entries = (own.entries || []).slice(0, RECENT_MAX);
+        var entries = mergeOwnRecents(own.entries, ownBefore, own.hidden || {});
         var hiddenList = Object.keys(own.hidden || {}).map(function (id) { return { id: id, at: own.hidden[id] }; })
           .sort(function (a, b) { return b.at - a.at; }).slice(0, RECENT_MAX * 2);
         var content = JSON.stringify({ v: 1, entries: entries, hidden: hiddenList });
@@ -487,13 +509,30 @@
       var outcome = { changed: false, skipped: 0 };
       var ledger = readLedger();
       var localByName = {};
-      return Promise.all([store.listKept(), listRemote()]).then(function (results) {
+      var deletedIds = readDeleted();
+      var deletedByName = {};
+      return Promise.all(Object.keys(deletedIds).map(function (id) {
+        return nameOf(id, subtle).then(function (name) { deletedByName[name] = id; });
+      })).then(function () {
+        return Promise.all([store.listKept(), listRemote()]);
+      }).then(function (results) {
         return Promise.all(results[0].map(function (item) {
           return nameOf(item.id, subtle).then(function (name) { localByName[name] = item; });
         })).then(function () {
-          var actions = reconcile(localByName, results[1], ledger, now());
+          // An item saved again after it was deleted is no longer a deletion.
+          var marks = {};
+          Object.keys(deletedByName).forEach(function (name) { if (!localByName[name]) marks[name] = true; });
+          var actions = reconcile(localByName, results[1], ledger, now(), marks);
           return mapLimit(actions, PARALLEL, function (action) {
             return apply(action, localByName, ledger, outcome);
+          }).then(function () {
+            // Drive knows about the deletions now (or never had the item); forget the marks.
+            var kept = {};
+            Object.keys(deletedByName).forEach(function (name) {
+              var told = actions.some(function (a) { return a.name === name && (a.type === "tombstone" || a.type === "forget" || a.type === "prune"); });
+              if (!told && now() - deletedIds[deletedByName[name]] < TOMBSTONE_MS) kept[deletedByName[name]] = deletedIds[deletedByName[name]];
+            });
+            write(local, deletedKey, Object.keys(kept).length ? JSON.stringify(kept) : null);
           });
         });
       }).then(function () {
@@ -591,8 +630,20 @@
         write(local, tokenKey, null);
         write(local, enabledKey, null);
         write(local, ledgerKey, null);
+        write(local, deletedKey, null);
         write(local, accountKey, null);
         setStatus("signedOut");
+      },
+
+      // The visitor deleted or unsaved this item here: the next sync marks it deleted on Drive. Without
+      // this call an item that is only missing here is restored from Drive, never deleted there.
+      markDeleted: function (id) {
+        var marks = readDeleted();
+        marks[id] = now();
+        var ids = Object.keys(marks).sort(function (x, y) { return marks[y] - marks[x]; }).slice(0, 500);
+        var trimmed = {};
+        ids.forEach(function (key) { trimmed[key] = marks[key]; });
+        write(local, deletedKey, JSON.stringify(trimmed));
       },
 
       // After a local save or delete; syncs a few seconds later so a burst becomes one pass.
@@ -611,7 +662,7 @@
     };
   }
 
-  var api = { create: create, reconcile: reconcile, nameOf: nameOf, SyncError: SyncError };
+  var api = { create: create, reconcile: reconcile, mergeOwnRecents: mergeOwnRecents, nameOf: nameOf, SyncError: SyncError };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DriveSync = api;
 })(typeof window !== "undefined" ? window : globalThis);
