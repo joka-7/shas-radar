@@ -279,6 +279,12 @@ buttons: **open in the reader**, and **I finished learning**, which puts a ✓ o
 daf in the reader's done marks, and a day the reader has both sides of counts as learned; a Mishna Yomi day is
 marked only in the calendar.
 
+**What was learned on a day.** Every page marked learned in the reader keeps the moment it was marked, so the
+calendar lists, in the day's bar (`#calendar-day-learned`), the pages marked on that date, and a dot sits on
+the day's cell. Nothing extra is stored: the list is read from the reader's done marks (`learnedKeysOn` in
+`static/app.js`), so unmarking a page removes it from the calendar too. The same mark is repeated below the
+text (`#reader-done-bottom`, with its own counter), and the two follow each other.
+
 The month shown and the ones around it are kept on the device, so the tab opens at once even while the
 server sleeps.
 

@@ -3211,6 +3211,9 @@
   var DONE_STORAGE_KEY = "shas-radar:done";
   var readerDoneBtn = document.getElementById("reader-done");
   var readerDoneLabel = document.getElementById("reader-done-label");
+  // The same button again below the text, for marking the page at the end of the study.
+  var readerDoneBottom = document.getElementById("reader-done-bottom");
+  var readerDoneLabelBottom = document.getElementById("reader-done-label-bottom");
 
   function readDone() {
     try {
@@ -3237,6 +3240,12 @@
   var readerTimesLabel = document.getElementById("reader-times-label");
   var readerTimesMinus = document.getElementById("reader-times-minus");
   var readerTimesPlus = document.getElementById("reader-times-plus");
+  var readerTimesBottom = {
+    box: document.getElementById("reader-done-times-bottom"),
+    label: document.getElementById("reader-times-label-bottom"),
+    minus: document.getElementById("reader-times-minus-bottom"),
+    plus: document.getElementById("reader-times-plus-bottom"),
+  };
 
   function readDoneTimes() {
     try {
@@ -3281,22 +3290,30 @@
 
   readerTimesMinus.addEventListener("click", function () { adjustDoneTimes(-1); });
   readerTimesPlus.addEventListener("click", function () { adjustDoneTimes(1); });
+  readerTimesBottom.minus.addEventListener("click", function () { adjustDoneTimes(-1); });
+  readerTimesBottom.plus.addEventListener("click", function () { adjustDoneTimes(1); });
 
   function syncDoneTimes(learned) {
     readerTimesEl.hidden = !learned;
+    readerTimesBottom.box.hidden = !learned;
     if (!learned) return;
     var count = doneTimesOf(savedKey(readerData));
-    readerTimesLabel.textContent = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
-    readerTimesMinus.disabled = count <= 1;
-    readerTimesPlus.disabled = count >= MAX_DONE_TIMES;
+    var text = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
+    readerTimesLabel.textContent = text;
+    readerTimesBottom.label.textContent = text;
+    readerTimesMinus.disabled = readerTimesBottom.minus.disabled = count <= 1;
+    readerTimesPlus.disabled = readerTimesBottom.plus.disabled = count >= MAX_DONE_TIMES;
   }
 
   function syncDoneButton() {
     refreshPositionNote();
     readerDoneBtn.disabled = !readerData;
     var done = !!readerData && !!readDone()[savedKey(readerData)];
-    readerDoneBtn.setAttribute("aria-pressed", done ? "true" : "false");
-    readerDoneLabel.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
+    readerDoneBottom.disabled = !readerData;
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) {
+      button.setAttribute("aria-pressed", done ? "true" : "false");
+    });
+    readerDoneLabel.textContent = readerDoneLabelBottom.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
     syncDoneTimes(done);
     readerKavanuBtn.hidden = !readKavanuContext() || !readerData;
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
@@ -6283,6 +6300,7 @@
 
   readerSaveBtn.addEventListener("click", toggleSaved);
   readerDoneBtn.addEventListener("click", toggleDone);
+  readerDoneBottom.addEventListener("click", toggleDone);
   readerDownloadBtn.addEventListener("click", downloadReaderPage);
   // --- Copy and share the text being read -------------------------------------------------------
   // A tap on a passage offers copy and share for it; the share button also offers the whole page;
@@ -6677,6 +6695,11 @@
     var number = el("span", "dafyomi-num", hebrewLeads ? hebrewText : String(date.getDate()));
     // The two dates sit on separate lines on a phone and side by side on a wide screen (see the CSS).
     number.appendChild(el("span", "dafyomi-hebrew", hebrewLeads ? gregorianText : hebrewText));
+    if (learnedKeysOn(isoDate).length) {
+      var dot = el("span", "dafyomi-logged", "•");
+      dot.title = t(locale, "calendar.learnedOnDay");
+      number.appendChild(dot);
+    }
     return number;
   }
 
@@ -6841,6 +6864,40 @@
   }
 
   // What the selected day asks for, as one line: "ערכין י״א", or "נגעים ד:ג–ד".
+  // The pages marked learned on one calendar date, from the reader's own done marks (key -> when it was
+  // marked): nothing extra is stored, so unmarking a page removes it from here too.
+  var learnedLogCache = { raw: null, byDate: {} };
+
+  function localIsoDate(when) {
+    var date = new Date(when);
+    if (isNaN(date.getTime())) return null;
+    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+  }
+
+  function learnedKeysOn(date) {
+    var raw = localStorage.getItem(DONE_STORAGE_KEY);
+    if (raw !== learnedLogCache.raw) {
+      var byDate = {};
+      var done = readDone();
+      Object.keys(done).forEach(function (key) {
+        var day = localIsoDate(done[key]);
+        if (day) (byDate[day] = byDate[day] || []).push(key);
+      });
+      learnedLogCache = { raw: raw, byDate: byDate };
+    }
+    return learnedLogCache.byDate[date] || [];
+  }
+
+  // "ברכות|2a" is a daf side, "ברכות|4" a chapter of the Mishnah.
+  function doneKeyLabel(key) {
+    var cut = key.indexOf("|");
+    var tractate = key.slice(0, cut);
+    var rest = key.slice(cut + 1);
+    var side = /^(\d+)([ab])$/.exec(rest);
+    if (side) return tractate + " " + dafLabel(Number(side[1])) + amudSuffix({ side: side[2] });
+    return tractate + " " + chapterLabel(Number(rest));
+  }
+
   function calendarDayLearning(day) {
     if (calendarBook === "mishnah") {
       var parts = mishnayotParts(day);
@@ -6868,6 +6925,10 @@
     var mark = document.getElementById("calendar-day-done");
     mark.setAttribute("aria-pressed", learned ? "true" : "false");
     mark.textContent = t(locale, learned ? "calendar.unmark" : "calendar.markDone");
+    var logged = document.getElementById("calendar-day-learned");
+    var keys = learnedKeysOn(selected.date);
+    logged.hidden = keys.length === 0;
+    logged.textContent = keys.length ? t(locale, "calendar.learnedOnDay") + ": " + keys.map(doneKeyLabel).join(" · ") : "";
   }
 
   // The picker of cycles, named in the language on screen.

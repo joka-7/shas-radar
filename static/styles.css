@@ -1432,6 +1432,7 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .dafyomi-num { display: flex; flex-direction: column; font-size: .8rem; line-height: 1.25; font-weight: 600; color: var(--text); }
 .dafyomi-daf { font-size: .8rem; line-height: 1.25; overflow-wrap: anywhere; }
 .dafyomi-done { position: absolute; top: .2rem; inset-inline-end: .25rem; color: var(--accent); font-weight: 700; }
+.dafyomi-logged { position: absolute; bottom: .15rem; inset-inline-end: .3rem; color: var(--accent); font-size: 1rem; line-height: 1; }
 .dafyomi-hebrew { color: var(--text-faint); font-size: .66rem; font-weight: 400; }
 @media (min-width: 560px) {
   .dafyomi-num { flex-direction: row; gap: .3rem; align-items: baseline; font-size: .75rem; font-weight: 400; color: var(--text-faint); }
@@ -1463,6 +1464,8 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 /* --- The selected day in the calendar: what it asks for, open it, mark it learned ---- */
 .cal-day { margin: .75rem 0 0; padding: .6rem .8rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .cal-day-title { margin: 0 0 .5rem; font-weight: 700; }
+.cal-day-learned { margin: 0 0 .5rem; font-size: .9rem; color: var(--text-faint); }
+.cal-day-learned[hidden] { display: none; }
 .cal-day-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .cal-day-actions .copy[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .dafyomi-day.selected { box-shadow: 0 0 0 2px var(--accent); }
@@ -1471,6 +1474,8 @@ button.dafyomi-day:hover { background: var(--surface-2); }
    they came from Az Kavanu) going back there. Icons alone left both unclear on a phone. */
 .reader-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .9rem; }
 /* One row of tools under the title: learned and note. An open note takes a row of its own. */
+/* the repeat of the done button below the text */
+.reader-actions-bottom { margin: .75rem 0 0; }
 .reader-actions .reader-note-box { margin: 0; align-self: center; }
 .reader-actions .reader-note-box[open] { flex: 1 1 100%; order: 9; }
 .reader-actions .reader-note-box > summary { min-height: 40px; }
