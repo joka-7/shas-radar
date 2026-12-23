@@ -22,6 +22,10 @@
  */
 // How long a page or file may wait for the network before the saved copy is shown instead.
 var NETWORK_WAIT_MS = 4000;
+// After one wait ran out the network is taken as slow: for this long every page and file comes from the
+// saved copy straight away, so a page does not wait its 4 seconds again for each file it asks for.
+var SLOW_MODE_MS = 30000;
+var slowUntil = 0;
 var CACHE = "shas-radar-shell-v3";
 // The tractates the visitor chose to save (static/offline-store.js): kept by the page, never
 // cleared here.
@@ -107,12 +111,20 @@ self.addEventListener("fetch", function (event) {
       return hit || Response.error();
     });
   }
+  event.waitUntil(network.catch(function () { /* the copy shown stays */ }));
   // A weak connection can hang for a long time instead of failing, and the app would sit on its splash
   // screen. After a short wait the saved copy is shown; the request goes on and refreshes it.
+  if (Date.now() < slowUntil) {
+    event.respondWith(fromCache().then(function (hit) { return hit.type === "error" ? network : hit; }));
+    return;
+  }
   var slow = new Promise(function (resolve) { setTimeout(resolve, NETWORK_WAIT_MS); })
     .then(fromCache)
-    .then(function (hit) { return !hit || hit.type === "error" ? network : hit; });
-  event.waitUntil(network.catch(function () { /* the copy shown stays */ }));
+    .then(function (hit) {
+      if (hit.type === "error") return network;
+      slowUntil = Date.now() + SLOW_MODE_MS;
+      return hit;
+    });
   event.respondWith(Promise.race([network.catch(fromCache), slow]));
 });
 

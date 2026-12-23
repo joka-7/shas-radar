@@ -281,9 +281,16 @@ marked only in the calendar.
 
 **What was learned on a day.** Every page marked learned in the reader keeps the moment it was marked, so the
 calendar lists, in the day's bar (`#calendar-day-learned`), the pages marked on that date, and a dot sits on
-the day's cell. Nothing extra is stored: the list is read from the reader's done marks (`learnedKeysOn` in
-`static/app.js`), so unmarking a page removes it from the calendar too. The same mark is repeated below the
-text (`#reader-done-bottom`, with its own counter), and the two follow each other.
+the day's cell. Nothing extra is stored: the list is read from the reader's done marks and from the calendar's
+marks of the other cycles (`learnedOn` in `static/app.js`), so unmarking removes it from the calendar too; a
+cycle's day is listed by the cycle's name, with its date when it is not the day shown. Keys that are not of the
+expected shape are ignored. The same mark is repeated below the
+text (`#reader-done-bottom`, with its own counter), and the two follow each other. Coming back from Az Kavanu
+marks the page, and a page already marked counts one more time.
+
+While the network is slow the service worker (`static/sw.js`) shows the saved copy after
+`NETWORK_WAIT_MS`, and for the next `SLOW_MODE_MS` it answers from the saved copies at once instead of waiting
+that long for every file again.
 
 The month shown and the ones around it are kept on the device, so the tab opens at once even while the
 server sleeps.
