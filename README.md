@@ -208,7 +208,7 @@ Az Kavanu's link to a day's daf carries `?kavanu=<track>&day=<date>`. The page k
 tab only (`sessionStorage`) and drops it from the address; while it is kept the reader shows a
 "Done · back to Az Kavanu" button. It marks both sides of the daf done, then opens
 `window.KAVANU_BASE` (`static/config.js`, a fixed address, never one taken from a link) with
-`#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored. Under every page, a folded "עוד ללימוד באפליקציות ובאתרים" lists apps and sites that go further with the same text, as external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): for a Mishnah chapter the Kehati and Steinsaltz Mishnah/Tanakh apps, for a daf the two Daf Yomi app and site links; both also list Sefaria's site and app. The settings dialog also lists the author's other apps (Ot va-Ot and Az Kavanu) as links that open in a new tab; their addresses are in `static/index.html`. Above a search's results, "Search the Tanakh too" and "Search halakhah and thought too" open Ot va-Ot (`#t=<term>`) and Helech va-Ruach (`#q=<term>`) in a new tab, which run the search on arrival (addresses: `OT_VA_OT_BASE`, `HELECH_BASE` in `static/config.js`); only the first of several comma-separated terms is carried over. In a search's results the count of matches with a prefix letter is a button: it opens those matches below the exact ones (they come after every exact match, often past the first page), as a list with its own "show more", and the main list stops short of them. A grid button in the header opens a menu of the author's other apps, copied from the settings dialog's list (`#settings-apps`) each time it opens.
+`#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored. The way back is offered only on the page (or the dapim its link names) Az Kavanu sent the visitor to. Learned marks are synced by Google Drive when it is connected. Under every page, a folded "עוד ללימוד באפליקציות ובאתרים" lists apps and sites that go further with the same text, as external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): for a Mishnah chapter the Kehati and Steinsaltz Mishnah/Tanakh apps, for a daf the two Daf Yomi app and site links; both also list Sefaria's site and app. The settings dialog also lists the author's other apps (Ot va-Ot and Az Kavanu) as links that open in a new tab; their addresses are in `static/index.html`. Above a search's results, "Search the Tanakh too" and "Search halakhah and thought too" open Ot va-Ot (`#t=<term>`) and Helech va-Ruach (`#q=<term>`) in a new tab, which run the search on arrival (addresses: `OT_VA_OT_BASE`, `HELECH_BASE` in `static/config.js`); only the first of several comma-separated terms is carried over. In a search's results the count of matches with a prefix letter is a button: it opens those matches below the exact ones (they come after every exact match, often past the first page), as a list with its own "show more", and the main list stops short of them. A grid button in the header opens a menu of the author's other apps, copied from the settings dialog's list (`#settings-apps`) each time it opens.
 
 ### The calendar: Daf Yomi, Mishna Yomi, Yerushalmi Yomi and three more cycles
 
@@ -798,6 +798,33 @@ Uncaught errors in the browser are sent by `static/telemetry.js` to
 `client error`. The message is scrubbed first (`scrub`): e-mail addresses, page addresses,
 IP addresses, long numbers, long tokens and quoted text that is not a plain name are replaced.
 
+## Android app
+
+`mobile/` packages `static/` as an Android app with Capacitor. The page's files are in the app;
+the API is still the Render service (`https://shas-radar.onrender.com`), which allows the app's
+origin `https://localhost` -- if `ALLOWED_ORIGINS` is set in Render, add it there too.
+`mobile/src/native.js` replaces what a WebView lacks: Google sign-in for Drive sync, and the daily
+reminder, scheduled with Android so it fires with the app closed (it may be a few minutes late).
+
+The "Android" workflow builds a debug APK on every change to `mobile/` or `static/` (download the
+`shas-radar-debug-apk` artifact). Drive sync needs the signed APK
+(`shas-radar-signed-apk`, made on `main` once the `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_B64_2` and
+`ANDROID_KEY_PASSWORD` secrets are set) and an Android OAuth client for `io.github.joka7.shasradar` with
+the key's SHA-1. The `.ics` reminder file opens Android's share sheet. Downloading results does not work inside the
+app yet.
+
+The signed APK is also published as a release, so the newest is always at
+<https://github.com/joka-7/shas-radar/releases/latest/download/shas-radar.apk>; the app's settings
+have a button that checks for a newer one. Android's cloud backup of the app is off.
+
+A link to <https://shas-radar.vercel.app> opens the signed app when it is installed (Android App Links):
+`static/.well-known/assetlinks.json` holds the signing key's fingerprint, so a new key means a new file.
+
+```bash
+cd mobile && npm ci && npm test && npm run sync   # then ./gradlew assembleDebug in mobile/android
+python mobile/scripts/build-icons.py             # after changing static/icons/icon-512.png
+```
+
 ## Repository layout
 
 The full annotated tree is [`docs/STRUCTURE.md`](docs/STRUCTURE.md) — generated
@@ -812,6 +839,7 @@ shas-radar/
 ├── data/
 ├── docs/
 ├── frontend/
+├── mobile/
 ├── scripts/
 ├── static/
 ├── tests/

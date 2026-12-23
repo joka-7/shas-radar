@@ -86,6 +86,9 @@ what links a set of results the visitor has selected.
 - *Installable, not offline.* The PWA shell lets a phone add the app to its
   home screen and paints instantly from the cached shell, but every search
   is still a live API call — there is no offline corpus on the client.
+- *An Android app from the same page.* `mobile/` packages `static/` with Capacitor and adds
+  `mobile/src/native.js` (API address, Google sign-in, scheduled reminders); it calls the Render
+  service from the origin `https://localhost`.
 - *A CDN has nothing to wake.* The same `static/` directory is deployed
   twice (Render, alongside the API, and Vercel, standalone) so the page
   paints immediately on a cold Render instance instead of showing a blank
