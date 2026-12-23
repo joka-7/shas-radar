@@ -159,11 +159,19 @@ shas-radar/
 │   │   ├── gradlew.bat
 │   │   ├── settings.gradle
 │   │   └── variables.gradle
+│   ├── offline-api/
+│   │   ├── books.json
+│   │   ├── tractates-bavli.json
+│   │   ├── tractates-mishnah.json
+│   │   ├── tractates-tosefta.json
+│   │   └── tractates-yerushalmi.json
 │   ├── scripts/
 │   │   ├── build-icons.py  # Writes the Android launcher icons and splash screens from static/icons/icon-512.png.
 │   │   └── build-web.mjs
 │   ├── src/
 │   │   ├── app-link.js
+│   │   ├── device-answer.js
+│   │   ├── device-search.js
 │   │   ├── google-shim.js
 │   │   ├── native.js
 │   │   ├── reminders.js
@@ -172,8 +180,10 @@ shas-radar/
 │   │   └── update.js
 │   ├── tests/
 │   │   ├── app-link.test.js
+│   │   ├── device-answer.test.js
 │   │   ├── google-shim.test.js
 │   │   ├── reminders.test.js
+│   │   ├── run-device-search.mjs
 │   │   ├── share-file.test.js
 │   │   └── update.test.js
 │   ├── .gitignore
@@ -187,6 +197,7 @@ shas-radar/
 │   ├── build_hebcal_calendars.mjs
 │   ├── build_mishnah_commentaries.py  # Build the commentaries the reader shows under each mishna but never searches.
 │   ├── build_mishnayomi.mjs
+│   ├── build_offline_api.py           # Write the answers the Android app gives for the book and tractate lists with no server.
 │   ├── build_offline_sizes.py         # Write ``static/offline/sizes.json``: how much each thing the settings offer to save weighs.
 │   ├── build_pages.py                 # Write the pages the page keeps ready, as files served with it, so they need no server.
 │   ├── build_sitemap.py               # Write ``static/sitemap.xml``: the home page, the Daf Yomi calendar and every page of the Bavli.
@@ -298,6 +309,7 @@ shas-radar/
 │   ├── test_corpus.py                 # Tests for app/corpus.py: the compact word index.
 │   ├── test_cors.py                   # Which origins other than the API's own may call it from a browser.
 │   ├── test_dafyomi.py                # Tests for app/dafyomi.py and /api/dafyomi: the Daf Yomi calendar.
+│   ├── test_device_search.py          # The Android app's search (mobile/src/device-search.js) answers as the server does.
 │   ├── test_feedback.py               # Tests for app/feedback.py and POST /api/feedback.
 │   ├── test_gemara_search.py          # Tests for app/gemara_search.py and /api/search?lang=en, on a small archive and the real one.
 │   ├── test_gemara_translation.py     # Tests for app/gemara_translation.py and /api/daf/translation, on the real archive.
