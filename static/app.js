@@ -3266,6 +3266,7 @@
   function writeDoneTimes(times) {
     try {
       localStorage.setItem(DONE_TIMES_KEY, JSON.stringify(times));
+      if (drive) drive.changed();
       return true;
     } catch (err) {
       return false;
@@ -3322,7 +3323,7 @@
     });
     readerDoneLabel.textContent = readerDoneLabelBottom.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
     syncDoneTimes(done);
-    readerKavanuBtn.hidden = !readKavanuContext() || !readerData;
+    readerKavanuBtn.hidden = !readerData || !onKavanuPage(readerData);
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
     syncReaderDayButton();
   }
@@ -3348,6 +3349,7 @@
     });
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
+      if (drive) drive.changed();
       writeDoneTimes(times);
     } catch (err) {
       /* the mark is not kept here; Az Kavanu still gets it */
@@ -3387,6 +3389,26 @@
     }
   }
 
+  // The button belongs to the page Az Kavanu sent the visitor to, which is the first one shown: not to
+  // whatever the tab is on later. A link to several dafim covers them all.
+  function onKavanuPage(data) {
+    var context = readKavanuContext();
+    if (!context) return false;
+    var mishnah = isMishnahData(data);
+    var at = mishnah ? data.chapter : data.daf;
+    if (!context.page) {
+      var range = mishnah ? null : readerDafRange;
+      context.page = { tractate: data.tractate.he, mishnah: mishnah, from: range ? range.from : at, to: range ? range.to : at };
+      try {
+        sessionStorage.setItem(KAVANU_CONTEXT_KEY, JSON.stringify(context));
+      } catch (err) {
+        return true; // shown on this page too; nothing else is lost
+      }
+    }
+    var page = context.page;
+    return page.tractate === data.tractate.he && page.mishnah === mishnah && at >= page.from && at <= page.to;
+  }
+
   function returnToKavanu() {
     var context = readKavanuContext();
     if (!context || !readerData) return;
@@ -3413,6 +3435,7 @@
     forgetDoneTimes(key);
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
+      if (drive) drive.changed();
     } catch (err) {
       flashFailed(readerDoneBtn, "reader.saveFailed", syncDoneButton);
       return;
@@ -4240,6 +4263,7 @@
   drive = window.DriveSync.create({
     clientId: window.GOOGLE_CLIENT_ID || "",
     prefix: "shas-radar",
+    marks: { done: "shas-radar:done", times: "shas-radar:done-times", days: "shas-radar:calendar-done" },
     store: {
       listKept: function () {
         return savedAll().then(function (items) {
@@ -4262,6 +4286,7 @@
     },
     onRenewing: function () { toast(t(locale, "drive.renewing"), 3500); },
     onPulled: function () {
+      syncDoneButton();
       syncNoteBox();
       renderSavedList();
       if (typeof renderSearchSavedList === "function") renderSearchSavedList();
@@ -6762,6 +6787,7 @@
     else delete marks[book + "|" + date];
     try {
       localStorage.setItem(CALENDAR_DONE_KEY, JSON.stringify(marks));
+      if (drive) drive.changed();
       return true;
     } catch (err) {
       return false;
@@ -6784,6 +6810,7 @@
     }
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(readerDone));
+      if (drive) drive.changed();
     } catch (err) {
       flashFailed(document.getElementById("calendar-day-done"), "reader.saveFailed", renderCalendarDay);
       return;
