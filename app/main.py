@@ -184,7 +184,7 @@ async def limit_api_rate(
 # Override in the Render dashboard (ALLOWED_ORIGINS, comma-separated) when the
 # frontend moves to a custom domain.
 DEFAULT_ALLOWED_ORIGINS = (
-    "https://shas-radar.vercel.app,http://localhost:3000,http://127.0.0.1:3000"
+    "https://shas-radar.vercel.app,https://localhost,http://localhost:3000,http://127.0.0.1:3000"
 )
 
 ALLOWED_ORIGINS = [

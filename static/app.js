@@ -487,7 +487,8 @@
 
   // The address of a page (a path) or of a search (a #q= hash on the home page), to hand to someone.
   function pageUrl(target) {
-    return location.origin + (target.charAt(0) === "#" ? "/" : "") + target;
+    // The Android app's own address is not one anybody else can open (mobile/src/native.js).
+    return (window.PAGE_ORIGIN || location.origin) + (target.charAt(0) === "#" ? "/" : "") + target;
   }
 
   /*
@@ -7524,10 +7525,16 @@
     });
   }
 
+  // The Android app schedules the saved reminders with the system (mobile/src/native.js).
+  function announceReminderChange() {
+    document.dispatchEvent(new CustomEvent("reminder-changed"));
+  }
+
   dailyReminderAppBtn.addEventListener("click", function () {
     if (readStoredReminder()) {
       try { localStorage.removeItem(REMINDER_STORAGE_KEY); } catch (err) { /* stays on until the next visit */ }
       armAppReminder();
+      announceReminderChange();
       renderReminderState();
       return;
     }
@@ -7546,6 +7553,7 @@
         return;
       }
       armAppReminder();
+      announceReminderChange();
       renderReminderState();
       toast(t(locale, "daily.reminderAppSet", { when: describeReminder(reminder) }), 4000);
     });

@@ -788,6 +788,23 @@ all take it as-is. Vercel is a poor fit for *this* half: its Python runtime is
 serverless, so the corpus load would run on every cold start — which is exactly
 why only the static frontend goes there.
 
+## Android app
+
+`mobile/` packages `static/` as an Android app with Capacitor. The page's files are in the app;
+the API is still the Render service (`https://shas-radar.onrender.com`), which allows the app's
+origin `https://localhost` -- if `ALLOWED_ORIGINS` is set in Render, add it there too.
+`mobile/src/native.js` replaces what a WebView lacks: Google sign-in for Drive sync, and the daily
+reminder, scheduled with Android so it fires with the app closed (it may be a few minutes late).
+
+The "Android" workflow builds a debug APK on every change to `mobile/` or `static/` (download the
+`shas-radar-debug-apk` artifact). Drive sync needs a permanent signing key, which is not set up
+yet. Downloading results and the `.ics` reminder file do not work inside the app yet.
+
+```bash
+cd mobile && npm ci && npm test && npm run sync   # then ./gradlew assembleDebug in mobile/android
+python mobile/scripts/build-icons.py             # after changing static/icons/icon-512.png
+```
+
 ## Repository layout
 
 The full annotated tree is [`docs/STRUCTURE.md`](docs/STRUCTURE.md) — generated
@@ -802,6 +819,7 @@ shas-radar/
 ├── data/
 ├── docs/
 ├── frontend/
+├── mobile/
 ├── scripts/
 ├── static/
 ├── tests/

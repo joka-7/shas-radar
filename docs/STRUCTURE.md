@@ -12,6 +12,7 @@ shas-radar/
 │   │   ├── bug.yml
 │   │   └── feature.yml
 │   ├── workflows/
+│   │   ├── android.yml
 │   │   ├── ci.yml
 │   │   ├── security.yml
 │   │   └── shared-files.yml
@@ -75,6 +76,102 @@ shas-radar/
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── vite.config.ts
+├── mobile/
+│   ├── android/
+│   │   ├── app/
+│   │   │   ├── src/
+│   │   │   │   └── main/
+│   │   │   │       ├── java/
+│   │   │   │       │   └── io/
+│   │   │   │       │       └── github/
+│   │   │   │       │           └── joka7/
+│   │   │   │       │               └── shasradar/
+│   │   │   │       │                   └── MainActivity.java
+│   │   │   │       ├── res/
+│   │   │   │       │   ├── drawable/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-land-hdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-land-mdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-land-xhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-land-xxhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-land-xxxhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-port-hdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-port-mdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-port-xhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-port-xxhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-port-xxxhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── layout/
+│   │   │   │       │   │   └── activity_main.xml
+│   │   │   │       │   ├── mipmap-anydpi-v26/
+│   │   │   │       │   │   ├── ic_launcher.xml
+│   │   │   │       │   │   └── ic_launcher_round.xml
+│   │   │   │       │   ├── mipmap-hdpi/
+│   │   │   │       │   │   ├── ic_launcher.png
+│   │   │   │       │   │   ├── ic_launcher_foreground.png
+│   │   │   │       │   │   └── ic_launcher_round.png
+│   │   │   │       │   ├── mipmap-mdpi/
+│   │   │   │       │   │   ├── ic_launcher.png
+│   │   │   │       │   │   ├── ic_launcher_foreground.png
+│   │   │   │       │   │   └── ic_launcher_round.png
+│   │   │   │       │   ├── mipmap-xhdpi/
+│   │   │   │       │   │   ├── ic_launcher.png
+│   │   │   │       │   │   ├── ic_launcher_foreground.png
+│   │   │   │       │   │   └── ic_launcher_round.png
+│   │   │   │       │   ├── mipmap-xxhdpi/
+│   │   │   │       │   │   ├── ic_launcher.png
+│   │   │   │       │   │   ├── ic_launcher_foreground.png
+│   │   │   │       │   │   └── ic_launcher_round.png
+│   │   │   │       │   ├── mipmap-xxxhdpi/
+│   │   │   │       │   │   ├── ic_launcher.png
+│   │   │   │       │   │   ├── ic_launcher_foreground.png
+│   │   │   │       │   │   └── ic_launcher_round.png
+│   │   │   │       │   ├── values/
+│   │   │   │       │   │   ├── ic_launcher_background.xml
+│   │   │   │       │   │   ├── strings.xml
+│   │   │   │       │   │   └── styles.xml
+│   │   │   │       │   └── xml/
+│   │   │   │       │       └── file_paths.xml
+│   │   │   │       └── AndroidManifest.xml
+│   │   │   ├── .gitignore
+│   │   │   ├── build.gradle
+│   │   │   ├── capacitor.build.gradle
+│   │   │   └── proguard-rules.pro
+│   │   ├── gradle/
+│   │   │   └── wrapper/
+│   │   │       ├── gradle-wrapper.jar
+│   │   │       └── gradle-wrapper.properties
+│   │   ├── .gitignore
+│   │   ├── build.gradle
+│   │   ├── capacitor.settings.gradle
+│   │   ├── gradle.properties
+│   │   ├── gradlew
+│   │   ├── gradlew.bat
+│   │   ├── settings.gradle
+│   │   └── variables.gradle
+│   ├── scripts/
+│   │   ├── build-icons.py  # Writes the Android launcher icons and splash screens from static/icons/icon-512.png.
+│   │   └── build-web.mjs
+│   ├── src/
+│   │   ├── google-shim.js
+│   │   ├── native.js
+│   │   └── reminders.js
+│   ├── tests/
+│   │   ├── google-shim.test.js
+│   │   └── reminders.test.js
+│   ├── .gitignore
+│   ├── capacitor.config.json
+│   ├── package-lock.json
+│   └── package.json
 ├── scripts/
 │   ├── build_calendar.py              # Write the calendar months the page can show without asking the server.
 │   ├── build_dataset.py               # Build the local datasets used by the app.
@@ -186,6 +283,7 @@ shas-radar/
 │   ├── test_commentary.py             # Tests for app/commentary.py: a commentary's comments on one page, on the real data.
 │   ├── test_commentary_store.py       # Tests for app/commentary_store.py: display-only commentaries, read a tractate at a time.
 │   ├── test_corpus.py                 # Tests for app/corpus.py: the compact word index.
+│   ├── test_cors.py                   # Which origins other than the API's own may call it from a browser.
 │   ├── test_dafyomi.py                # Tests for app/dafyomi.py and /api/dafyomi: the Daf Yomi calendar.
 │   ├── test_feedback.py               # Tests for app/feedback.py and POST /api/feedback.
 │   ├── test_gemara_search.py          # Tests for app/gemara_search.py and /api/search?lang=en, on a small archive and the real one.

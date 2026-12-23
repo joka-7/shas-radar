@@ -1,0 +1,10 @@
+{
+  "appId": "io.github.joka7.shasradar",
+  "appName": "ש״ס רדאר",
+  "webDir": "www",
+  "plugins": {
+    "SocialLogin": {
+      "providers": { "google": true, "facebook": false, "apple": false, "twitter": false }
+    }
+  }
+}

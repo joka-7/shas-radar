@@ -1,0 +1,56 @@
+// Loaded by the Android app only, between config.js and the page's other scripts.
+import { App } from "@capacitor/app";
+import { LocalNotifications } from "@capacitor/local-notifications";
+import { createNativeGoogleAuth, DEFAULT_SCOPES } from "@joka-07/capacitor-auth";
+import { googleShim } from "./google-shim.js";
+import { notificationsFor, reschedule } from "./reminders.js";
+
+const API_ORIGIN = "https://shas-radar.onrender.com";
+const REMINDER_KEY = "shas-radar:reminder-time";
+const REMINDER_TEXT = { title: "ש״ס רדאר", body: "הגיע זמן הלימוד" };
+
+// The page's own files are inside the app; only the API is on the network.
+window.API_BASE = API_ORIGIN;
+// The app's own address (https://localhost) means nothing to someone a link is shared with.
+window.PAGE_ORIGIN = window.SITE_BASE;
+// Nothing to install and no service worker: the app already holds the page.
+localStorage.setItem("shas-radar:installed", "1");
+delete Navigator.prototype.serviceWorker;
+
+window.google = googleShim(
+  createNativeGoogleAuth({ webClientId: window.GOOGLE_CLIENT_ID, fetchImpl: (...args) => fetch(...args), scopes: DEFAULT_SCOPES }),
+);
+
+// A WebView has no Notification. The page asks for permission through it; the notifications
+// themselves are scheduled below, so the ones it would show while open do nothing.
+let permission = "default";
+window.Notification = class {
+  static get permission() {
+    return permission;
+  }
+
+  static async requestPermission() {
+    const { display } = await LocalNotifications.requestPermissions();
+    permission = display === "granted" ? "granted" : "denied";
+    return permission;
+  }
+};
+
+async function syncReminders() {
+  await reschedule(LocalNotifications, notificationsFor(localStorage.getItem(REMINDER_KEY), REMINDER_TEXT));
+}
+
+const report = (err) => console.warn("Reminders could not be scheduled", err);
+
+document.addEventListener("reminder-changed", () => syncReminders().catch(report));
+
+LocalNotifications.checkPermissions()
+  .then(({ display }) => {
+    permission = display === "granted" ? "granted" : "default";
+  })
+  .catch(report);
+
+// Back walks the page's history, and leaves the app from the first screen.
+App.addListener("backButton", ({ canGoBack }) => (canGoBack ? history.back() : App.exitApp())).catch((err) =>
+  console.warn("Back button is not handled", err),
+);
