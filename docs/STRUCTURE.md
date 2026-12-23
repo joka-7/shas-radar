@@ -163,6 +163,7 @@ shas-radar/
 │   │   ├── build-icons.py  # Writes the Android launcher icons and splash screens from static/icons/icon-512.png.
 │   │   └── build-web.mjs
 │   ├── src/
+│   │   ├── app-link.js
 │   │   ├── google-shim.js
 │   │   ├── native.js
 │   │   ├── reminders.js
@@ -170,6 +171,7 @@ shas-radar/
 │   │   ├── update-section.js
 │   │   └── update.js
 │   ├── tests/
+│   │   ├── app-link.test.js
 │   │   ├── google-shim.test.js
 │   │   ├── reminders.test.js
 │   │   ├── share-file.test.js
@@ -193,6 +195,8 @@ shas-radar/
 │   ├── gen_tree.py                    # Generate or check the annotated repository tree used in the docs.
 │   └── load_test.py                   # Drive a running server with concurrent visitors and report whether memory and latency hold.
 ├── static/
+│   ├── .well-known/
+│   │   └── assetlinks.json
 │   ├── fonts/
 │   │   ├── 145bb454ae2ecea6.woff2
 │   │   ├── 47fd31b9f82c47e7.woff2
