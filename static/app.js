@@ -1493,6 +1493,8 @@
   }
 
   function syncChatPicked() {
+    // The links were made from the messages picked then; picking differently makes them stale.
+    chatExternalWrap.hidden = true;
     var picked = chatMessagesEl.querySelectorAll(".chat-picked").length;
     chatPickedEl.textContent = t(locale, "chat.picked", { n: picked });
     document.getElementById("ai-chat-copy").disabled = !picked;
@@ -1552,7 +1554,10 @@
   var chatExternalWrap = document.getElementById("ai-chat-external-wrap");
 
   chatExternalBtn.addEventListener("click", function () {
-    if (chatMessagesEl.hidden || !chatBubbles().length) return;
+    if (chatMessagesEl.hidden || !chatBubbles().length) {
+      toast(t(locale, "chat.externalEmpty"));
+      return;
+    }
     var picked = chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); });
     var text = chatPayload(picked.length ? picked : chatBubbles());
     var favorite = loadExternalChatFavorite();
@@ -1797,6 +1802,7 @@
 
   function restoreChat(item) {
     exitChatSelect();
+    chatExternalWrap.hidden = true;
     var data = item.data;
     chatSavedId = item.id;
     chatTurns = data.turns;
@@ -3327,11 +3333,19 @@
     var keys = isMishnahData(data)
       ? [savedKey(data)]
       : ["a", "b"].map(function (side) { return data.tractate.he + "|" + data.daf + side; });
+    var times = readDoneTimes();
     keys.forEach(function (key) {
-      if (!done[key]) done[key] = when;
+      if (done[key]) {
+        // Learned again: one more time on the count, as the reader's plus does.
+        times[key] = Math.min(MAX_DONE_TIMES, doneTimesOf(key) + 1);
+      } else {
+        done[key] = when;
+        delete times[key];
+      }
     });
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
+      writeDoneTimes(times);
     } catch (err) {
       /* the mark is not kept here; Az Kavanu still gets it */
     }
@@ -3392,8 +3406,8 @@
       delete done[key];
     } else {
       done[key] = new Date().toISOString();
-      forgetDoneTimes(key);
     }
+    forgetDoneTimes(key);
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
     } catch (err) {
@@ -6422,8 +6436,14 @@
 
   function readerPageText() {
     var units = readerCopyUnits();
-    if (!units.length) return readerPageEl.textContent.trim();
-    return units.map(function (unit) { return unit.textContent.trim(); }).join("\n\n");
+    if (units.length) return units.map(function (unit) { return unit.textContent.trim(); }).join("\n\n");
+    // The print-layout, Steinsaltz and scan views have no tappable units, and their page holds buttons and
+    // notes: the page's own text is copied instead.
+    if (!readerData) return "";
+    var parts = Array.isArray(readerData.segments)
+      ? readerData.segments
+      : (readerData.mishnayot || []).map(function (mishnah) { return mishnah.text; });
+    return parts.join("\n\n");
   }
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#reader-saved")) readerSavedEl.open = false;
@@ -6700,7 +6720,7 @@
     var number = el("span", "dafyomi-num", hebrewLeads ? hebrewText : String(date.getDate()));
     // The two dates sit on separate lines on a phone and side by side on a wide screen (see the CSS).
     number.appendChild(el("span", "dafyomi-hebrew", hebrewLeads ? gregorianText : hebrewText));
-    if (learnedKeysOn(isoDate).length) {
+    if (learnedOn(isoDate).length) {
       var dot = el("span", "dafyomi-logged", "•");
       dot.title = t(locale, "calendar.learnedOnDay");
       number.appendChild(dot);
@@ -6748,8 +6768,13 @@
     var readerDone = readDone();
     if (calendarBook === "bavli" && day.inBavli) {
       bavliSides(day).forEach(function (key) {
-        if (learned) readerDone[key] = readerDone[key] || when;
-        else delete readerDone[key];
+        if (learned && !readerDone[key]) {
+          readerDone[key] = when;
+          forgetDoneTimes(key);
+        } else if (!learned) {
+          delete readerDone[key];
+          forgetDoneTimes(key);
+        }
       });
     }
     try {
@@ -6869,38 +6894,71 @@
   }
 
   // What the selected day asks for, as one line: "ערכין י״א", or "נגעים ד:ג–ד".
-  // The pages marked learned on one calendar date, from the reader's own done marks (key -> when it was
-  // marked): nothing extra is stored, so unmarking a page removes it from here too.
+  // What was marked learned on one calendar date, from the marks the reader and the calendar already keep
+  // (each remembers when it was made): nothing extra is stored, so unmarking removes the entry here too.
+  // An entry is {key} for a page of the reader, or {cycle, date} for a day marked in the calendar.
   var learnedLogCache = { raw: null, byDate: {} };
+  var DONE_KEY_SHAPE = /^[^|]{1,60}\|[1-9]\d{0,2}[ab]?$/;
+  var CALENDAR_MARK_SHAPE = /^([a-z]+)\|(\d{4}-\d{2}-\d{2})$/;
 
   function localIsoDate(when) {
+    if (typeof when !== "string") return null;
     var date = new Date(when);
     if (isNaN(date.getTime())) return null;
     return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
   }
 
-  function learnedKeysOn(date) {
-    var raw = localStorage.getItem(DONE_STORAGE_KEY);
-    if (raw !== learnedLogCache.raw) {
-      var byDate = {};
-      var done = readDone();
-      Object.keys(done).forEach(function (key) {
-        var day = localIsoDate(done[key]);
-        if (day) (byDate[day] = byDate[day] || []).push(key);
-      });
-      learnedLogCache = { raw: raw, byDate: byDate };
+  function learnedLogByDate() {
+    var byDate = {};
+    function add(when, entry) {
+      var day = localIsoDate(when);
+      if (day) (byDate[day] = byDate[day] || []).push(entry);
     }
+    var done = readDone();
+    Object.keys(done).forEach(function (key) {
+      if (DONE_KEY_SHAPE.test(key)) add(done[key], { key: key });
+    });
+    var marks = readCalendarDone();
+    Object.keys(marks).forEach(function (mark) {
+      var parts = CALENDAR_MARK_SHAPE.exec(mark);
+      // A Bavli day is already there through the two sides of its daf.
+      if (parts && CALENDARS[parts[1]] && parts[1] !== "bavli") add(marks[mark], { cycle: parts[1], date: parts[2] });
+    });
+    return byDate;
+  }
+
+  function learnedOn(date) {
+    var raw;
+    try {
+      raw = localStorage.getItem(DONE_STORAGE_KEY) + "\n" + localStorage.getItem(CALENDAR_DONE_KEY);
+    } catch (err) {
+      return []; // private browsing: nothing is logged
+    }
+    if (raw !== learnedLogCache.raw) learnedLogCache = { raw: raw, byDate: learnedLogByDate() };
     return learnedLogCache.byDate[date] || [];
+  }
+
+  function tractateName(he) {
+    if (locale === "he") return he;
+    var info = readerTractateInfo(he) || readerMishnahInfo(he);
+    return (info && info.en) || he;
   }
 
   // "ברכות|2a" is a daf side, "ברכות|4" a chapter of the Mishnah.
   function doneKeyLabel(key) {
     var cut = key.indexOf("|");
-    var tractate = key.slice(0, cut);
+    var name = tractateName(key.slice(0, cut));
     var rest = key.slice(cut + 1);
     var side = /^(\d+)([ab])$/.exec(rest);
-    if (side) return tractate + " " + dafLabel(Number(side[1])) + amudSuffix({ side: side[2] });
-    return tractate + " " + chapterLabel(Number(rest));
+    if (side) return name + " " + dafLabel(Number(side[1])) + amudSuffix({ side: side[2] });
+    return name + " " + chapterLabel(Number(rest));
+  }
+
+  function learnedEntryLabel(entry, shownDate) {
+    if (entry.key) return doneKeyLabel(entry.key);
+    var name = t(locale, CALENDARS[entry.cycle].label);
+    if (entry.date === shownDate) return name;
+    return name + " (" + new Date(entry.date + "T00:00:00").toLocaleDateString(dafyomiLocale(), { day: "numeric", month: "short" }) + ")";
   }
 
   function calendarDayLearning(day) {
@@ -6931,9 +6989,11 @@
     mark.setAttribute("aria-pressed", learned ? "true" : "false");
     mark.textContent = t(locale, learned ? "calendar.unmark" : "calendar.markDone");
     var logged = document.getElementById("calendar-day-learned");
-    var keys = learnedKeysOn(selected.date);
-    logged.hidden = keys.length === 0;
-    logged.textContent = keys.length ? t(locale, "calendar.learnedOnDay") + ": " + keys.map(doneKeyLabel).join(" · ") : "";
+    var entries = learnedOn(selected.date);
+    logged.hidden = entries.length === 0;
+    logged.textContent = entries.length
+      ? t(locale, "calendar.learnedOnDay") + ": " + entries.map(function (entry) { return learnedEntryLabel(entry, selected.date); }).join(" · ")
+      : "";
   }
 
   // The picker of cycles, named in the language on screen.
