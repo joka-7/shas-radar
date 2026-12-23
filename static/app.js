@@ -308,7 +308,9 @@
       if (!offlineStore || (options.method || "GET").toUpperCase() !== "GET") return Promise.resolve(null);
       return offlineStore.answer(path);
     };
-    return networkFetch(path, options).then(function (response) {
+    // The Android app answers from the books it carries; null means this is for the server.
+    var held = window.DEVICE_ANSWER ? window.DEVICE_ANSWER(path, options) : null;
+    return (held || networkFetch(path, options)).then(function (response) {
       if (GATEWAY_STATUSES.indexOf(response.status) === -1) return response;
       return saved().then(function (local) { return local || response; });
     }, function (error) {
@@ -323,7 +325,7 @@
   function networkFetch(path, options) {
     options = options || {};
     // With no connection at all there is no server to wake: fail now rather than retry.
-    if (navigator.onLine === false && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    if (navigator.onLine === false && (window.PAGE_ORIGIN || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
       return Promise.reject(new Error("offline"));
     }
     // A POST can have a cost on the far side (POST /api/analyze spends a model
