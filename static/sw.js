@@ -20,6 +20,8 @@
  * The API is deliberately excluded: a search result is not the app, and a stale
  * one would be worse than an honest error.
  */
+// How long a page or file may wait for the network before the saved copy is shown instead.
+var NETWORK_WAIT_MS = 4000;
 var CACHE = "shas-radar-shell-v3";
 // The tractates the visitor chose to save (static/offline-store.js): kept by the page, never
 // cleared here.
@@ -91,23 +93,27 @@ self.addEventListener("fetch", function (event) {
   // navigation is kept once, as /index.html, instead of once per page the visitor opened.
   var key = request.mode === "navigate" ? "/index.html" : request;
 
-  event.respondWith(
-    fetch(request)
-      .then(function (response) {
-        if (response && response.ok) {
-          var copy = response.clone();
-          caches.open(CACHE).then(function (cache) { cache.put(key, copy); });
-        }
-        return response;
-      })
-      .catch(function () {
-        // A navigation with nothing cached still deserves the app rather than the
-        // browser's offline page.
-        return caches.match(key).then(function (hit) {
-          return hit || Response.error();
-        });
-      })
-  );
+  var network = fetch(request).then(function (response) {
+    if (response && response.ok) {
+      var copy = response.clone();
+      caches.open(CACHE).then(function (cache) { cache.put(key, copy); });
+    }
+    return response;
+  });
+  function fromCache() {
+    // A navigation with nothing cached still deserves the app rather than the
+    // browser's offline page.
+    return caches.match(key).then(function (hit) {
+      return hit || Response.error();
+    });
+  }
+  // A weak connection can hang for a long time instead of failing, and the app would sit on its splash
+  // screen. After a short wait the saved copy is shown; the request goes on and refreshes it.
+  var slow = new Promise(function (resolve) { setTimeout(resolve, NETWORK_WAIT_MS); })
+    .then(fromCache)
+    .then(function (hit) { return !hit || hit.type === "error" ? network : hit; });
+  event.waitUntil(network.catch(function () { /* the copy shown stays */ }));
+  event.respondWith(Promise.race([network.catch(fromCache), slow]));
 });
 
 // A tap on the daily reminder brings the app forward, or opens it.
