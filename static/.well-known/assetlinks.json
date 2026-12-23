@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.joka7.shasradar",
+      "sha256_cert_fingerprints": [
+        "11:C6:07:3C:BF:5C:6D:25:7C:C4:76:B0:9F:34:60:44:73:9B:DB:72:61:6B:AD:C8:54:23:5E:45:88:2A:B8:FF"
+      ]
+    }
+  }
+]
