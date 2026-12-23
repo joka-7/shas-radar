@@ -286,7 +286,7 @@ marks of the other cycles (`learnedOn` in `static/app.js`), so unmarking removes
 cycle's day is listed by the cycle's name, with its date when it is not the day shown. Keys that are not of the
 expected shape are ignored. The same mark is repeated below the
 text (`#reader-done-bottom`, with its own counter), and the two follow each other. Coming back from Az Kavanu
-marks the page, and a page already marked counts one more time.
+marks the page, and a page already marked counts one more time (unless it was marked during that same visit, which the mark already counted).
 
 While the network is slow the service worker (`static/sw.js`) shows the saved copy after
 `NETWORK_WAIT_MS`, and for the next `SLOW_MODE_MS` it answers from the saved copies at once instead of waiting
