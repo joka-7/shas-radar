@@ -1,9 +1,12 @@
 // Loaded by the Android app only, between config.js and the page's other scripts.
 import { App } from "@capacitor/app";
+import { Filesystem } from "@capacitor/filesystem";
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { Share } from "@capacitor/share";
 import { createNativeGoogleAuth, DEFAULT_SCOPES } from "@joka-07/capacitor-auth";
 import { googleShim } from "./google-shim.js";
 import { notificationsFor, reschedule } from "./reminders.js";
+import { shareFile } from "./share-file.js";
 
 const API_ORIGIN = "https://shas-radar.onrender.com";
 const REMINDER_KEY = "shas-radar:reminder-time";
@@ -20,6 +23,10 @@ delete Navigator.prototype.serviceWorker;
 window.google = googleShim(
   createNativeGoogleAuth({ webClientId: window.GOOGLE_CLIENT_ID, fetchImpl: (...args) => fetch(...args), scopes: DEFAULT_SCOPES }),
 );
+
+// The calendar file can't be downloaded here; the page hands it over instead.
+window.SHARE_FILE = (name, text) =>
+  shareFile({ filesystem: Filesystem, share: Share }, name, text).catch((err) => console.warn("The file could not be shared", err));
 
 // A WebView has no Notification. The page asks for permission through it; the notifications
 // themselves are scheduled below, so the ones it would show while open do nothing.

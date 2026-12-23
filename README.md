@@ -798,7 +798,8 @@ reminder, scheduled with Android so it fires with the app closed (it may be a fe
 
 The "Android" workflow builds a debug APK on every change to `mobile/` or `static/` (download the
 `shas-radar-debug-apk` artifact). Drive sync needs a permanent signing key, which is not set up
-yet. Downloading results and the `.ics` reminder file do not work inside the app yet.
+yet. The `.ics` reminder file opens Android's share sheet. Downloading results does not work inside the
+app yet.
 
 ```bash
 cd mobile && npm ci && npm test && npm run sync   # then ./gradlew assembleDebug in mobile/android

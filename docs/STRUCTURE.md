@@ -164,10 +164,12 @@ shas-radar/
 │   ├── src/
 │   │   ├── google-shim.js
 │   │   ├── native.js
-│   │   └── reminders.js
+│   │   ├── reminders.js
+│   │   └── share-file.js
 │   ├── tests/
 │   │   ├── google-shim.test.js
-│   │   └── reminders.test.js
+│   │   ├── reminders.test.js
+│   │   └── share-file.test.js
 │   ├── .gitignore
 │   ├── capacitor.config.json
 │   ├── package-lock.json

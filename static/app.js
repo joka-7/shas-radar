@@ -7561,6 +7561,11 @@
 
   // The file is saved the way the Az Kavanu app does; the link is attached so every browser keeps its name.
   function saveReminderFile(text) {
+    // The Android app has no downloads (mobile/src/native.js).
+    if (window.SHARE_FILE) {
+      window.SHARE_FILE("daily-reminder.ics", text);
+      return;
+    }
     var link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
     link.download = "daily-reminder.ics";
