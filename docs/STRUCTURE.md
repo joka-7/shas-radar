@@ -22,6 +22,7 @@ shas-radar/
 │   ├── archive_corpus.py      # A book kept as one zip, a member per tractate, indexed one tractate at a time.
 │   ├── books.py               # The books the app can search, which are enabled, and which are loaded.
 │   ├── citation.py            # Where a passage sits in its book, and how that location is cited.
+│   ├── client_errors.py       # Errors that visitors' browsers report, written to the server log.
 │   ├── commentary.py          # A commentary's comments on one page of the book it is keyed to.
 │   ├── commentary_store.py    # Commentaries shown beside a page but never searched: Steinsaltz and Tosafot.
 │   ├── corpus.py              # Loading and indexing the Talmud corpus.
@@ -164,13 +165,15 @@ shas-radar/
 │   ├── sitemap.xml
 │   ├── styles.css
 │   ├── sw.js
+│   ├── telemetry.js
 │   └── theme.js
 ├── tests/
 │   ├── static/
 │   │   ├── drive-sync.test.js
 │   │   ├── offline-store.test.js
 │   │   ├── router.test.js
-│   │   └── sw.test.js
+│   │   ├── sw.test.js
+│   │   └── telemetry.test.js
 │   ├── conftest.py                    # Test configuration: every book and commentary is enabled, so the API tests can reach them.
 │   ├── test_ai.py                     # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
 │   ├── test_archive_corpus.py         # Tests for app/archive_corpus.py: a book indexed one tractate at a time from a zip.
@@ -183,6 +186,7 @@ shas-radar/
 │   ├── test_build_yerushalmi_yomi.py  # Tests for scripts/build_yerushalmi_yomi.py: reading a day of Sefaria's calendar.
 │   ├── test_check_shared_files.py     # Tests for scripts/check_shared_files.py: drift between the files the sibling apps share.
 │   ├── test_citation.py               # Tests for app/citation.py: ref packing and the folio citation scheme.
+│   ├── test_client_errors.py          # Tests for app/client_errors.py: the log line written for a browser's error report.
 │   ├── test_commentary.py             # Tests for app/commentary.py: a commentary's comments on one page, on the real data.
 │   ├── test_commentary_store.py       # Tests for app/commentary_store.py: display-only commentaries, read a tractate at a time.
 │   ├── test_corpus.py                 # Tests for app/corpus.py: the compact word index.
