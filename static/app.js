@@ -5001,7 +5001,9 @@
   }
 
   function mishnahPageMeta(data) {
-    var vars = { tractate: tractateName(data.tractate), chapter: String(data.chapter) };
+    // The title's template already says "Mishnah", and the tractate's own name begins with it.
+    var name = locale === "he" ? shortTractateName(data.tractate.he) : data.tractate.en.replace(/^Mishnah /, "");
+    var vars = { tractate: name, chapter: String(data.chapter) };
     return {
       title: t(locale, "meta.mishnahTitle", vars),
       description: t(locale, "meta.mishnahDescription", vars),
@@ -6938,7 +6940,7 @@
     return learnedLogCache.byDate[date] || [];
   }
 
-  function tractateName(he) {
+  function loggedTractateName(he) {
     if (locale === "he") return he;
     var info = readerTractateInfo(he) || readerMishnahInfo(he);
     return (info && info.en) || he;
@@ -6947,7 +6949,7 @@
   // "ברכות|2a" is a daf side, "ברכות|4" a chapter of the Mishnah.
   function doneKeyLabel(key) {
     var cut = key.indexOf("|");
-    var name = tractateName(key.slice(0, cut));
+    var name = loggedTractateName(key.slice(0, cut));
     var rest = key.slice(cut + 1);
     var side = /^(\d+)([ab])$/.exec(rest);
     if (side) return name + " " + dafLabel(Number(side[1])) + amudSuffix({ side: side[2] });
