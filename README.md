@@ -797,8 +797,10 @@ origin `https://localhost` -- if `ALLOWED_ORIGINS` is set in Render, add it ther
 reminder, scheduled with Android so it fires with the app closed (it may be a few minutes late).
 
 The "Android" workflow builds a debug APK on every change to `mobile/` or `static/` (download the
-`shas-radar-debug-apk` artifact). Drive sync needs a permanent signing key, which is not set up
-yet. The `.ics` reminder file opens Android's share sheet. Downloading results does not work inside the
+`shas-radar-debug-apk` artifact). Drive sync needs the signed APK
+(`shas-radar-signed-apk`, made on `main` once the `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_B64_2` and
+`ANDROID_KEY_PASSWORD` secrets are set) and an Android OAuth client for `io.github.joka7.shasradar` with
+the key's SHA-1. The `.ics` reminder file opens Android's share sheet. Downloading results does not work inside the
 app yet.
 
 ```bash
