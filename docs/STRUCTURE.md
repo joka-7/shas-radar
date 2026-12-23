@@ -169,7 +169,8 @@ shas-radar/
 │   ├── static/
 │   │   ├── drive-sync.test.js
 │   │   ├── offline-store.test.js
-│   │   └── router.test.js
+│   │   ├── router.test.js
+│   │   └── sw.test.js
 │   ├── conftest.py                    # Test configuration: every book and commentary is enabled, so the API tests can reach them.
 │   ├── test_ai.py                     # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
 │   ├── test_archive_corpus.py         # Tests for app/archive_corpus.py: a book indexed one tractate at a time from a zip.
