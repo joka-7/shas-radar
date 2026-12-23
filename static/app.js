@@ -4484,6 +4484,11 @@
   // open) in one self-contained .html file, styled with the app's own stylesheet.
   function downloadReaderPage() {
     if (!readerData) return;
+    // The scan is another site's picture the browser may not read, so the page file would hold no image.
+    if (effectiveReaderView() === "scan") {
+      toast(t(locale, "reader.scanDownloadHow"));
+      return;
+    }
     // An English name: a Hebrew file name is lost in some browsers' downloads.
     var where = isMishnahData(readerData) ? "ch" + readerData.chapter : readerData.daf + readerData.amud;
     var fileName = readerData.tractate.en.replace(/[^A-Za-z0-9]+/g, "_") + "_" + where + ".html";

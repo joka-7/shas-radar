@@ -528,6 +528,7 @@ class TestApi:
         ):
             assert f'id="{element_id}"' in page
         assert i18n.count('"calendar.learnedOnDay":') == 3
+        assert i18n.count('"reader.scanDownloadHow":') == 3
 
     def test_reader_has_the_ai_button_and_the_info_line(self, client):
         """The AI button sits by the note button and the page information has its own line."""
