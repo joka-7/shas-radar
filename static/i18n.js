@@ -535,6 +535,9 @@ var I18N = (function () {
 
       "error.title": "שגיאה",
       "error.generic": "החיפוש נכשל",
+      "error.offline": "אין חיבור לאינטרנט",
+      "error.offlineHint": "נסו שוב כשיחזור החיבור לאינטרנט. מה שכבר שמרתם בטלפון אפשר לקרוא גם עכשיו.",
+      "error.unreachable": "לא הצלחנו להגיע לשרת. בדקו את החיבור לאינטרנט ונסו שוב בעוד רגע.",
       "error.code.memory": "השרת עמוס כרגע, נסו שוב בעוד כמה שניות",
       "error.code.empty": "יש להזין מילה, שם או ביטוי לחיפוש",
       "error.code.rate_limited": "נשלחו יותר מדי בקשות, נסו שוב בעוד דקה",
@@ -1067,6 +1070,9 @@ var I18N = (function () {
 
       "error.title": "Error",
       "error.generic": "Search failed",
+      "error.offline": "No internet connection",
+      "error.offlineHint": "Try again once you are back online. Anything you saved on this device can be read now too.",
+      "error.unreachable": "We couldn’t reach the server. Check your internet connection and try again in a moment.",
       "error.code.memory": "The server is busy right now, please try again in a few seconds",
       "error.code.empty": "Enter a word, name, or phrase to search",
       "error.code.rate_limited": "Too many requests, please try again in a minute",
@@ -1599,6 +1605,9 @@ var I18N = (function () {
 
       "error.title": "Erreur",
       "error.generic": "La recherche a échoué",
+      "error.offline": "Pas de connexion internet",
+      "error.offlineHint": "Réessayez une fois la connexion rétablie. Ce que vous avez enregistré sur cet appareil reste lisible dès maintenant.",
+      "error.unreachable": "Impossible de joindre le serveur. Vérifiez votre connexion internet et réessayez dans un instant.",
       "error.code.memory": "Le serveur est occupé, réessayez dans quelques secondes",
       "error.code.empty": "Saisissez un mot, un nom ou une expression à rechercher",
       "error.code.rate_limited": "Trop de requêtes, réessayez dans une minute",
