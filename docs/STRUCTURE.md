@@ -170,8 +170,6 @@ shas-radar/
 │   │   └── build-web.mjs
 │   ├── src/
 │   │   ├── app-link.js
-│   │   ├── device-answer.js
-│   │   ├── device-search.js
 │   │   ├── google-shim.js
 │   │   ├── native.js
 │   │   ├── reminders.js
@@ -273,6 +271,8 @@ shas-radar/
 │   ├── calendar-perekyomi.json
 │   ├── calendar-yerushalmi.json
 │   ├── config.js
+│   ├── device-answer.mjs
+│   ├── device-search.mjs
 │   ├── drive-sync.js
 │   ├── i18n.js
 │   ├── index.html
@@ -281,6 +281,7 @@ shas-radar/
 │   ├── privacy.html
 │   ├── robots.txt
 │   ├── router.js
+│   ├── saved-search.mjs
 │   ├── sitemap.xml
 │   ├── styles.css
 │   ├── sw.js
@@ -291,6 +292,7 @@ shas-radar/
 │   │   ├── drive-sync.test.js
 │   │   ├── offline-store.test.js
 │   │   ├── router.test.js
+│   │   ├── saved-search.test.js
 │   │   ├── sw.test.js
 │   │   └── telemetry.test.js
 │   ├── conftest.py                    # Test configuration: every book and commentary is enabled, so the API tests can reach them.
@@ -311,7 +313,7 @@ shas-radar/
 │   ├── test_corpus.py                 # Tests for app/corpus.py: the compact word index.
 │   ├── test_cors.py                   # Which origins other than the API's own may call it from a browser.
 │   ├── test_dafyomi.py                # Tests for app/dafyomi.py and /api/dafyomi: the Daf Yomi calendar.
-│   ├── test_device_search.py          # The Android app's search (mobile/src/device-search.js) answers as the server does.
+│   ├── test_device_search.py          # The search that runs on the device (static/device-search.mjs) answers as the server does.
 │   ├── test_feedback.py               # Tests for app/feedback.py and POST /api/feedback.
 │   ├── test_gemara_search.py          # Tests for app/gemara_search.py and /api/search?lang=en, on a small archive and the real one.
 │   ├── test_gemara_translation.py     # Tests for app/gemara_translation.py and /api/daf/translation, on the real archive.
