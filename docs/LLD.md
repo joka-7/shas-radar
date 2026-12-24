@@ -303,6 +303,11 @@ chunked body, as soon as the bytes read pass the limit. Pydantic's own length ca
 after the whole body is in memory, so they alone would not keep a huge request from
 exhausting the container.
 
+**Access log.** uvicorn logs the full address of each request, and a search's address holds
+the words searched. `hide_query_strings` (`app/access_log.py`), called in `lifespan`, cuts the
+query string, so the log keeps the client's address, the path and the status.
+`static/privacy.html` says so; change the two together.
+
 **CORS.** `ALLOWED_ORIGINS` is an explicit allowlist plus an
 `allow_origin_regex` for Vercel's per-branch preview hostnames.
 `allow_credentials` stays `False` — no cookies, no auth — which is what lets

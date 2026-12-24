@@ -19,6 +19,7 @@ shas-radar/
 │   ├── copilot-instructions.md
 │   └── dependabot.yml
 ├── app/
+│   ├── access_log.py          # Keeps what visitors search out of the server's access log.
 │   ├── ai.py                  # AI-assisted analysis: the prompt for finding connections across search results.
 │   ├── archive_corpus.py      # A book kept as one zip, a member per tractate, indexed one tractate at a time.
 │   ├── body_limit.py          # A cap on the size of a request's body, checked before anything parses it.
@@ -295,6 +296,7 @@ shas-radar/
 │   │   ├── sw.test.js
 │   │   └── telemetry.test.js
 │   ├── conftest.py                    # Test configuration: every book and commentary is enabled, so the API tests can reach them.
+│   ├── test_access_log.py             # Tests for app/access_log.py: searches stay out of the access log.
 │   ├── test_ai.py                     # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
 │   ├── test_archive_corpus.py         # Tests for app/archive_corpus.py: a book indexed one tractate at a time from a zip.
 │   ├── test_body_limit.py             # Tests for app/body_limit.py: the cap on a request's body.
