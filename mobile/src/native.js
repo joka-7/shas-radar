@@ -5,7 +5,7 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Share } from "@capacitor/share";
 import { createNativeGoogleAuth, DEFAULT_SCOPES } from "@joka-07/capacitor-auth";
 import { pageFor } from "./app-link.js";
-import { createDeviceAnswer } from "./device-answer.js";
+import { createDeviceAnswer } from "../../static/device-answer.mjs";
 import { googleShim } from "./google-shim.js";
 import { notificationsFor, reschedule } from "./reminders.js";
 import { shareFile } from "./share-file.js";

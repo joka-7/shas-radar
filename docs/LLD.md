@@ -460,6 +460,8 @@ text — `אביי` and `רבא` each turning up thousands of times is itself pa
 what the tests assert — rather than a fixture that agrees with the
 implementation by construction.
 
-## `mobile/src/device-search.js` — search inside the Android app
+## `static/device-search.mjs` — search on the device
 
 `native.js` sets `window.DEVICE_ANSWER`; `apiFetch` asks it first. `device-answer.js` answers `/api/search` (Hebrew), `/api/books` and `/api/tractates` for the four books in `DEVICE_BOOKS`, and returns `null` for everything else, which goes to the server. One book is held in memory at a time. A tractate is kept as its paragraphs and one string of normalized words, so a word, an ending or a phrase is a substring search; results keep `app/search.py`'s order. The two list files are written by `scripts/build_offline_api.py` from the settings in `render.yaml`.
+
+The website uses the same engine for books the visitor saved (`static/saved-search.mjs`, settings, "search without internet"): the dataset is downloaded from `GET /api/books/{book}/dataset` into a cache of its own, with the book and tractate lists. `apiFetch` asks it only when the server can't be reached.

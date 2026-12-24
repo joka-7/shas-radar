@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
-import { createDeviceAnswer } from "../src/device-answer.js";
+import { createDeviceAnswer } from "../../static/device-answer.mjs";
 
 const dataset = {
   book: "bavli",

@@ -26,10 +26,12 @@ var NETWORK_WAIT_MS = 4000;
 // saved copy straight away, so a page does not wait its 4 seconds again for each file it asks for.
 var SLOW_MODE_MS = 30000;
 var slowUntil = 0;
-var CACHE = "shas-radar-shell-v3";
+var CACHE = "shas-radar-shell-v4";
 // The tractates the visitor chose to save (static/offline-store.js): kept by the page, never
 // cleared here.
 var OFFLINE_CACHE = "shas-radar-offline-v1";
+// The books saved for searching (static/saved-search.mjs).
+var SEARCH_CACHE = "shas-radar-search-v1";
 
 // Enough to render the page and have it ask for data. The font files and icons are
 // not listed -- they get cached opportunistically below if and when they are used.
@@ -39,6 +41,9 @@ var SHELL = [
   "/config.js",
   "/router.js",
   "/offline-store.js",
+  "/saved-search.mjs",
+  "/device-answer.mjs",
+  "/device-search.mjs",
   "/i18n.js",
   "/drive-sync.js",
   "/app.js",
@@ -69,7 +74,7 @@ self.addEventListener("activate", function (event) {
       .keys()
       .then(function (keys) {
         return Promise.all(
-          keys.map(function (key) { return key === CACHE || key === OFFLINE_CACHE ? null : caches.delete(key); })
+          keys.map(function (key) { return key === CACHE || key === OFFLINE_CACHE || key === SEARCH_CACHE ? null : caches.delete(key); })
         );
       })
       .then(function () { return self.clients.claim(); })
