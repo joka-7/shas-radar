@@ -148,6 +148,15 @@ class TestAnalyzePromptEndpoint:
             ),
             pytest.param({"groups": []}, id="no groups"),
             pytest.param(
+                {"groups": [{"query": "a", "results": [{}] * (ai.MAX_TICKED_RESULTS + 1)}]},
+                id="more results than the page lets a visitor tick",
+            ),
+            pytest.param(
+                {"groups": [{"query": "a", "results": [{"before": "x" * 2001}]}]},
+                id="a result longer than a search returns",
+            ),
+            pytest.param({"groups": [{"query": "x" * 2001}]}, id="an endless query"),
+            pytest.param(
                 {
                     "groups": [{"query": "a", "results": []}],
                     "history": [
