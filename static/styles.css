@@ -616,6 +616,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 }
 .empty strong, .error strong { color: var(--text); display: block; margin-bottom: .4rem; }
 .error { border-color: var(--gold); }
+.error-offline { display: block; margin: .9rem auto 0; }
 
 .connections { margin-top: .5rem; margin-bottom: 2rem; }
 /* :not([hidden]) rather than an unconditional `display`: an author rule
