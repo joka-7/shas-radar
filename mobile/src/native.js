@@ -5,6 +5,7 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Share } from "@capacitor/share";
 import { createNativeGoogleAuth, DEFAULT_SCOPES } from "@joka-07/capacitor-auth";
 import { pageFor } from "./app-link.js";
+import { createDeviceAnswer } from "./device-answer.js";
 import { googleShim } from "./google-shim.js";
 import { notificationsFor, reschedule } from "./reminders.js";
 import { shareFile } from "./share-file.js";
@@ -16,6 +17,8 @@ const REMINDER_TEXT = { title: "ש״ס רדאר", body: "הגיע זמן הלי�
 
 // The page's own files are inside the app; only the API is on the network.
 window.API_BASE = API_ORIGIN;
+// Searches of the books inside the app are answered on the phone.
+window.DEVICE_ANSWER = createDeviceAnswer((path) => fetch(path));
 // The app's own address (https://localhost) means nothing to someone a link is shared with.
 window.PAGE_ORIGIN = window.SITE_BASE;
 // Nothing to install and no service worker: the app already holds the page.
