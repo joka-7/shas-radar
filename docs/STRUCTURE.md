@@ -333,6 +333,7 @@ shas-radar/
 │   ├── test_rate_limit.py             # Tests for app/rate_limit.py: per-client token buckets for the API.
 │   ├── test_reader.py                 # Tests for app/reader.py: reading one page of the Bavli, on the real data.
 │   ├── test_search.py                 # Tests for the corpus, matching logic, and API -- against the real committed corpus rather than a fixture, the same way פסוק לשם's tests do.
+│   ├── test_static_page.py            # Tests for the page's stylesheet and strings: a readable header, a message for each failure.
 │   └── test_yerushalmiyomi.py         # Tests for app/yerushalmiyomi.py and /api/yerushalmiyomi: the Yerushalmi Yomi calendar.
 ├── .ai
 ├── .ai-sync-state.json
