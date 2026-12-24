@@ -89,6 +89,10 @@ body {
   padding: calc(1.5rem + env(safe-area-inset-top)) 0 1.5rem;
   text-align: center;
 }
+/* In the dark theme the accent is light, so the banner keeps a deep navy for its white text. */
+@media (prefers-color-scheme: dark) {
+  .header { background: linear-gradient(160deg, #2b3a55 0%, #1a2437 100%); }
+}
 .header-wrap { display: flex; flex-direction: column; align-items: center; }
 .title {
   font-family: var(--font-verse);
