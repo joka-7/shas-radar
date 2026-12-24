@@ -2,7 +2,7 @@
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { DEVICE_BOOKS } from "../src/device-answer.js";
+import { DEVICE_BOOKS } from "../../static/device-answer.mjs";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const AFTER = '<script src="/config.js"></script>';

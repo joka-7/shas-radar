@@ -302,11 +302,32 @@
     ? window.OfflineStore.create("shas-radar-offline-v1", function (path) { return networkFetch(path, {}); })
     : null;
 
+  // Books saved for searching with no connection (static/saved-search.mjs). The Android app carries its own.
+  var canSaveSearch = !window.DEVICE_ANSWER && typeof caches !== "undefined" && typeof DecompressionStream === "function";
+  var savedSearch = null;
+  function loadSavedSearch() {
+    if (!savedSearch) {
+      savedSearch = import("/saved-search.mjs").then(function (module) {
+        var search = module.createSavedSearch(function (path) { return networkFetch(path, {}); });
+        search.sizes = module.SAVABLE;
+        return search;
+      });
+      savedSearch.catch(function () { savedSearch = null; });
+    }
+    return savedSearch;
+  }
+  function searchSaved(path, options) {
+    if (!canSaveSearch) return null;
+    return loadSavedSearch()
+      .then(function (search) { return search.answer(path, options); })
+      .catch(function () { return null; });
+  }
+
   function apiFetch(path, options) {
     options = options || {};
     var saved = function () {
       if (!offlineStore || (options.method || "GET").toUpperCase() !== "GET") return Promise.resolve(null);
-      return offlineStore.answer(path);
+      return offlineStore.answer(path).then(function (hit) { return hit || searchSaved(path, options); });
     };
     // The Android app answers from the books it carries; null means this is for the server.
     var held = window.DEVICE_ANSWER ? window.DEVICE_ANSWER(path, options) : null;
@@ -8222,8 +8243,58 @@
     }));
   }
 
+  var offlineSearchSection = document.getElementById("offline-search");
+  var offlineSearchProgress = document.getElementById("offline-search-progress");
+  var offlineSearchChooser = window.OfflineStore && OfflineStore.chooser({
+    summary: document.getElementById("offline-search-selected"),
+    button: document.getElementById("offline-search-save"),
+    text: function (key, vars) { return t(locale, key, vars); },
+    format: OfflineStore.formatMb,
+    formatSaved: OfflineStore.formatMb,
+    onSave: function (items) {
+      return confirmWithoutWifi(items).then(function () { return saveSearchBooks(items); });
+    },
+    onDelete: function (id) {
+      return loadSavedSearch().then(function (search) { return search.remove(id); }).then(refreshOfflineSettings);
+    },
+  });
+
+  function searchBookName(id) { return t(locale, "offline.searchBook." + id); }
+
+  function saveSearchBooks(items) {
+    offlineSearchChooser.busy(true);
+    offlineSearchProgress.hidden = false;
+    var queue = items.map(function (item) {
+      return { id: item.id, label: item.label, save: function () { return loadSavedSearch().then(function (search) { return search.save(item.id); }); } };
+    });
+    return OfflineStore.saveEach(queue, function (i, count, item) {
+      offlineSearchProgress.textContent = t(locale, "offline.savingEach", { name: item.label, n: i + 1, count: count });
+    }).then(function (result) {
+      offlineSearchChooser.busy(false);
+      offlineSearchProgress.textContent = result.failed
+        ? t(locale, "offline.savedSome", { saved: result.saved, count: queue.length })
+        : t(locale, "offline.savedEach", { count: result.saved });
+      return refreshOfflineSettings();
+    });
+  }
+
+  function renderOfflineSearch() {
+    if (!canSaveSearch) return Promise.resolve();
+    return loadSavedSearch().then(function (search) {
+      return search.saved().then(function (saved) {
+        offlineSearchSection.hidden = false;
+        offlineSearchChooser.render(document.getElementById("offline-search-parts"), Object.keys(search.sizes).map(function (id) {
+          var name = searchBookName(id);
+          var bytes = search.sizes[id];
+          return { name: name, parts: [{ id: id, label: name, bytes: bytes, saved: saved.indexOf(id) === -1 ? null : bytes }] };
+        }));
+      });
+    }).catch(function () { /* the group stays hidden */ });
+  }
+
   function refreshOfflineSettings() {
     renderOfflineUsed();
+    renderOfflineSearch();
     return Promise.all([
       offlineStore.units(),
       loadOfflineSizes().catch(function () { return null; }),
@@ -8271,7 +8342,10 @@
     offlineDialog.addEventListener("close", function () { offlineDialogTractate = null; });
     window.addEventListener(LOCALE_CHANGED_EVENT, refreshOfflineSettings);
     offlineDeleteAll.addEventListener("click", function () {
-      offlineStore.removeAll().then(refreshOfflineSettings);
+      Promise.all([
+        offlineStore.removeAll(),
+        canSaveSearch ? loadSavedSearch().then(function (search) { return search.removeAll(); }) : null,
+      ]).then(refreshOfflineSettings);
     });
     document.getElementById("offline-offer-open").addEventListener("click", function () {
       offlineOffer.hidden = true;

@@ -429,6 +429,18 @@ def mishnah_commentary_endpoint(
     return found.as_dict()
 
 
+@app.get("/api/books/{book}/dataset")
+def book_dataset_endpoint(book: str) -> FileResponse:
+    """A searchable book's file as stored, for a visitor who saves it to search with no network."""
+    try:
+        found = library.book(book)
+    except UnknownBookError:
+        found = None
+    if found is None or found.is_archive:
+        raise HTTPException(status_code=400, detail=error("unknown_book", "הספר המבוקש אינו קיים"))
+    return FileResponse(found.data_path, media_type="application/gzip")
+
+
 @app.get("/api/books")
 def books_endpoint() -> dict[str, Any]:
     """The enabled books and what each one is, without loading any of them."""
