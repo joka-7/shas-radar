@@ -29,7 +29,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import ai
+from .access_log import hide_visitor_details
 from .archive_corpus import ArchiveCorpus, CorpusView, TractateScopeRequiredError
+from .body_limit import BodyLimitMiddleware
 from .books import DEFAULT_BOOK, BookLibrary, UnknownBookError
 from .client_errors import ClientErrorReport, log_client_error
 from .commentary import NoCommentaryError, UnknownTractateError, commentary_for_page
@@ -129,6 +131,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     corpus = library.corpus(library.default)
     # uvicorn configures only its own loggers; without this the app's INFO lines are dropped.
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
+    hide_visitor_details()
     logger.info("Loaded %s tokens from %d tractates.", f"{len(corpus):,}", len(corpus.tractates))
     yield
 
@@ -142,6 +145,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+# Innermost, so that a refused request still counts against the rate limit and carries the
+# CORS and security headers.
+app.add_middleware(BodyLimitMiddleware)
 
 # Registered before CORS and the security headers so that they wrap it: a refused
 # request still carries both. Only the API is limited; the page and its assets are not.
@@ -939,6 +946,8 @@ def proximity_endpoint(
 class AnalyzeResultItem(BaseModel):
     """The subset of a search result the analysis prompt actually needs."""
 
+    model_config = ConfigDict(str_max_length=2000)
+
     citation: str = ""
     before: str = ""
     match: str = ""
@@ -946,8 +955,10 @@ class AnalyzeResultItem(BaseModel):
 
 
 class AnalyzeGroup(BaseModel):
+    model_config = ConfigDict(str_max_length=2000)
+
     query: str
-    results: list[AnalyzeResultItem] = Field(default_factory=list)
+    results: list[AnalyzeResultItem] = Field(default_factory=list, max_length=ai.MAX_TICKED_RESULTS)
 
 
 class ChatTurn(BaseModel):

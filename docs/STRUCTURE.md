@@ -19,8 +19,10 @@ shas-radar/
 │   ├── copilot-instructions.md
 │   └── dependabot.yml
 ├── app/
+│   ├── access_log.py          # Keeps what identifies a visitor out of the server's access log.
 │   ├── ai.py                  # AI-assisted analysis: the prompt for finding connections across search results.
 │   ├── archive_corpus.py      # A book kept as one zip, a member per tractate, indexed one tractate at a time.
+│   ├── body_limit.py          # A cap on the size of a request's body, checked before anything parses it.
 │   ├── books.py               # The books the app can search, which are enabled, and which are loaded.
 │   ├── citation.py            # Where a passage sits in its book, and how that location is cited.
 │   ├── client_errors.py       # Errors that visitors' browsers report, written to the server log.
@@ -296,8 +298,10 @@ shas-radar/
 │   │   ├── sw.test.js
 │   │   └── telemetry.test.js
 │   ├── conftest.py                    # Test configuration: every book and commentary is enabled, so the API tests can reach them.
+│   ├── test_access_log.py             # Tests for app/access_log.py: visitors' details stay out of the access log.
 │   ├── test_ai.py                     # Tests for app/ai.py and POST /api/analyze/prompt -- the optional AI feature.
 │   ├── test_archive_corpus.py         # Tests for app/archive_corpus.py: a book indexed one tractate at a time from a zip.
+│   ├── test_body_limit.py             # Tests for app/body_limit.py: the cap on a request's body.
 │   ├── test_books.py                  # Tests for app/books.py: the book registry, configuration, and lazy loading.
 │   ├── test_build_calendar.py         # Tests for scripts/build_calendar.py: the calendar months shipped with the page.
 │   ├── test_build_dataset.py          # Tests for scripts/build_dataset.py: the pure helpers, not the network fetches.
@@ -333,6 +337,7 @@ shas-radar/
 │   ├── test_rate_limit.py             # Tests for app/rate_limit.py: per-client token buckets for the API.
 │   ├── test_reader.py                 # Tests for app/reader.py: reading one page of the Bavli, on the real data.
 │   ├── test_search.py                 # Tests for the corpus, matching logic, and API -- against the real committed corpus rather than a fixture, the same way פסוק לשם's tests do.
+│   ├── test_static_page.py            # Tests for the page's stylesheet and strings: a readable header, a message for each failure.
 │   └── test_yerushalmiyomi.py         # Tests for app/yerushalmiyomi.py and /api/yerushalmiyomi: the Yerushalmi Yomi calendar.
 ├── .ai
 ├── .ai-sync-state.json
