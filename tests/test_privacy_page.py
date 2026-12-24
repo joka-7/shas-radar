@@ -20,6 +20,7 @@ OTHER_DEVICES = "האחרונים שהגיעו ממכשירים אחרים"
 MARKS = "סימונים טכניים"
 OFFLINE = "עותק של קבצי האפליקציה"
 RETURN = "אז קבענו"
+SEARCH_BOOKS = "ספרים ששמרתם לחיפוש בלי אינטרנט"
 
 # Every name the code stores data under in this browser (localStorage, sessionStorage, IndexedDB
 # and the service worker's cache), with the phrase that covers it. A new name fails
@@ -73,7 +74,8 @@ COVERED_BY = {
     "shas-radar:perekyomi-months": OFFLINE,
     "shas-radar:avot-months": OFFLINE,
     "shas-radar": SAVED,
-    "shas-radar-shell-v3": OFFLINE,
+    "shas-radar-shell-v4": OFFLINE,
+    "shas-radar-search-v1": SEARCH_BOOKS,
     "shas-radar-offline-v1": OFFLINE,
     "kavanu-return": RETURN,
 }

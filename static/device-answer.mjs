@@ -1,5 +1,5 @@
-// Answers the page's searches from the books inside the app, so none waits for the server.
-import { indexBook, parseQueries, search } from "./device-search.js";
+// Answers the page's searches from book datasets held on the device: inside the Android app, or saved by the website.
+import { indexBook, parseQueries, search } from "./device-search.mjs";
 
 /** The books the app carries, by the id the server gives them, and their dataset files. */
 export const DEVICE_BOOKS = { bavli: "shas", mishnah: "mishnah", yerushalmi: "yerushalmi", tosefta: "tosefta" };
