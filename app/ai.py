@@ -25,6 +25,8 @@ MAX_GROUPS = 5
 # small: the model only needs enough of each KWIC window to spot a
 # connection, not the full page of hits a human would page through.
 MAX_RESULTS_PER_GROUP = 6
+# How many results a visitor can tick in all (SELECTION_CAP in static/app.js).
+MAX_TICKED_RESULTS = 15
 SNIPPET_WORD_CAP = 40
 
 # Re-checked here too (not just trusted from AnalyzeBody.history's own
