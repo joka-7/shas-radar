@@ -347,7 +347,7 @@
     options = options || {};
     // With no connection at all there is no server to wake: fail now rather than retry.
     if (navigator.onLine === false && (window.PAGE_ORIGIN || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
-      return Promise.reject(new Error("offline"));
+      return Promise.reject(codedError("offline"));
     }
     // A POST can have a cost on the far side (POST /api/analyze spends a model
     // call), so it gets one retry to cover a dropped connection, not a full
@@ -399,7 +399,11 @@
         .then(function () { return attempt(n + 1); });
     }
 
-    return attempt(0);
+    return attempt(0).catch(function (error) {
+      // fetch rejects with a TypeError, in the browser's own English, when nothing answered.
+      if (!(error instanceof TypeError)) throw error;
+      throw codedError(navigator.onLine === false ? "offline" : "unreachable");
+    });
   }
 
   // --- Stepper controls ----------------------------------------------------
@@ -967,6 +971,27 @@
     var box = el("div", className || "empty");
     box.appendChild(el("strong", null, title));
     box.appendChild(document.createTextNode(body));
+    return box;
+  }
+
+  function errorMessage(error) {
+    if (error.code === "offline") return t(locale, "error.offlineHint");
+    return error.code === "unreachable" ? t(locale, "error.unreachable") : error.message;
+  }
+
+  // What went wrong with a request; with no connection, also a way to what can be kept on the device.
+  function errorNotice(error) {
+    var offline = error.code === "offline";
+    var box = notice(t(locale, offline ? "error.offline" : "error.title"), errorMessage(error), "error");
+    if (offline && !offlineSection.hidden) {
+      var open = el("button", "copy error-offline", t(locale, "offline.whatHeading"));
+      open.type = "button";
+      open.addEventListener("click", function () {
+        openAiSettings();
+        offlineSection.scrollIntoView({ block: "start" });
+      });
+      box.appendChild(open);
+    }
     return box;
   }
 
@@ -2625,7 +2650,7 @@
         lastSearchData = null;
         syncSearchSaveButton();
         results.innerHTML = "";
-        results.appendChild(notice(t(locale, "error.title"), error.message, "error"));
+        results.appendChild(errorNotice(error));
       })
       .then(function () {
         if (inFlight === controller) {
