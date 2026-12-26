@@ -41,6 +41,7 @@ var SHELL = [
   "/config.js",
   "/router.js",
   "/offline-store.js",
+  "/bookmarks.js",
   "/saved-search.mjs",
   "/device-answer.mjs",
   "/device-search.mjs",

@@ -265,6 +265,7 @@ shas-radar/
 │   │       ├── main.css
 │   │       └── main.js
 │   ├── app.js
+│   ├── bookmarks.js
 │   ├── calendar-amudyomi.json
 │   ├── calendar-avot.json
 │   ├── calendar-bavli.json
@@ -291,6 +292,7 @@ shas-radar/
 │   └── theme.js
 ├── tests/
 │   ├── static/
+│   │   ├── bookmarks.test.js
 │   │   ├── drive-sync.test.js
 │   │   ├── offline-store.test.js
 │   │   ├── router.test.js

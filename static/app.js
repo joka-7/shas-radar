@@ -2105,6 +2105,7 @@
     syncSearchTools();
     setStaticToolLabels();
     if (readerData) renderReaderPage(readerData);
+    else if (bookmarks) bookmarks.refresh();
     renderDafyomi();
 
     // Tells the mounted <ModelPicker> island to relabel itself -- it has no
@@ -4311,7 +4312,7 @@
   drive = window.DriveSync.create({
     clientId: window.GOOGLE_CLIENT_ID || "",
     prefix: "shas-radar",
-    marks: { done: "shas-radar:done", times: "shas-radar:done-times", days: "shas-radar:calendar-done" },
+    marks: { done: "shas-radar:done", times: "shas-radar:done-times", days: "shas-radar:calendar-done", bookmarks: "shas-radar:bookmarks" },
     store: {
       listKept: function () {
         return savedAll().then(function (items) {
@@ -4338,6 +4339,7 @@
       syncNoteBox();
       renderSavedList();
       if (typeof renderSearchSavedList === "function") renderSearchSavedList();
+      bookmarks.refresh();
     },
   });
   if (drive.configured) {
@@ -5910,6 +5912,7 @@
       readerPageEl.appendChild(renderParagraphs(data, readerRequest));
     }
     appendCreditAndSefaria(data);
+    bookmarks.refresh();
     syncReaderNav(data);
   }
 
@@ -6028,6 +6031,7 @@
     markMishnahRange(data, text);
     showMishnahCommentaries(data, notes, credits);
     appendCreditAndSefaria(data);
+    bookmarks.refresh();
     syncReaderNav(data);
   }
 
@@ -6419,6 +6423,52 @@
     return Array.prototype.slice.call(readerPageEl.querySelectorAll(READER_UNIT));
   }
 
+  // Where the visitor stopped, a line of the page (static/bookmarks.js).
+  // A mishnah is "c<chapter>.<mishnah>"; a passage of Gemara is "<page>.<its number on the page>".
+  function bookmarkPlace(unit) {
+    if (!readerData) return null;
+    var place = isMishnahData(readerData)
+      ? "c" + readerData.chapter + "." + unit.dataset.mishnah
+      : readerData.daf + readerData.amud + "." + (readerCopyUnits().indexOf(unit) + 1);
+    return { id: readerData.tractate.he, place: place };
+  }
+
+  function bookmarkTitle(mark) {
+    var info = readerTractateInfo(mark.id) || readerMishnahInfo(mark.id);
+    var name = localizedName(mark.id, info && info.en);
+    var mishnah = /^c(\d+)\.(\d+)$/.exec(mark.place);
+    if (mishnah) {
+      return name + " " + (locale === "he"
+        ? hebrewNumeral(Number(mishnah[1])) + ", " + hebrewNumeral(Number(mishnah[2]))
+        : mishnah[1] + ":" + mishnah[2]);
+    }
+    var page = mark.place.split(".")[0];
+    return name + " " + (locale === "he" ? hebrewNumeral(parseInt(page, 10)) + (page.slice(-1) === "a" ? "." : ":") : page);
+  }
+
+  function openBookmark(mark) {
+    var spot = mark.place.split(".")[0];
+    openLastRead(spot[0] === "c"
+      ? { tractate: mark.id, chapter: Number(spot.slice(1)) }
+      : { tractate: mark.id, daf: parseInt(spot, 10), amud: spot.slice(-1) }, true);
+  }
+
+  var bookmarks = Bookmarks.create({
+    storage: function () { return localStorage; },
+    key: "shas-radar:bookmarks",
+    now: Date.now,
+    page: readerPageEl,
+    unitSelector: READER_UNIT,
+    list: document.getElementById("bookmarks"),
+    text: function (name, vars) { return t(locale, name, vars); },
+    title: bookmarkTitle,
+    placeOf: bookmarkPlace,
+    open: openBookmark,
+    changed: function () { if (drive) drive.changed(); },
+    failed: function () { toast(t(locale, "reader.saveFailed")); },
+  });
+  bookmarks.refresh();
+
   function closeReaderCopyRow() {
     Array.prototype.forEach.call(document.querySelectorAll(".copy-row"), function (row) {
       if (row.previousElementSibling) row.previousElementSibling.classList.remove("copy-row-anchor");
@@ -6451,9 +6501,10 @@
       return;
     }
     openReaderCopyRow(unit, [
+      bookmarks.action(unit),
       [readerData && isMishnahData(readerData) ? "reader.copyMishnah" : "reader.copySegment", function () { copyText(withSource(unit.textContent.trim(), readerCitationEl.textContent)); }],
       ["reader.share", function () { shareText(withSource(unit.textContent.trim(), readerCitationEl.textContent)); }],
-    ]);
+    ].filter(Boolean));
   });
 
   document.addEventListener("click", function (event) {

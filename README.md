@@ -295,6 +295,14 @@ that long for every file again.
 The month shown and the ones around it are kept on the device, so the tab opens at once even while the
 server sleeps.
 
+### Marking where you stopped
+
+Tapping a mishnah, or a passage of Gemara, offers "I stopped here" beside copy and share. The line stays marked, and a
+button at the top of the reader goes back to it. Each tractate remembers one
+line: a new mark replaces the one before, and × removes it. The marks travel with the Google Drive
+sync like the learned marks. The storage and the buttons are `static/bookmarks.js` (shared by the
+three apps); what a place is belongs to `static/app.js` (`bookmarkPlace`, `openBookmark`). The page-layout, scan and Steinsaltz views have no passages to tap: going back opens the page there.
+
 ### Position line
 
 Under the title of an open page the reader shows a quiet line (`positionNote` in `static/app.js`, `.reader-position`): for a daf, "Daf n of N · p% · W words" (the daf's place among the tractate's dafim, and the percentage by side of a daf, both from `/api/tractates`' `pageRange`; the words of `plainSegments`); for a chapter of the Mishnah, "Chapter n of N · M mishnayot · W words". Once any daf of the tractate is marked learned, the line also gives "n of N learned" (a daf counts once whichever side was marked). The "הצג מספרים" checkbox in the settings (`shas-radar:show-numbers`, off by default) shows it. Without the tractate list (a saved copy opened offline before it loaded) only the words show. Outside Hebrew the header title is set smaller (`html:not([lang="he"]) .title`) so it keeps clear of the buttons on both sides. The line also shows a learning streak ("n-day streak", from the dates of the learned marks, once it is two days or more); a thin bar at the top of the screen (`.reader-progress`) shows how far down the page the visitor has come. It follows the same checkbox.
