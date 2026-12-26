@@ -42,6 +42,7 @@ COVERED_BY = {
     "shas-radar:reader-view": SETTINGS,
     "shas-radar:calendar-book": SETTINGS,
     "shas-radar:calendar-kind": SETTINGS,
+    "shas-radar:bookmarks": STUDY,
     "shas-radar:notes": STUDY,
     "shas-radar:done": STUDY,
     "shas-radar:done-times": STUDY,
