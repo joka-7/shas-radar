@@ -166,7 +166,10 @@ result has an "Open in reader" link to its page. The text comes from
 `GET /api/daf`; the other books are not numbered by daf, so they have no reader
 yet.
 
-Four views and a link to the printed page, five tabs of one kind above the page, in this order (the choice of view is remembered): with niqqud, Steinsaltz, no niqqud, "צורת הדף (תמונה)" (the scan), and "צורת הדף (PDF)", which opens HebrewBooks' PDF of the page in a new tab instead of changing the view.
+Four tabs above the page, in this order (the choice of view is remembered): with niqqud, Steinsaltz, no niqqud,
+and "צורת הדף", the printed page. The settings choose what the last one opens (`shas-radar:printed-page`, on this
+device): the scan, shown in the reader (the default), or HebrewBooks' PDF of the page, in a new tab. A page that
+has only one of the two opens that one (`syncPrintedPageTab` in `static/app.js`).
 
 
 - **With niqqud** (default): the vocalized text a paragraph at a time. A
@@ -181,11 +184,11 @@ Four views and a link to the printed page, five tabs of one kind above the page,
 - **Steinsaltz**: Steinsaltz's commentary alone, a paragraph at a time with the
   Gemara words he quotes in bold; the Gemara text itself is not repeated, and the
   dropdown is hidden. Its tab appears only where the server has Steinsaltz.
-- **צורת הדף (תמונה)** (the scan): the page as the Romm press printed it in Vilna (1880–86), as an image from
+- **צורת הדף**, as an image (the scan): the page as the Romm press printed it in Vilna (1880–86), as an image from
   `manuscripts.sefaria.org/vilna-romm/` (the National Library of Israel's scan, which it records as
   public domain, served by Sefaria; the address is built in `scanUrl` in `static/app.js`). Tapping
-  the image opens it full size; the dropdown is hidden. Niddah has no scan, and a page without one
-  shows a message instead (the PDF tab stays). The image is the one place the page loads from a
+  the image opens it full size; the dropdown is hidden. Niddah has no scan, so its
+  tab opens the PDF; a page whose image is missing shows a message with a link to the PDF. The image is the one place the page loads from a
   host other than this app's.
 - **ללא ניקוד** (the page layout, צורת הדף): the Gemara
   without niqqud as one running text in the middle, with Rashi and, if ticked, Tosafot wrapped
@@ -365,7 +368,7 @@ with no connection (the "show more" buttons still need one); recent searches are
 `search_<date><time>.html`. The two tabs have separate lists. A saved search's answer opens
 with its "continue chatting" button, which needs a connection and the visitor's own key.
 
-An "Original print (PDF)" link opens the scanned printed page on HebrewBooks
+With PDF chosen in the settings, the "צורת הדף ↗" tab opens the scanned printed page on HebrewBooks
 (`app/reader.py`, `print_scan_url`). It is a PDF, so it opens outside the app, and
 Tamid has no link because its pages do not open on the site. The address
 format and the tractate numbers were taken from addresses copied from the site;

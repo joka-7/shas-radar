@@ -1221,7 +1221,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .reader-controls .select { min-width: 0; }
 .reader-tractate { flex: 1 1 0; }
 .reader-daf { flex: 0 0 4.75rem; }
-/* The five views, buttons and the PDF link alike, in one row even on a phone, where a label that does
+/* The four views, buttons and the PDF link alike, in one row even on a phone, where a label that does
    not fit breaks onto a second line; the gaps show the group's line colour, which draws the dividers. */
 .reader-views .seg { flex: 1 1 auto; gap: 1.5px; background: var(--line); }
 .reader-views { gap: .4rem; }
@@ -1239,7 +1239,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   color: var(--text-soft);
   text-align: center;
   text-decoration: none;
-  white-space: pre-line; /* the labels break where their text does: the name above, what is in brackets below */
+  white-space: pre-line; /* the labels break where their text does */
 }
 @media (max-width: 480px) { .reader-views .seg > * { padding: 0 .2rem; font-size: .72rem; } }
 @media (max-width: 360px) { .reader-views .seg > * { font-size: .66rem; } }
@@ -1448,6 +1448,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 @font-face { font-family: Rashi; src: url("/vendor/daf-renderer/Mekorot-Rashi.ttf"); font-display: block; }
 .reader-scan { text-align: center; }
 .reader-scan-link { display: block; }
+.reader-scan .attribution a { color: inherit; }
 .reader-scan img { display: block; width: 100%; max-width: 900px; height: auto; margin: 0 auto; border-radius: 4px; }
 .daf-hint { margin: 0 0 .6rem; font-size: .85rem; color: var(--text-faint); }
 
