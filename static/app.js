@@ -5047,13 +5047,26 @@
   // address. Null is the home page's own.
   var pageMeta = null;
 
+  // Not written in index.html: that one file serves every address, and a search engine that reads
+  // the home page's address there drops the other pages as copies of it.
+  function canonicalLink() {
+    var link = document.querySelector('link[rel="canonical"]');
+    if (!link) {
+      link = el("link");
+      link.rel = "canonical";
+      document.head.appendChild(link);
+    }
+    return link;
+  }
+
   function applyPageMeta() {
     var title = pageMeta ? pageMeta.title : t(locale, "doc.title");
     var description = pageMeta ? pageMeta.description : t(locale, "meta.description");
-    var address = window.SITE_BASE + (pageMeta ? pageMeta.path : "/");
+    // The home address opens the reader on a default page; it is still the home page's address.
+    var address = window.SITE_BASE + (pageMeta && location.pathname !== "/" ? pageMeta.path : "/");
     document.title = title;
     document.getElementById("meta-description").setAttribute("content", description);
-    document.getElementById("canonical").setAttribute("href", address);
+    canonicalLink().setAttribute("href", address);
     document.getElementById("og-title").setAttribute("content", title);
     document.getElementById("og-description").setAttribute("content", description);
     document.getElementById("og-url").setAttribute("content", address);
