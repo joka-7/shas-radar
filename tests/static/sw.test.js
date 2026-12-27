@@ -5,8 +5,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 // Loads static/sw.js with a fake worker scope, a fake cache that holds one saved copy of each
-// path, and a network that never answers; returns the fetch handler and the fake clock.
-function loadWorker(saved) {
+// path, and a network that never answers unless `network` does; returns the fetch handler and the fake clock.
+function loadWorker(saved, network = () => new Promise(() => {})) {
   const listeners = {};
   const timers = [];
   let now = 0;
@@ -17,7 +17,7 @@ function loadWorker(saved) {
     Response: { error: () => ({ type: "error" }) },
     Date: { now: () => now },
     setTimeout: (fn, ms) => timers.push({ at: now + ms, fn }),
-    fetch: () => new Promise(() => {}),
+    fetch: network,
     caches: {
       match: async (key) => saved[typeof key === "string" ? key : new URL(key.url).pathname],
       open: async () => ({ put: async () => {}, addAll: async () => {} }),
@@ -65,4 +65,13 @@ test("with nothing saved the visitor still waits for the network", async () => {
   await worker.advance(4000);
   const outcome = await Promise.race([page.answer, new Promise((resolve) => setImmediate(() => resolve("still waiting")))]);
   assert.equal(outcome, "still waiting");
+});
+
+test("a refused file comes from the saved copy, and a refused page or a file with no copy as it is", async () => {
+  const refusal = { ok: false, status: 403 };
+  const worker = loadWorker({ "/index.html": { body: "page" }, "/app.js": { body: "script" } }, async () => refusal);
+
+  assert.deepEqual(await worker.request("/app.js").answer, { body: "script" });
+  assert.equal(await worker.request("/", "navigate").answer, refusal);
+  assert.equal(await worker.request("/new.js").answer, refusal);
 });

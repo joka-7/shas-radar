@@ -282,6 +282,7 @@ shas-radar/
 │   ├── manifest.json
 │   ├── offline-store.js
 │   ├── privacy.html
+│   ├── reader-menu.js
 │   ├── robots.txt
 │   ├── router.js
 │   ├── saved-search.mjs
