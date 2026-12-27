@@ -41,6 +41,7 @@ COVERED_BY = {
     "shas-radar:mishnah-commentaries": SETTINGS,
     "shas-radar:reader-rashi": SETTINGS,
     "shas-radar:reader-view": SETTINGS,
+    "shas-radar:printed-page": SETTINGS,
     "shas-radar:calendar-book": SETTINGS,
     "shas-radar:calendar-kind": SETTINGS,
     "shas-radar:bookmarks": STUDY,

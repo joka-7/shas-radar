@@ -2697,6 +2697,8 @@
   var readerSavedPanel = document.getElementById("reader-saved-panel");
   var readerViewGroup = document.getElementById("reader-viewmode");
   var readerPrintLink = document.getElementById("reader-print-link");
+  var PRINTED_PAGE_KEY = "shas-radar:printed-page";
+  var printedPageSwitch = document.getElementById("printed-page-switch");
 
   // GET /api/tractates for the Bavli, loaded the first time the reader opens
   // (the search filter's list is for whichever book is selected there).
@@ -5201,13 +5203,54 @@
     });
   }
 
-  // The scanned printed page is a PDF on HebrewBooks, so it opens outside the app.
-  // A tractate with no working page there (Tamid) has no link.
-  function syncReaderPrintLink(data) {
-    var url = data && data.printUrl;
-    readerPrintLink.hidden = !(typeof url === "string" && /^https:\/\/hebrewbooks\.org\//.test(url));
-    if (!readerPrintLink.hidden) readerPrintLink.href = url;
+  // The printed page is a scan shown here or a PDF on HebrewBooks, which opens outside the app. One
+  // tab serves both, as the visitor chose in the settings.
+  function printedPageChoice() {
+    try {
+      return localStorage.getItem(PRINTED_PAGE_KEY) === "pdf" ? "pdf" : "image";
+    } catch (err) {
+      return "image"; // storage blocked: the default stands
+    }
   }
+
+  // Tamid has no working page on HebrewBooks.
+  function printedPdfUrl(data) {
+    var url = data && data.printUrl;
+    return typeof url === "string" && /^https:\/\/hebrewbooks\.org\//.test(url) ? url : null;
+  }
+
+  // A page that has only one of the two gets that one. A scan already on screen (a shared link can
+  // open it) keeps its tab. While a page loads the tab stays in place, with no address to open.
+  function syncPrintedPageTab(data) {
+    var pdf = printedPdfUrl(data);
+    var asImage = effectiveReaderView() === "scan" ||
+      (data && !pdf) ||
+      (printedPageChoice() === "image" && (!data || !!scanUrl(data)));
+    readerViewGroup.querySelector('[data-view="scan"]').hidden = !asImage;
+    readerPrintLink.hidden = !!asImage;
+    if (pdf) readerPrintLink.href = pdf;
+    else readerPrintLink.removeAttribute("href");
+  }
+
+  function syncPrintedPageSwitch() {
+    printedPageSwitch.querySelectorAll("button").forEach(function (button) {
+      var isActive = button.dataset.printed === printedPageChoice();
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+  }
+
+  printedPageSwitch.addEventListener("click", function (event) {
+    var button = event.target.closest("button");
+    if (!button) return;
+    try {
+      localStorage.setItem(PRINTED_PAGE_KEY, button.dataset.printed);
+    } catch (err) { /* not remembered */ }
+    syncPrintedPageSwitch();
+    if (printedPageChoice() === "pdf" && readerView === "scan") showReaderView("vocalized");
+    else syncPrintedPageTab(readerData);
+  });
+  syncPrintedPageSwitch();
 
   function syncReaderNav(data) {
     readerEl.querySelectorAll(".reader-prev").forEach(function (button) {
@@ -5712,15 +5755,30 @@
 
   function scanUrl(data) {
     var name = data.tractate.en;
+    if (name === "Niddah") return null;
     if (!/^[A-Za-z ]+$/.test(name) || !/^[ab]$/.test(data.amud) || !Number.isInteger(data.daf)) return null;
     return SCAN_BASE + name.replace(/ /g, "_") + "_" + data.daf + data.amud + ".jpg";
+  }
+
+  // In place of a scan that is missing: the PDF of the page, where there is one.
+  function scanMissing(data) {
+    var note = el("p", "attribution", t(locale, "reader.scanMissing"));
+    var pdf = printedPdfUrl(data);
+    if (!pdf) return note;
+    var link = el("a", "", t(locale, "reader.scanMissingPdf"));
+    link.href = pdf;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    note.appendChild(document.createTextNode(" "));
+    note.appendChild(link);
+    return note;
   }
 
   function renderScan(data) {
     var wrapper = el("div", "reader-scan");
     var url = scanUrl(data);
     if (!url) {
-      wrapper.appendChild(el("p", "attribution", t(locale, "reader.scanMissing")));
+      wrapper.appendChild(scanMissing(data));
       return wrapper;
     }
     var image = document.createElement("img");
@@ -5728,7 +5786,7 @@
     image.loading = "lazy";
     image.addEventListener("error", function () {
       wrapper.textContent = "";
-      wrapper.appendChild(el("p", "attribution", t(locale, "reader.scanMissing")));
+      wrapper.appendChild(scanMissing(data));
     });
     image.src = url;
     var link = el("a", "reader-scan-link");
@@ -5890,7 +5948,7 @@
     if (isMishnahData(data)) return renderMishnahPage(data);
     setPageMeta(dafPageMeta(data));
     readerPageEl.textContent = "";
-    syncReaderPrintLink(data);
+    syncPrintedPageTab(data);
     readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
     appendPositionNote(data);
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
@@ -6009,7 +6067,7 @@
   function renderMishnahPage(data) {
     setPageMeta(mishnahPageMeta(data));
     readerPageEl.textContent = "";
-    syncReaderPrintLink(null);
+    syncPrintedPageTab(null);
     readerCitationEl.textContent = savedTitle({ title: data.citation, data: data });
     appendPositionNote(data);
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
@@ -6080,7 +6138,7 @@
     if (readerToolsEl) syncSaveButton();
     syncReaderPickers();
     syncReaderNav(null);
-    syncReaderPrintLink(null);
+    syncPrintedPageTab(null);
     if (pushHash && location.pathname !== readerPath(position)) {
       history.pushState(null, "", readerPath(position));
     }
@@ -6404,14 +6462,20 @@
   readerViewGroup.addEventListener("click", function (event) {
     var button = event.target.closest("button");
     if (!button || button.dataset.view === readerView) return;
-    readerView = button.dataset.view;
+    showReaderView(button.dataset.view);
+  });
+
+  function showReaderView(view) {
+    readerView = view;
     saveReaderView(readerView);
     syncReaderViewButtons();
     syncReaderCommentaries();
     if (readerData) renderReaderPage(readerData);
-  });
+    else syncPrintedPageTab(null);
+  }
 
   syncReaderViewButtons();
+  syncPrintedPageTab(null);
 
   readerSaveBtn.addEventListener("click", toggleSaved);
   readerDoneBtn.addEventListener("click", toggleDone);
