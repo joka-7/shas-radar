@@ -911,7 +911,7 @@ shas-radar/
 ## Page addresses and search engines
 
 - Pages have clean paths (`/daf/<tractate>/<daf>/<a|b>`, `/mishnah/<tractate>/<chapter>[/<mishnah>]`, `/dafyomi`). `app/main.py` serves `static/index.html` at them (404 for malformed ones); `vercel.json` has matching rewrites for the same shapes, not a catch-all, so unknown paths stay 404. Search stays at `/#q=…`.
-- The page sets `document.title`, the meta description, `<link rel="canonical">` and the Open Graph tags per page (`applyPageMeta` in `static/app.js`; texts in `static/i18n.js`, `meta.*`). The text is drawn in the browser from `/api`, so `robots.txt` deliberately does not disallow `/api`.
+- The page sets `document.title`, the meta description, `<link rel="canonical">` (added by the script only, so no address is first read as the home page) and the Open Graph tags per page (`applyPageMeta` in `static/app.js`; texts in `static/i18n.js`, `meta.*`). The text is drawn in the browser from `/api`, so `robots.txt` deliberately does not disallow `/api`.
 - `static/sitemap.xml` is generated: `python -m scripts.build_sitemap` (CI fails if it drifts). `static/robots.txt` points at it. The site address is `SITE_URL` there and `window.SITE_BASE` in `static/config.js` (a test keeps them equal).
 - Google Search Console: add the property, then paste the verification `<meta>` tag at the marked place in `static/index.html`.
 - Router tests: `node --test tests/static/*.test.js`.

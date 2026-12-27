@@ -28,7 +28,9 @@ class TestAppPages:
 
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/html")
-        assert '<link rel="canonical"' in response.text
+        # One file serves every address, so a canonical written into it would name the home page
+        # for all of them; static/app.js adds the page's own.
+        assert 'rel="canonical"' not in response.text
 
     @pytest.mark.parametrize(
         "path",
