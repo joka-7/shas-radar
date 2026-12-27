@@ -34,6 +34,7 @@ COVERED_BY = {
     "shas-radar:search-lang": SETTINGS,
     "shas-radar:text-lang": SETTINGS,
     "shas-radar:show-numbers": SETTINGS,
+    "shas-radar:reader-buttons": SETTINGS,
     "shas-radar:theme": SETTINGS,
     "shas-radar:text-size": SETTINGS,
     "shas-radar:reader-commentaries": SETTINGS,

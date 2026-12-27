@@ -295,6 +295,14 @@ that long for every file again.
 The month shown and the ones around it are kept on the device, so the tab opens at once even while the
 server sleeps.
 
+### The "⋯" menu above the text
+
+Beside the page's name there is one button, "⋯", and under it "mark as learned". Saving, sharing, a
+note, the AI, downloads and the saved list open from the menu, each with its name. What is in use stays
+on the page: the ribbon of a saved page, a note that was written, the AI while it is on. The menu's last
+entry puts all the buttons back on the page, or hides them again, and is remembered on the device. The
+menu is `static/reader-menu.js` (shared by the three apps).
+
 ### Coming back to where you stopped
 
 The reader remembers the line at the top of the screen as it is scrolled, one for each tractate.
