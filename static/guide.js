@@ -4,12 +4,16 @@
  *
  * What a tap changes in the maps of marks (`maps`) while a lesson runs is put back when it ends, entry by
  * entry, so a mark that arrives from another device meanwhile is left alone.
+ *
+ * Shared by shas-radar, helech-va-ruach and ot-va-ot: change it in all three (shared-files.sha256).
  */
 (function (root) {
   "use strict";
 
   var TICK_MS = 150;
   var GAP = 6;
+  var EDGE = 24; // less than this of a control in sight counts as none
+  var SETTLING_MS = 1500;
 
   // The entries that differ between two maps: {key: value before, undefined when there was none}.
   function changedEntries(before, after) {
@@ -112,10 +116,16 @@
       return node && node.getClientRects().length ? node : null;
     }
 
+    function isOffScreen(node) {
+      var box = node.getBoundingClientRect();
+      return box.bottom < EDGE || box.top > root.innerHeight - EDGE;
+    }
+
     function place(target) {
       // Above the keyboard, which covers the bottom of the page without making it shorter.
       var view = root.visualViewport;
       card.style.marginBottom = view ? Math.max(0, root.innerHeight - view.height - view.offsetTop) + "px" : "";
+      if (card.parentNode !== host()) host().appendChild(card);
       if (!target) {
         ring.remove();
         return;
@@ -125,8 +135,10 @@
       ring.style.left = box.left - 4 + "px";
       ring.style.width = box.width + 8 + "px";
       ring.style.height = box.height + 8 + "px";
-      if (ring.parentNode !== host()) host().append(ring, card);
-      card.classList.toggle("is-top", box.bottom > root.innerHeight - card.offsetHeight - 24);
+      if (ring.parentNode !== host()) host().appendChild(ring);
+      // At the top only where there is room: over a long passage the start of it is what should be seen.
+      var room = card.offsetHeight + 24;
+      card.classList.toggle("is-top", box.bottom > root.innerHeight - room && box.top > room);
     }
 
     // Shows the first step that has not happened yet; a step whose control went away (a menu that was
@@ -137,7 +149,7 @@
         running.entered = step;
         step.enter();
       }
-      if (step.until(running)) {
+      if (step.read ? running.wasRead === step : step.until(running)) {
         running.index += 1;
         running.shown = null;
         if (running.index === running.steps.length) finish(true);
@@ -150,15 +162,20 @@
         running.shown = null;
         return;
       }
-      var text = options.text(typeof step.text === "function" ? step.text() : step.text);
+      var text = step.text();
       if (running.shown !== text) {
         running.shown = text;
         show(options.text("guide.step", { n: running.index + 1, total: running.steps.length }), text,
-          [["guide.stop", function () { finish(false); }]]);
+          (step.read ? [["guide.gotIt", function () { running.wasRead = step; }, true]] : [])
+            .concat([["guide.stop", function () { finish(false); }]]));
         running.target = null;
       }
-      // Once for each control, so the visitor can still scroll; one that was drawn again is a new one.
-      if (target && target !== running.target) target.scrollIntoView({ block: "center" });
+      // Only as a control comes up (one that was drawn again is a new one), so the visitor can still scroll;
+      // a page that has just opened may scroll itself a moment later.
+      if (target !== running.target) running.targetSince = Date.now();
+      if (target && (target !== running.target || (Date.now() - running.targetSince < SETTLING_MS && isOffScreen(target)))) {
+        target.scrollIntoView({ block: "center" });
+      }
       running.target = target;
       place(target);
     }
@@ -210,9 +227,10 @@
     });
 
     return {
-      // steps: [{text: key or function, target(lesson) -> element, until(lesson) -> whether it happened,
+      // steps: [{text() -> the instruction, target(lesson) -> element, until(lesson) -> whether it happened,
       // optional: left out when it is so from the start, needsPrevious: its control exists only after the
-      // step before, enter: run once, before the step is first shown}]; done(completed) when the lesson ends, however it ends.
+      // step before, read: true for one that only explains, over at the tap of its button, enter: run once,
+      // before the step is first shown}]; done(completed) when the lesson ends, however it ends.
       run: function (steps, done) {
         finish(false);
         close();

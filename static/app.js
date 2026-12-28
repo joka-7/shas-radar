@@ -8627,352 +8627,57 @@
     if (!openBookmarkFromAfar()) openLastRead();
   }
   // --- The hands-on guide: offered once on the first visit, and again from the settings ---------------
+  // What the lessons (static/guide-lessons.js, shared by the three apps) need to know about this one.
 
-  // The name is from the tour of pictures the guide replaced: who saw that one is not asked again.
-  var GUIDE_SEEN_KEY = "shas-radar:tour-seen";
-  var GUIDE_TRIED_KEY = "shas-radar:guide-tried";
-  var guideDialog = document.getElementById("guide-dialog");
-  var guideList = document.getElementById("guide-list");
-  var guide = window.Guide.create({
+  function savedPage(id) {
+    return savedAll().then(function (items) {
+      return items.filter(function (item) { return item.id === id && item.kept; })[0];
+    });
+  }
+
+  window.GuideLessons.create({
     storage: function () { return localStorage; },
+    // "tour-seen" is from the tour of pictures the guide replaced: who saw that one is not asked again.
+    keys: { seen: "shas-radar:tour-seen", tried: "shas-radar:guide-tried", saved: "shas-radar:guide-saved" },
     maps: [BOOKMARKS_KEY, DONE_STORAGE_KEY, DONE_TIMES_KEY, CALENDAR_DONE_KEY],
+    marksKey: BOOKMARKS_KEY,
+    doneKey: DONE_STORAGE_KEY,
     text: function (key, vars) { return t(locale, key, vars); },
     undone: function () {
       bookmarks.refresh();
       syncDoneButton();
       if (drive) drive.changed();
     },
+    unitSelector: READER_UNIT,
+    pageKey: function () { return readerData && savedKey(readerData); },
+    markedTitle: function () { return bookmarkTitle(bookmarkPlace(readerPageEl.querySelector(".reader-marked"))); },
+    leave: function () {
+      var position = readerPosition;
+      goToReaderPage(readerData.next || readerData.previous);
+      return function () { showReaderPage(position, true); };
+    },
+    savedPage: savedPage,
+    letGo: function (id) {
+      return savedPage(id).then(function (item) {
+        if (!item) return undefined;
+        return savedPut(Object.assign({}, item, { kept: false })).then(pruneRecent).then(function () { driveDeleted(id); });
+      }).then(function () {
+        syncSaveButton();
+        renderSavedList();
+      });
+    },
+    calendar: { view: "dafyomi", grid: "#dafyomi-grid", title: "#calendar-day-title", open: "#calendar-day-open" },
+    tabs: {
+      group: readerViewGroup,
+      current: effectiveReaderView,
+      text: readerViewGroup.querySelector('[data-view="vocalized"]'),
+      hasText: function () { return effectiveReaderView() !== "scan"; },
+    },
+    pageForm: { control: document.getElementById("printed-page-switch"), text: "guide.settings.pageForm" },
+    noteLabel: "reader.noteTitle",
+    canSync: function () { return !!drive && drive.state().phase === "signedOut"; },
+    // Not a link to a page, nor a way back from Az Kavanu.
+    atHome: function () { return (!location.hash || location.hash === "#") && !location.search && location.pathname === "/"; },
   });
-
-  function viewStep(view, text) {
-    var tab = viewTabs.querySelector('[data-view="' + view + '"]');
-    return { text: text, optional: true, target: function () { return tab; }, until: function () { return tab.classList.contains("active"); } };
-  }
-
-  function readerViewTab(view) {
-    return readerViewGroup.querySelector('[data-view="' + view + '"]');
-  }
-
-  // Something in the "⋯" menu, or on the page itself for who chose to show the buttons there.
-  function buttonStep(button, label, step) {
-    var menu = document.getElementById("reader-more");
-    function entry() {
-      return Array.prototype.filter.call(menu.querySelectorAll(".reader-more-entry"), function (node) {
-        return node.lastElementChild.textContent === t(locale, label); // the drawing comes before the name
-      })[0];
-    }
-    return Object.assign({
-      text: function () { return menu.open || button.offsetParent ? step.press : "guide.openMenu"; },
-      target: function () {
-        if (button.offsetParent) return button;
-        return menu.open ? entry() : menu.querySelector("summary");
-      },
-    }, step);
-  }
-
-  // The scanned page is a picture, with no passages to tap.
-  var TEXT_STEP = {
-    text: "guide.goText",
-    optional: true,
-    target: function () { return readerViewTab("vocalized"); },
-    until: function () { return effectiveReaderView() !== "scan"; },
-  };
-
-  // The first passage below the top of the screen that is not marked already.
-  function passageToTap() {
-    return Array.prototype.filter.call(readerPageEl.querySelectorAll(READER_UNIT), function (unit) {
-      return unit.getBoundingClientRect().top > 0 && !unit.classList.contains("reader-marked");
-    })[0];
-  }
-
-  var guideLeft = null; // the page the first lesson took the visitor away from, until they are back
-
-  function returnToLeftPage() {
-    var position = guideLeft;
-    guideLeft = null;
-    if (position) showReaderPage(position, true);
-  }
-
-  function basicsSteps() {
-    var passage = null; // stays the same one while the page moves
-    var stopped = null; // the mark made in the lesson
-    var away = false;
-    function onMarkedPage() { return !!readerData && !!readerPageEl.querySelector(".reader-marked"); }
-    return [viewStep("read", "guide.goRead"), TEXT_STEP, {
-      text: "guide.basics.unit",
-      target: function () { return (passage = passage && passage.isConnected ? passage : passageToTap()); },
-      until: function () { return !!readerPageEl.querySelector(".copy-row"); },
-    }, {
-      text: "guide.basics.mark",
-      needsPrevious: true,
-      target: function () { return readerPageEl.querySelector(".copy-row button"); },
-      until: function (lesson) { return lesson.changed(BOOKMARKS_KEY) && onMarkedPage(); },
-    }, {
-      text: "guide.basics.back",
-      // To another page, so that coming back is seen.
-      enter: function () {
-        var here = bookmarkPlace(readerPageEl.querySelector(".reader-marked"));
-        stopped = bookmarkTitle(here);
-        guideLeft = readerPosition;
-        goToReaderPage(readerData.next || readerData.previous);
-      },
-      target: function () {
-        return Array.prototype.filter.call(document.querySelectorAll("#bookmarks .bookmark-open"), function (node) {
-          return node.textContent === stopped;
-        })[0];
-      },
-      until: function () {
-        away = away || !onMarkedPage();
-        if (!away || !onMarkedPage()) return false;
-        guideLeft = null;
-        return true;
-      },
-    }, {
-      text: "guide.basics.more",
-      target: function () { return document.querySelector("#reader-more summary"); },
-      until: function () { return !readerEl.classList.contains("is-tidy") || document.getElementById("reader-more").open; },
-    }];
-  }
-
-  function searchSteps() {
-    function firstLink() { return results.querySelector("a.copy:not(.cross-app)"); }
-    return [viewStep("search", "guide.search.go"), {
-      text: "guide.search.try",
-      optional: true,
-      target: function () { return document.getElementById("examples"); },
-      until: function () { return !!firstLink(); },
-    }, {
-      text: "guide.search.open",
-      target: firstLink,
-      until: function () { return !readerEl.hidden; },
-    }];
-  }
-
-  function studySteps() {
-    var first = null;
-    var opened = false;
-    var page = readerData && savedKey(readerData);
-    function hasCommentaries() { return !readerCommentariesEl.hidden; }
-    return [viewStep("read", "guide.goRead"), {
-      text: "guide.study.page",
-      target: function () { return readerTractateSelect.closest(".reader-row"); },
-      until: function () { return !!readerData && savedKey(readerData) !== page; },
-    }, {
-      text: "guide.study.tab",
-      enter: function () { first = effectiveReaderView(); },
-      target: function () { return readerViewGroup; },
-      until: function () { return isMishnahPosition(readerPosition) || effectiveReaderView() !== first; }, // a chapter has no tabs
-    }, {
-      text: function () {
-        if (!hasCommentaries()) return "guide.goText";
-        return readerCommentariesEl.open ? "guide.study.choose" : "guide.study.comment";
-      },
-      target: function () {
-        if (!hasCommentaries()) return readerViewTab("vocalized");
-        return readerCommentariesEl.open ? readerCommentariesPanel : readerCommentariesEl;
-      },
-      // Opened and then closed: the open list covers the button of the next step.
-      until: function () {
-        opened = opened || readerCommentariesEl.open;
-        return opened && !readerCommentariesEl.open;
-      },
-    }, {
-      text: "guide.study.done",
-      target: function () { return readerDoneBtn; },
-      until: function (lesson) { return lesson.changed(DONE_STORAGE_KEY); },
-    }];
-  }
-
-  // Kept until the page saved in the lesson is let go again, which a closed tab puts off to the next visit.
-  var GUIDE_SAVED_KEY = "shas-radar:guide-saved";
-
-  function savedSteps() {
-    var page = readerData && savedKey(readerData);
-    function isSaved() { return readerSaveBtn.getAttribute("aria-pressed") === "true"; }
-    var wasSaved = isSaved();
-    return [viewStep("read", "guide.goRead"), buttonStep(readerSaveBtn, "reader.save", {
-      press: "guide.saved.save",
-      optional: true,
-      until: function () {
-        if (!isSaved()) return false;
-        if (page && savedKey(readerData) === page && !wasSaved) localStorage.setItem(GUIDE_SAVED_KEY, page);
-        return true;
-      },
-    }), buttonStep(readerSavedEl.querySelector("summary"), "reader.savedList", {
-      press: "guide.saved.open",
-      until: function () { return readerSavedEl.open; },
-    }), {
-      text: "guide.saved.list",
-      target: function () { return readerSavedPanel; },
-      until: function () { return !readerSavedEl.open; },
-    }];
-  }
-
-  function letGoOfTrialPage() {
-    var id;
-    try {
-      id = localStorage.getItem(GUIDE_SAVED_KEY);
-    } catch (err) {
-      return; // storage blocked: no lesson saved anything
-    }
-    if (!id) return;
-    savedAll().then(function (items) {
-      var item = items.filter(function (kept) { return kept.id === id && kept.kept; })[0];
-      if (!item) return undefined;
-      return savedPut(Object.assign({}, item, { kept: false })).then(pruneRecent).then(function () { driveDeleted(id); });
-    }).then(function () {
-      localStorage.removeItem(GUIDE_SAVED_KEY);
-      syncSaveButton();
-      renderSavedList();
-    }).catch(function () { /* tried again on the next visit */ });
-  }
-
-  // Nothing is sent: the chat opens with the passage, and a question goes out only when it is sent.
-  function aiSteps() {
-    return [viewStep("read", "guide.goRead"), TEXT_STEP, buttonStep(readerAiToggle, "reader.aiToggle", {
-      press: "guide.ai.press",
-      optional: true,
-      until: function () { return !!readerPageEl.querySelector(".seg-ai") && readerPageEl.classList.contains("ai-open"); },
-    }), {
-      text: "guide.ai.passage",
-      target: function () { return readerPageEl.querySelector(".seg-ai"); },
-      until: function () { return chatDialog.open; },
-    }, {
-      text: "guide.ai.chat",
-      target: function () { return chatDialog.querySelector(".dialog-close"); },
-      until: function () { return !chatDialog.open; },
-    }];
-  }
-
-  function hideAiIcons() {
-    if (readerAiToggle.getAttribute("aria-pressed") === "true") readerAiToggle.click();
-  }
-
-  // The key picker is drawn after the settings open, and only then is there room to scroll to it.
-  function showKeySettings() {
-    var picker = document.getElementById("ai-model-picker-root");
-    function scroll() { picker.closest(".settings-section").scrollIntoView({ block: "start" }); }
-    scroll();
-    if (picker.firstChild) return;
-    new MutationObserver(function (changes, observer) {
-      observer.disconnect();
-      requestAnimationFrame(scroll);
-    }).observe(picker, { childList: true });
-  }
-
-  function endAi() {
-    guide.say(t(locale, "guide.ai.end"), [
-      ["guide.more", openGuideMenu, true],
-      ["guide.ai.key", function () {
-        openAiSettings();
-        showKeySettings();
-      }],
-      ["guide.done", function () {}],
-    ]);
-  }
-
-  function labelButtons(done) {
-    window.scrollTo(0, 0);
-    var icons = document.querySelectorAll(".header-top > button, .reader-head [aria-label], #search-tools [aria-label]");
-    guide.label(Array.prototype.map.call(icons, function (node) {
-      // The cloud's own label tells the state of the sync, not what the button is.
-      return { node: node, name: node.id === "sync-chip" ? t(locale, "guide.buttons.sync") : node.getAttribute("aria-label") };
-    }), done);
-  }
-
-  function endBasics() {
-    var canSync = !!drive && drive.state().phase === "signedOut";
-    // The open menu starts at the top of the screen, so the card leaves all of it in sight.
-    window.scrollBy(0, readerCitationEl.getBoundingClientRect().top - 12);
-    guide.say(t(locale, "guide.basics.end"), [
-      ["guide.more", openGuideMenu, true],
-    ].concat(canSync ? [["guide.sync", function () {
-      openAiSettings();
-      driveSectionEl.scrollIntoView({ block: "start" });
-    }]] : [], [["guide.done", function () {}]]));
-  }
-
-  function endLesson(id) {
-    guide.say(t(locale, "guide." + id + ".end"), [["guide.more", openGuideMenu, true], ["guide.done", function () {}]]);
-  }
-
-  // In the order of the list; start(done) runs a lesson, done(completed) ends it, and clean() removes what
-  // the lesson left, however it ended.
-  var LESSONS = [
-    { id: "basics", start: function (done) { guide.run(basicsSteps(), done); }, end: endBasics, clean: returnToLeftPage },
-    { id: "search", start: function (done) { guide.run(searchSteps(), done); }, end: endLesson },
-    { id: "study", start: function (done) { guide.run(studySteps(), done); }, end: endLesson },
-    { id: "saved", start: function (done) { guide.run(savedSteps(), done); }, end: endLesson, clean: letGoOfTrialPage },
-    { id: "ai", start: function (done) { guide.run(aiSteps(), done); }, end: endAi, clean: hideAiIcons },
-    { id: "buttons", start: function (done) { labelButtons(function () { done(true); }); }, end: openGuideMenu },
-  ];
-
-  function triedLessons() {
-    try {
-      var ids = JSON.parse(localStorage.getItem(GUIDE_TRIED_KEY));
-      return Array.isArray(ids) ? ids : [];
-    } catch (err) {
-      return []; // storage blocked, or a value that is not JSON
-    }
-  }
-
-  function startLesson(lesson) {
-    if (guideDialog.open) guideDialog.close();
-    lesson.start(function (completed) {
-      if (lesson.clean) lesson.clean();
-      if (!completed) return;
-      try {
-        localStorage.setItem(GUIDE_TRIED_KEY, JSON.stringify(triedLessons().filter(function (id) { return id !== lesson.id; }).concat(lesson.id)));
-      } catch (err) {
-        /* the list just does not show it as tried */
-      }
-      lesson.end(lesson.id);
-    });
-  }
-
-  function openGuideMenu() {
-    var tried = triedLessons();
-    guideList.textContent = "";
-    LESSONS.forEach(function (lesson) {
-      var button = el("button");
-      button.type = "button";
-      var name = el("span", "", t(locale, "guide." + lesson.id));
-      name.appendChild(el("small", "", t(locale, "guide." + lesson.id + "Desc")));
-      button.appendChild(name);
-      if (tried.indexOf(lesson.id) >= 0) button.appendChild(el("span", "guide-tried", "✓ " + t(locale, "guide.tried")));
-      button.addEventListener("click", function () { startLesson(lesson); });
-      var item = el("li");
-      item.appendChild(button);
-      guideList.appendChild(item);
-    });
-    guideDialog.showModal();
-  }
-
-  document.getElementById("guide-close").addEventListener("click", function () { guideDialog.close(); });
-  guideDialog.addEventListener("click", function (event) {
-    if (event.target === guideDialog) guideDialog.close();
-  });
-  document.getElementById("settings-guide").addEventListener("click", function () {
-    aiDialog.close();
-    openGuideMenu();
-  });
-
-  // On the first visit, unless the visitor came to a place (a link to a page, or back from Az Kavanu).
-  function offerGuideOnFirstVisit() {
-    try {
-      if (localStorage.getItem(GUIDE_SEEN_KEY)) return;
-      if ((location.hash && location.hash !== "#") || location.search || location.pathname !== "/") return;
-      localStorage.setItem(GUIDE_SEEN_KEY, "1");
-    } catch (err) {
-      return; // it could not be remembered, so it would come back on every visit
-    }
-    guide.say(t(locale, "guide.offer"), [
-      ["guide.start", function () { startLesson(LESSONS[0]); }, true],
-      ["guide.later", function () {}],
-    ]);
-  }
-
-  offerGuideOnFirstVisit();
-  letGoOfTrialPage();
 
 })();

@@ -271,6 +271,7 @@ shas-radar/
 │   ├── device-answer.mjs
 │   ├── device-search.mjs
 │   ├── drive-sync.js
+│   ├── guide-lessons.js
 │   ├── guide.js
 │   ├── i18n.js
 │   ├── index.html
@@ -290,6 +291,7 @@ shas-radar/
 │   ├── static/
 │   │   ├── bookmarks.test.js
 │   │   ├── drive-sync.test.js
+│   │   ├── guide-lessons.test.js
 │   │   ├── guide.test.js
 │   │   ├── offline-store.test.js
 │   │   ├── router.test.js
