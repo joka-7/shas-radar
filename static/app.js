@@ -3367,13 +3367,14 @@
   function syncDoneButton() {
     refreshPositionNote();
     readerDoneBtn.disabled = !readerData;
-    var done = !!readerData && !!readDone()[savedKey(readerData)];
+    var part = readerData ? partialCalendarDay() : null;
+    var done = part ? !!readCalendarDone()[part.book + "|" + part.date] : !!readerData && !!readDone()[savedKey(readerData)];
     readerDoneBottom.disabled = !readerData;
     [readerDoneBtn, readerDoneBottom].forEach(function (button) {
       button.setAttribute("aria-pressed", done ? "true" : "false");
     });
     readerDoneLabel.textContent = readerDoneLabelBottom.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
-    syncDoneTimes(done);
+    syncDoneTimes(done && !part); // the count is the chapter's
     readerKavanuBtn.hidden = !readerData || !onKavanuPage(readerData);
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
     syncReaderDayButton();
@@ -3428,10 +3429,32 @@
     var map = readLearnedMishnayot();
     var at = { chapter: data.chapter, mishnah: number };
     var next = LearnedMishnayot.has(map, data.tractate.he, data.chapter, number)
-      ? LearnedMishnayot.unmark(map, data.tractate.he, data.chapter, number)
+      ? LearnedMishnayot.unmark(map, data.tractate.he, at, at, data.chapter)
       : LearnedMishnayot.mark(map, data.tractate.he, at, at, data.chapter, new Date().toISOString());
     if (!writeLearnedMishnayot(next)) toast(t(locale, "reader.saveFailed"));
     syncLearnedMishnayot();
+  }
+
+  function lastChapterOf(tractateHe, fallback) {
+    var info = readerMishnahInfo(tractateHe);
+    return (info && info.chapters) || fallback;
+  }
+
+  // The mishnayot of a Mishna Yomi day, marked or cleared together: true when it was written.
+  function setDayMishnayot(position, learned) {
+    var from = { chapter: position.chapter, mishnah: position.mishnah };
+    var last = lastChapterOf(position.tractate, position.chapter);
+    var map = readLearnedMishnayot();
+    return writeLearnedMishnayot(learned
+      ? LearnedMishnayot.mark(map, position.tractate, from, position.to, last, new Date().toISOString())
+      : LearnedMishnayot.unmark(map, position.tractate, from, position.to, last));
+  }
+
+  // The calendar's day on screen when it is only part of a chapter (Mishna Yomi, Yerushalmi Yomi): the
+  // "learned" button is then the day's, and the chapter is left alone. Null for any other page.
+  function partialCalendarDay() {
+    var day = activeReaderDay();
+    return day && (readerDay.book === "mishnah" || readerDay.book === "yerushalmi") ? { book: readerDay.book, date: day.date, position: day.position } : null;
   }
 
   // What "done" means for a day sent back to Az Kavanu: its mishnayot, or both sides of its daf, or the one
@@ -3440,8 +3463,7 @@
   function markDayLearned(page) {
     var when = new Date().toISOString();
     if (page.mishnah) {
-      var info = readerMishnahInfo(page.tractate);
-      writeLearnedMishnayot(LearnedMishnayot.mark(readLearnedMishnayot(), page.tractate, page.first, page.last, (info && info.chapters) || page.from, when));
+      writeLearnedMishnayot(LearnedMishnayot.mark(readLearnedMishnayot(), page.tractate, page.first, page.last, lastChapterOf(page.tractate, page.from), when));
       return;
     }
     var done = readDone();
@@ -3537,6 +3559,14 @@
 
   function toggleDone() {
     if (!readerData) return;
+    var part = partialCalendarDay();
+    if (part) {
+      var learned = !readCalendarDone()[part.book + "|" + part.date];
+      if (!markPartialDay(part.book, part.date, part.position, learned)) toast(t(locale, "reader.saveFailed"));
+      syncDoneButton();
+      syncLearnedMishnayot();
+      return;
+    }
     var key = savedKey(readerData);
     var done = readDone();
     if (done[key]) {
@@ -7107,6 +7137,12 @@
     }
   }
 
+  // A calendar day that is part of a chapter: the day, and in the Mishnah its mishnayot too.
+  function markPartialDay(book, date, position, learned) {
+    var marked = markCalendarDay(book, date, learned);
+    return (book !== "mishnah" || setDayMishnayot(position, learned)) && marked;
+  }
+
   function setDayDone(day, learned) {
     var when = new Date().toISOString();
     var readerDone = readDone();
@@ -7128,7 +7164,10 @@
       flashFailed(document.getElementById("calendar-day-done"), "reader.saveFailed", renderCalendarDay);
       return;
     }
-    if (!markCalendarDay(calendarBook, day.date, learned)) {
+    var marked = calendarBook === "mishnah"
+      ? markPartialDay(calendarBook, day.date, mishnahDayPosition(day), learned)
+      : markCalendarDay(calendarBook, day.date, learned);
+    if (!marked) {
       flashFailed(document.getElementById("calendar-day-done"), "reader.saveFailed", renderCalendarDay);
     }
   }

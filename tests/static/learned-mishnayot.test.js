@@ -38,10 +38,16 @@ test("unmark takes out one mishnah and keeps the rest of its run with its time",
     [at(2, 1), 3, [1, 2, 4, 5]],
     [at(1, 1), 1, []],
   ]) {
-    const map = unmark(mark({}, B, at(1, 1), to, 9, MONDAY), B, 1, taken);
+    const map = unmark(mark({}, B, at(1, 1), to, 9, MONDAY), B, at(1, taken), at(1, taken), 9);
     assert.deepEqual(learned(map, 1, 5), expected, JSON.stringify([to, taken]));
     for (const when of Object.values(map)) assert.equal(when, MONDAY);
   }
+});
+
+test("unmark takes out a whole day, across chapters, and nothing beside it", () => {
+  const map = mark(mark({}, B, at(1, 1), at(1, 5), 9, MONDAY), B, at(2, 1), at(2, 5), 9, MONDAY);
+  const left = unmark(map, B, at(1, 4), at(2, 2), 9);
+  assert.deepEqual([learned(left, 1, 5), learned(left, 2, 5)], [[1, 2, 3], [3, 4, 5]]);
 });
 
 test("what is not a run of mishnayot is skipped", () => {

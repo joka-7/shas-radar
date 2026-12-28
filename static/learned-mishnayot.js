@@ -37,26 +37,38 @@
     return runsIn(map, tractate, chapter).some(function (run) { return mishnah >= run.first && mishnah <= run.last; });
   }
 
-  // The map with a day's mishnayot marked, `from` and `to` each {chapter, mishnah}. A `to` past the
-  // tractate's end (`lastChapter`) means to its end. A run marked before keeps its time: learning it again adds nothing.
-  function mark(map, tractate, from, to, lastChapter, when) {
-    var next = Object.assign({}, map);
+  // The runs a day is made of, `from` and `to` each {chapter, mishnah}. A `to` past the tractate's end
+  // (`lastChapter`) means to its end.
+  function runsOfDay(from, to, lastChapter) {
+    var runs = [];
     var end = Math.min(to.chapter, Math.max(lastChapter, from.chapter));
     for (var chapter = from.chapter; chapter <= end; chapter++) {
-      var key = keyOf(tractate, chapter, chapter === from.chapter ? from.mishnah : 1, chapter === to.chapter ? to.mishnah : Infinity);
-      if (!next[key]) next[key] = when;
+      runs.push({ chapter: chapter, first: chapter === from.chapter ? from.mishnah : 1, last: chapter === to.chapter ? to.mishnah : Infinity });
     }
+    return runs;
+  }
+
+  // The map with a day's mishnayot marked. A run marked before keeps its time: learning it again adds nothing.
+  function mark(map, tractate, from, to, lastChapter, when) {
+    var next = Object.assign({}, map);
+    runsOfDay(from, to, lastChapter).forEach(function (run) {
+      var key = keyOf(tractate, run.chapter, run.first, run.last);
+      if (!next[key]) next[key] = when;
+    });
     return next;
   }
 
-  // The map without one mishnah; the rest of a run it stood in stays marked.
-  function unmark(map, tractate, chapter, mishnah) {
+  // The map without a day's mishnayot; the rest of a run they stood in stays marked, with its time.
+  function unmark(map, tractate, from, to, lastChapter) {
     var next = Object.assign({}, map);
-    runsIn(map, tractate, chapter).forEach(function (run) {
-      if (mishnah < run.first || mishnah > run.last) return;
-      delete next[run.key];
-      if (mishnah > run.first) next[keyOf(tractate, chapter, run.first, mishnah - 1)] = map[run.key];
-      if (mishnah < run.last) next[keyOf(tractate, chapter, mishnah + 1, run.last)] = map[run.key];
+    runsOfDay(from, to, lastChapter).forEach(function (gone) {
+      runsIn(next, tractate, gone.chapter).forEach(function (run) {
+        if (gone.last < run.first || gone.first > run.last) return;
+        var when = next[run.key];
+        delete next[run.key];
+        if (gone.first > run.first) next[keyOf(tractate, gone.chapter, run.first, gone.first - 1)] = when;
+        if (gone.last < run.last) next[keyOf(tractate, gone.chapter, gone.last + 1, run.last)] = when;
+      });
     });
     return next;
   }
