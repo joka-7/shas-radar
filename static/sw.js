@@ -45,6 +45,7 @@ var SHELL = [
   "/reader-menu.js",
   "/guide.js",
   "/guide-lessons.js",
+  "/install-offer.js",
   "/saved-search.mjs",
   "/device-answer.mjs",
   "/device-search.mjs",

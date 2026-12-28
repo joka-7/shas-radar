@@ -2312,7 +2312,7 @@
     deferredInstallPrompt = event;
   });
 
-  installBtn.addEventListener("click", function () {
+  function installApp() {
     if (deferredInstallPrompt) {
       var prompt = deferredInstallPrompt;
       deferredInstallPrompt = null;
@@ -2325,6 +2325,13 @@
     } else {
       openInstallHelp();
     }
+  }
+  installBtn.addEventListener("click", installApp);
+  window.InstallOffer.create({
+    storage: function () { return localStorage; },
+    key: "shas-radar:install-offer",
+    control: installBtn,
+    install: installApp,
   });
 
   window.addEventListener("appinstalled", function () {
@@ -3294,6 +3301,7 @@
   // page that is done and has no count was learned once.
   var DONE_TIMES_KEY = "shas-radar:done-times";
   var MAX_DONE_TIMES = 99;
+  var DONE_SHADES = 5; // styles.css has a shade of the button for each
   var readerTimesEl = document.getElementById("reader-done-times");
   var readerTimesLabel = document.getElementById("reader-times-label");
   var readerTimesMinus = document.getElementById("reader-times-minus");
@@ -3352,14 +3360,28 @@
   readerTimesBottom.minus.addEventListener("click", function () { adjustDoneTimes(-1); });
   readerTimesBottom.plus.addEventListener("click", function () { adjustDoneTimes(1); });
 
+  // "Learned 3 times", with the number in the shade of the button.
+  function showDoneTimes(label, count, shade) {
+    if (count === 1) {
+      label.textContent = t(locale, "reader.doneOnce");
+      return;
+    }
+    var words = t(locale, "reader.doneTimes", { n: "|" }).split("|");
+    var number = el("span", "done-count", String(count));
+    number.dataset.times = shade;
+    label.textContent = "";
+    label.append(words[0], number, words[1]);
+  }
+
   function syncDoneTimes(learned) {
     readerTimesEl.hidden = !learned;
     readerTimesBottom.box.hidden = !learned;
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) { delete button.dataset.times; });
     if (!learned) return;
     var count = doneTimesOf(savedKey(readerData));
-    var text = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
-    readerTimesLabel.textContent = text;
-    readerTimesBottom.label.textContent = text;
+    var shade = String(Math.min(count, DONE_SHADES));
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) { button.dataset.times = shade; });
+    [readerTimesLabel, readerTimesBottom.label].forEach(function (label) { showDoneTimes(label, count, shade); });
     readerTimesMinus.disabled = readerTimesBottom.minus.disabled = count <= 1;
     readerTimesPlus.disabled = readerTimesBottom.plus.disabled = count >= MAX_DONE_TIMES;
   }
@@ -8674,6 +8696,7 @@
       hasText: function () { return effectiveReaderView() !== "scan"; },
     },
     pageForm: { control: document.getElementById("printed-page-switch"), text: "guide.settings.pageForm" },
+    install: { control: installBtn, text: isIOS() ? "guide.install.ios" : "guide.install.generic" },
     noteLabel: "reader.noteTitle",
     canSync: function () { return !!drive && drive.state().phase === "signedOut"; },
     // Not a link to a page, nor a way back from Az Kavanu.
