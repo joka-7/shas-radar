@@ -2312,7 +2312,7 @@
     deferredInstallPrompt = event;
   });
 
-  installBtn.addEventListener("click", function () {
+  function installApp() {
     if (deferredInstallPrompt) {
       var prompt = deferredInstallPrompt;
       deferredInstallPrompt = null;
@@ -2325,6 +2325,13 @@
     } else {
       openInstallHelp();
     }
+  }
+  installBtn.addEventListener("click", installApp);
+  window.InstallOffer.create({
+    storage: function () { return localStorage; },
+    key: "shas-radar:install-offer",
+    control: installBtn,
+    install: installApp,
   });
 
   window.addEventListener("appinstalled", function () {
@@ -3294,6 +3301,7 @@
   // page that is done and has no count was learned once.
   var DONE_TIMES_KEY = "shas-radar:done-times";
   var MAX_DONE_TIMES = 99;
+  var DONE_SHADES = 5; // styles.css has a shade of the button for each
   var readerTimesEl = document.getElementById("reader-done-times");
   var readerTimesLabel = document.getElementById("reader-times-label");
   var readerTimesMinus = document.getElementById("reader-times-minus");
@@ -3352,14 +3360,28 @@
   readerTimesBottom.minus.addEventListener("click", function () { adjustDoneTimes(-1); });
   readerTimesBottom.plus.addEventListener("click", function () { adjustDoneTimes(1); });
 
+  // "Learned 3 times", with the number in the shade of the button.
+  function showDoneTimes(label, count, shade) {
+    if (count === 1) {
+      label.textContent = t(locale, "reader.doneOnce");
+      return;
+    }
+    var words = t(locale, "reader.doneTimes", { n: "|" }).split("|");
+    var number = el("span", "done-count", String(count));
+    number.dataset.times = shade;
+    label.textContent = "";
+    label.append(words[0], number, words[1]);
+  }
+
   function syncDoneTimes(learned) {
     readerTimesEl.hidden = !learned;
     readerTimesBottom.box.hidden = !learned;
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) { delete button.dataset.times; });
     if (!learned) return;
     var count = doneTimesOf(savedKey(readerData));
-    var text = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
-    readerTimesLabel.textContent = text;
-    readerTimesBottom.label.textContent = text;
+    var shade = String(Math.min(count, DONE_SHADES));
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) { button.dataset.times = shade; });
+    [readerTimesLabel, readerTimesBottom.label].forEach(function (label) { showDoneTimes(label, count, shade); });
     readerTimesMinus.disabled = readerTimesBottom.minus.disabled = count <= 1;
     readerTimesPlus.disabled = readerTimesBottom.plus.disabled = count >= MAX_DONE_TIMES;
   }
@@ -6663,10 +6685,11 @@
     return true;
   }
 
+  var BOOKMARKS_KEY = "shas-radar:bookmarks";
   var bookmarks = Bookmarks.create({
     storage: function () { return localStorage; },
     placesKey: "shas-radar:places",
-    marksKey: "shas-radar:bookmarks",
+    marksKey: BOOKMARKS_KEY,
     now: Date.now,
     page: readerPageEl,
     unitSelector: READER_UNIT,
@@ -8683,9 +8706,13 @@
     else offlineDialog.removeAttribute("open");
   }
 
-  // On the first visit only, a bar points to the settings. It is never shown again, answered or not.
+  // Once, a bar points to the settings; answered or not, it is never shown again. Not on the day of the
+  // first visit, which has the guide to offer: that day's date is kept until then.
   function maybeOfferOffline() {
-    if (!navigator.onLine || localStorage.getItem(OFFLINE_OFFER_KEY)) return;
+    var today = new Date().toDateString();
+    var kept = localStorage.getItem(OFFLINE_OFFER_KEY);
+    if (!kept) localStorage.setItem(OFFLINE_OFFER_KEY, today);
+    if (!navigator.onLine || !kept || kept === today || kept === "done") return;
     localStorage.setItem(OFFLINE_OFFER_KEY, "done");
     offlineStore.units().then(function (units) {
       if (!Object.keys(units).length) offlineOffer.hidden = false;
@@ -8753,68 +8780,59 @@
     bookmarks.arrive();
     if (!openBookmarkFromAfar()) openLastRead();
   }
-  // --- The tour of the app: four screens, once on the first visit and again from the settings ----------
+  // --- The hands-on guide: offered once on the first visit, and again from the settings ---------------
+  // What the lessons (static/guide-lessons.js, shared by the three apps) need to know about this one.
 
-  var TOUR_SEEN_KEY = "shas-radar:tour-seen";
-  var TOUR_SLIDES = 5;
-  var tourDialog = document.getElementById("tour-dialog");
-  var tourImage = document.getElementById("tour-image");
-  var tourIndex = 0;
-
-  function showTourSlide() {
-    tourImage.src = "/tour/" + (tourIndex + 1) + ".webp";
-    document.getElementById("tour-caption").textContent = t(locale, "tour.slide" + (tourIndex + 1));
-    document.getElementById("tour-step").textContent = t(locale, "tour.step", { n: tourIndex + 1, total: TOUR_SLIDES });
-    document.getElementById("tour-prev").disabled = tourIndex === 0;
-    document.getElementById("tour-next").disabled = tourIndex === TOUR_SLIDES - 1;
+  function savedPage(id) {
+    return savedAll().then(function (items) {
+      return items.filter(function (item) { return item.id === id && item.kept; })[0];
+    });
   }
 
-  function stepTour(delta) {
-    tourIndex = Math.min(TOUR_SLIDES - 1, Math.max(0, tourIndex + delta));
-    showTourSlide();
-  }
-
-  function openTour() {
-    tourIndex = 0;
-    showTourSlide();
-    tourDialog.showModal();
-  }
-
-  document.getElementById("tour-prev").addEventListener("click", function () { stepTour(-1); });
-  document.getElementById("tour-next").addEventListener("click", function () { stepTour(1); });
-  document.getElementById("tour-close").addEventListener("click", function () { tourDialog.close(); });
-  tourDialog.addEventListener("click", function (event) {
-    if (event.target === tourDialog) tourDialog.close();
+  window.GuideLessons.create({
+    storage: function () { return localStorage; },
+    // "tour-seen" is from the tour of pictures the guide replaced: who saw that one is not asked again.
+    keys: { seen: "shas-radar:tour-seen", tried: "shas-radar:guide-tried", saved: "shas-radar:guide-saved" },
+    maps: [BOOKMARKS_KEY, DONE_STORAGE_KEY, DONE_TIMES_KEY, CALENDAR_DONE_KEY],
+    marksKey: BOOKMARKS_KEY,
+    doneKey: DONE_STORAGE_KEY,
+    text: function (key, vars) { return t(locale, key, vars); },
+    undone: function () {
+      bookmarks.refresh();
+      syncDoneButton();
+      if (drive) drive.changed();
+    },
+    unitSelector: READER_UNIT,
+    pageKey: function () { return readerData && savedKey(readerData); },
+    markedTitle: function () { return bookmarkTitle(bookmarkPlace(readerPageEl.querySelector(".reader-marked"))); },
+    leave: function () {
+      var position = readerPosition;
+      goToReaderPage(readerData.next || readerData.previous);
+      return function () { showReaderPage(position, true); };
+    },
+    savedPage: savedPage,
+    letGo: function (id) {
+      return savedPage(id).then(function (item) {
+        if (!item) return undefined;
+        return savedPut(Object.assign({}, item, { kept: false })).then(pruneRecent).then(function () { driveDeleted(id); });
+      }).then(function () {
+        syncSaveButton();
+        renderSavedList();
+      });
+    },
+    calendar: { view: "dafyomi", grid: "#dafyomi-grid", title: "#calendar-day-title", open: "#calendar-day-open" },
+    tabs: {
+      group: readerViewGroup,
+      current: effectiveReaderView,
+      text: readerViewGroup.querySelector('[data-view="vocalized"]'),
+      hasText: function () { return effectiveReaderView() !== "scan"; },
+    },
+    pageForm: { control: document.getElementById("printed-page-switch"), text: "guide.settings.pageForm" },
+    install: { control: installBtn, text: isIOS() ? "guide.install.ios" : "guide.install.generic" },
+    noteLabel: "reader.noteTitle",
+    canSync: function () { return !!drive && drive.state().phase === "signedOut"; },
+    // Not a link to a page, nor a way back from Az Kavanu.
+    atHome: function () { return (!location.hash || location.hash === "#") && !location.search && location.pathname === "/"; },
   });
-  tourDialog.addEventListener("keydown", function (event) {
-    var forward = DIR[locale] === "rtl" ? "ArrowLeft" : "ArrowRight";
-    if (event.key === forward) stepTour(1);
-    else if (event.key === (forward === "ArrowLeft" ? "ArrowRight" : "ArrowLeft")) stepTour(-1);
-  });
-  // Seen is remembered when it closes, however it was closed, so it does not come back by itself.
-  tourDialog.addEventListener("close", function () {
-    try {
-      localStorage.setItem(TOUR_SEEN_KEY, "1");
-    } catch (err) {
-      /* shown again next time: nothing can be remembered */
-    }
-  });
-  document.getElementById("settings-tour").addEventListener("click", function () {
-    aiDialog.close();
-    openTour();
-  });
-
-  // On the first visit, unless the visitor came to a place (a link to a page, or back from Az Kavanu).
-  function offerTourOnFirstVisit() {
-    try {
-      if (localStorage.getItem(TOUR_SEEN_KEY)) return;
-    } catch (err) {
-      return;
-    }
-    if ((location.hash && location.hash !== "#") || location.search || location.pathname !== "/") return;
-    setTimeout(openTour, 1200);
-  }
-
-  offerTourOnFirstVisit();
 
 })();

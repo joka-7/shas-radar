@@ -245,12 +245,6 @@ shas-radar/
 │   │   ├── Tamid.json
 │   │   ├── Temurah.json
 │   │   └── index.json
-│   ├── tour/
-│   │   ├── 1.webp
-│   │   ├── 2.webp
-│   │   ├── 3.webp
-│   │   ├── 4.webp
-│   │   └── 5.webp
 │   ├── vendor/
 │   │   ├── daf-renderer/
 │   │   │   ├── LICENSE-daf-renderer
@@ -277,8 +271,11 @@ shas-radar/
 │   ├── device-answer.mjs
 │   ├── device-search.mjs
 │   ├── drive-sync.js
+│   ├── guide-lessons.js
+│   ├── guide.js
 │   ├── i18n.js
 │   ├── index.html
+│   ├── install-offer.js
 │   ├── learned-mishnayot.js
 │   ├── manifest.json
 │   ├── offline-store.js
@@ -296,6 +293,9 @@ shas-radar/
 │   ├── static/
 │   │   ├── bookmarks.test.js
 │   │   ├── drive-sync.test.js
+│   │   ├── guide-lessons.test.js
+│   │   ├── guide.test.js
+│   │   ├── install-offer.test.js
 │   │   ├── learned-mishnayot.test.js
 │   │   ├── offline-store.test.js
 │   │   ├── router.test.js
