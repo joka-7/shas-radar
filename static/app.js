@@ -2312,7 +2312,7 @@
     deferredInstallPrompt = event;
   });
 
-  installBtn.addEventListener("click", function () {
+  function installApp() {
     if (deferredInstallPrompt) {
       var prompt = deferredInstallPrompt;
       deferredInstallPrompt = null;
@@ -2325,6 +2325,13 @@
     } else {
       openInstallHelp();
     }
+  }
+  installBtn.addEventListener("click", installApp);
+  window.InstallOffer.create({
+    storage: function () { return localStorage; },
+    key: "shas-radar:install-offer",
+    control: installBtn,
+    install: installApp,
   });
 
   window.addEventListener("appinstalled", function () {
@@ -8674,6 +8681,7 @@
       hasText: function () { return effectiveReaderView() !== "scan"; },
     },
     pageForm: { control: document.getElementById("printed-page-switch"), text: "guide.settings.pageForm" },
+    install: { control: installBtn, text: isIOS() ? "guide.install.ios" : "guide.install.generic" },
     noteLabel: "reader.noteTitle",
     canSync: function () { return !!drive && drive.state().phase === "signedOut"; },
     // Not a link to a page, nor a way back from Az Kavanu.

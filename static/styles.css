@@ -1670,6 +1670,10 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .apps-menu-text > span { display: block; }
 .apps-menu-text > .settings-app-name { font-weight: 700; color: var(--text); }
 .apps-menu-text > .settings-app-desc { font-size: .85rem; color: var(--text-soft); }
+.apps-install { display: flex; align-items: center; gap: .7rem; width: 100%; margin-top: .5rem; padding: .6rem .8rem; font: inherit; font-weight: 700; color: var(--accent-text); text-align: start; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius-sm); cursor: pointer; }
+.apps-install[hidden] { display: none; }
+.apps-install:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.apps-install svg { flex: 0 0 auto; width: 1.5rem; height: 1.5rem; margin: 0 .5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
 /* Links that carry the current search to another study app: one labelled line. */
 .cross-app-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 .75rem; }

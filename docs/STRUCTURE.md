@@ -275,6 +275,7 @@ shas-radar/
 │   ├── guide.js
 │   ├── i18n.js
 │   ├── index.html
+│   ├── install-offer.js
 │   ├── manifest.json
 │   ├── offline-store.js
 │   ├── privacy.html
@@ -293,6 +294,7 @@ shas-radar/
 │   │   ├── drive-sync.test.js
 │   │   ├── guide-lessons.test.js
 │   │   ├── guide.test.js
+│   │   ├── install-offer.test.js
 │   │   ├── offline-store.test.js
 │   │   ├── router.test.js
 │   │   ├── saved-search.test.js

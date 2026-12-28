@@ -68,6 +68,7 @@ COVERED_BY = {
     "shas-radar:guide-saved": MARKS,
     "shas-radar:reminder-time": MARKS,
     "shas-radar:installed": MARKS,
+    "shas-radar:install-offer": MARKS,
     "shas-radar:offline-offer": MARKS,
     "shas-radar:storage-persist-asked": MARKS,
     "shas-radar:locale-changed": MARKS,
