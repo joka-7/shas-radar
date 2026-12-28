@@ -95,7 +95,12 @@
         row.appendChild(button(options.text(action[0]), action[1], action[2] ? "copy guide-main" : "copy"));
       });
       card.appendChild(row);
-      document.body.appendChild(card);
+      host().appendChild(card);
+    }
+
+    // A modal dialog covers everything outside it, so what is shown over it stands inside it.
+    function host() {
+      return document.querySelector("dialog:modal") || document.body;
     }
 
     function close() {
@@ -108,6 +113,9 @@
     }
 
     function place(target) {
+      // Above the keyboard, which covers the bottom of the page without making it shorter.
+      var view = root.visualViewport;
+      card.style.marginBottom = view ? Math.max(0, root.innerHeight - view.height - view.offsetTop) + "px" : "";
       if (!target) {
         ring.remove();
         return;
@@ -117,7 +125,7 @@
       ring.style.left = box.left - 4 + "px";
       ring.style.width = box.width + 8 + "px";
       ring.style.height = box.height + 8 + "px";
-      if (!ring.isConnected) document.body.appendChild(ring);
+      if (ring.parentNode !== host()) host().append(ring, card);
       card.classList.toggle("is-top", box.bottom > root.innerHeight - card.offsetHeight - 24);
     }
 
@@ -125,6 +133,10 @@
     // closed) gives its place back to the one before it.
     function tick() {
       var step = running.steps[running.index];
+      if (step.enter && running.entered !== step) {
+        running.entered = step;
+        step.enter();
+      }
       if (step.until(running)) {
         running.index += 1;
         running.shown = null;
@@ -143,8 +155,11 @@
         running.shown = text;
         show(options.text("guide.step", { n: running.index + 1, total: running.steps.length }), text,
           [["guide.stop", function () { finish(false); }]]);
-        if (target) target.scrollIntoView({ block: "center" });
+        running.target = null;
       }
+      // Once for each control, so the visitor can still scroll; one that was drawn again is a new one.
+      if (target && target !== running.target) target.scrollIntoView({ block: "center" });
+      running.target = target;
       place(target);
     }
 
@@ -197,7 +212,7 @@
     return {
       // steps: [{text: key or function, target(lesson) -> element, until(lesson) -> whether it happened,
       // optional: left out when it is so from the start, needsPrevious: its control exists only after the
-      // step before}]; done(completed) when the lesson ends, however it ends.
+      // step before, enter: run once, before the step is first shown}]; done(completed) when the lesson ends, however it ends.
       run: function (steps, done) {
         finish(false);
         close();
