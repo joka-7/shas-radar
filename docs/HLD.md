@@ -81,7 +81,7 @@ what links a set of results the visitor has selected.
   (`app/lru.py`); `/api/health/memory` reports RSS, what is loaded and hit and
   eviction counts, to the operator only: the figures would tell an attacker how near the
   limit the container is, so they need the `HEALTH_TOKEN` secret (`app/operator_token.py`).
-- *A tour on the first visit.* Four screenshots (`static/tour/`, a line each in `static/i18n.js`) show what the app has, once on the first visit (not to someone who arrives by a link) and again from a button in the settings.
+- *A guide by doing.* A bar on the first visit (not to someone who arrives by a link) offers a few steps on the real page: tap a passage, tap "I stopped here", come back to it from another page, open "⋯". A list of more lessons opens at the end and from the settings. `static/guide.js` runs a lesson and `static/guide-lessons.js` holds the lessons, both shared by the three apps; `static/app.js` gives them what differs here. A step ends when what it asked for happened, and the marks and the saved page a lesson made are put back when it ends.
 - *Sync without a server.* `static/drive-sync.js` copies what the visitor saved to the app's hidden Google Drive folder (scope `drive.appdata`) straight from the browser, when they connect it in the settings; `static/config.js`'s `GOOGLE_CLIENT_ID` turns it on. Nothing else is synced and no server of ours is involved.
 - *Installable, not offline.* The PWA shell lets a phone add the app to its
   home screen and paints instantly from the cached shell, but every search

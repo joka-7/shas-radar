@@ -43,6 +43,8 @@ var SHELL = [
   "/offline-store.js",
   "/bookmarks.js",
   "/reader-menu.js",
+  "/guide.js",
+  "/guide-lessons.js",
   "/saved-search.mjs",
   "/device-answer.mjs",
   "/device-search.mjs",
