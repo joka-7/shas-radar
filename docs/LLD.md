@@ -391,7 +391,7 @@ The mark above is a whole chapter's, so a day of one mishnah (coming back from A
 `static/app.js`, or a day of the Mishna Yomi calendar, `markPartialDay`) is kept apart, in `shas-radar:done-mishnayot`: `<tractate>|<chapter>:<first>-<last>` → the time it was
 marked, one line for each run in a chapter, `<last>` empty when the run goes to the chapter's end. Marking a run again
 changes nothing, and clearing one mishnah splits its run. `syncLearnedMishnayot` draws the check marks. On a page
-opened from the calendar for part of a chapter (`partialCalendarDay`) the "learned" button is the day's; opened any
+opened from the calendar, or from Az Kavanu, for part of a chapter (`partialDay`) the "learned" button is the day's; opened any
 other way it is the chapter's. The map is one
 of the `marks` Google Drive sync carries; an app from before it ignores it.
 

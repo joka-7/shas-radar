@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { parse, has, mark, unmark } = require("../../static/learned-mishnayot.js");
+const { parse, has, hasDay, mark, unmark } = require("../../static/learned-mishnayot.js");
 
 const B = "משנה ברכות";
 const MONDAY = "2026-12-28T08:00:00.000Z";
@@ -19,6 +19,21 @@ test("mark keeps exactly the day's mishnayot", () => {
     const map = mark({}, B, from, to, 9, MONDAY);
     for (const [chapter, mishnayot] of Object.entries(expected)) assert.deepEqual(learned(map, Number(chapter), 5), mishnayot, JSON.stringify([from, to, chapter]));
   }
+});
+
+test("hasDay asks for every mishnah of the day, however they were marked", () => {
+  const apart = mark(mark({}, B, at(1, 2), at(1, 2), 9, MONDAY), B, at(1, 3), at(1, 3), 9, TUESDAY);
+  const across = mark({}, B, at(1, 4), at(2, 2), 9, MONDAY);
+  for (const [map, from, to, expected] of [
+    [{}, at(1, 2), at(1, 2), false],
+    [apart, at(1, 2), at(1, 3), true],
+    [apart, at(1, 2), at(1, 4), false],
+    [apart, at(1, 1), at(1, 2), false],
+    [across, at(1, 4), at(2, 2), true],
+    [across, at(1, 5), at(2, 1), true],
+    [across, at(1, 4), at(2, 3), false],
+    [unmark(across, B, at(1, 5), at(1, 5), 9), at(1, 4), at(2, 2), false],
+  ]) assert.equal(hasDay(map, B, from, to, 9), expected, JSON.stringify([map, from, to]));
 });
 
 test("mark again changes nothing: there is no count, and the first time stays", () => {

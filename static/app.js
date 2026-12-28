@@ -3367,8 +3367,8 @@
   function syncDoneButton() {
     refreshPositionNote();
     readerDoneBtn.disabled = !readerData;
-    var part = readerData ? partialCalendarDay() : null;
-    var done = part ? !!readCalendarDone()[part.book + "|" + part.date] : !!readerData && !!readDone()[savedKey(readerData)];
+    var part = readerData ? partialDay() : null;
+    var done = part ? part.learned : !!readerData && !!readDone()[savedKey(readerData)];
     readerDoneBottom.disabled = !readerData;
     [readerDoneBtn, readerDoneBottom].forEach(function (button) {
       button.setAttribute("aria-pressed", done ? "true" : "false");
@@ -3432,6 +3432,7 @@
       ? LearnedMishnayot.unmark(map, data.tractate.he, at, at, data.chapter)
       : LearnedMishnayot.mark(map, data.tractate.he, at, at, data.chapter, new Date().toISOString());
     if (!writeLearnedMishnayot(next)) toast(t(locale, "reader.saveFailed"));
+    syncDoneButton();
     syncLearnedMishnayot();
   }
 
@@ -3450,11 +3451,27 @@
       : LearnedMishnayot.unmark(map, position.tractate, from, position.to, last));
   }
 
-  // The calendar's day on screen when it is only part of a chapter (Mishna Yomi, Yerushalmi Yomi): the
-  // "learned" button is then the day's, and the chapter is left alone. Null for any other page.
-  function partialCalendarDay() {
+  // The day on screen when it is only part of a chapter: one opened from the calendar (Mishna Yomi, Yerushalmi
+  // Yomi), or mishnayot Az Kavanu sent. The "learned" button is then the day's, and the chapter is left alone.
+  // {learned, set(learned) -> whether it was written}; null for any other page.
+  function partialDay() {
     var day = activeReaderDay();
-    return day && (readerDay.book === "mishnah" || readerDay.book === "yerushalmi") ? { book: readerDay.book, date: day.date, position: day.position } : null;
+    if (day && (readerDay.book === "mishnah" || readerDay.book === "yerushalmi")) {
+      var book = readerDay.book;
+      return {
+        learned: !!readCalendarDone()[book + "|" + day.date],
+        set: function (learned) { return markPartialDay(book, day.date, day.position, learned); },
+      };
+    }
+    if (!isMishnahData(readerData) || !onKavanuPage(readerData)) return null;
+    var page = (readKavanuContext() || {}).page;
+    if (!page) return null;
+    return {
+      learned: LearnedMishnayot.hasDay(readLearnedMishnayot(), page.tractate, page.first, page.last, lastChapterOf(page.tractate, page.from)),
+      set: function (learned) {
+        return setDayMishnayot({ tractate: page.tractate, chapter: page.first.chapter, mishnah: page.first.mishnah, to: page.last }, learned);
+      },
+    };
   }
 
   // What "done" means for a day sent back to Az Kavanu: its mishnayot, or both sides of its daf, or the one
@@ -3559,10 +3576,9 @@
 
   function toggleDone() {
     if (!readerData) return;
-    var part = partialCalendarDay();
+    var part = partialDay();
     if (part) {
-      var learned = !readCalendarDone()[part.book + "|" + part.date];
-      if (!markPartialDay(part.book, part.date, part.position, learned)) toast(t(locale, "reader.saveFailed"));
+      if (!part.set(!part.learned)) toast(t(locale, "reader.saveFailed"));
       syncDoneButton();
       syncLearnedMishnayot();
       return;

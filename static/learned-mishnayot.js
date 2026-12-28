@@ -48,6 +48,20 @@
     return runs;
   }
 
+  // Whether every mishnah of a day is marked, in one run or in several.
+  function hasDay(map, tractate, from, to, lastChapter) {
+    return runsOfDay(from, to, lastChapter).every(function (part) {
+      var runs = runsIn(map, tractate, part.chapter);
+      var next = part.first;
+      for (;;) {
+        var reach = runs.reduce(function (last, run) { return run.first <= next && run.last >= next ? Math.max(last, run.last) : last; }, 0);
+        if (reach >= part.last) return true;
+        if (!reach) return false;
+        next = reach + 1;
+      }
+    });
+  }
+
   // The map with a day's mishnayot marked. A run marked before keeps its time: learning it again adds nothing.
   function mark(map, tractate, from, to, lastChapter, when) {
     var next = Object.assign({}, map);
@@ -73,7 +87,7 @@
     return next;
   }
 
-  var api = { parse: parse, has: has, mark: mark, unmark: unmark };
+  var api = { parse: parse, has: has, hasDay: hasDay, mark: mark, unmark: unmark };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.LearnedMishnayot = api;
 })(typeof window !== "undefined" ? window : globalThis);
