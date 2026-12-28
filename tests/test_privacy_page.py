@@ -64,6 +64,7 @@ COVERED_BY = {
     "shas-radar:recent-remote": OTHER_DEVICES,
     "shas-radar:recent-hidden": OTHER_DEVICES,
     "shas-radar:tour-seen": MARKS,
+    "shas-radar:guide-tried": MARKS,
     "shas-radar:reminder-time": MARKS,
     "shas-radar:installed": MARKS,
     "shas-radar:offline-offer": MARKS,

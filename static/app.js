@@ -6554,10 +6554,11 @@
     return true;
   }
 
+  var BOOKMARKS_KEY = "shas-radar:bookmarks";
   var bookmarks = Bookmarks.create({
     storage: function () { return localStorage; },
     placesKey: "shas-radar:places",
-    marksKey: "shas-radar:bookmarks",
+    marksKey: BOOKMARKS_KEY,
     now: Date.now,
     page: readerPageEl,
     unitSelector: READER_UNIT,
@@ -8551,9 +8552,13 @@
     else offlineDialog.removeAttribute("open");
   }
 
-  // On the first visit only, a bar points to the settings. It is never shown again, answered or not.
+  // Once, a bar points to the settings; answered or not, it is never shown again. Not on the day of the
+  // first visit, which has the guide to offer: that day's date is kept until then.
   function maybeOfferOffline() {
-    if (!navigator.onLine || localStorage.getItem(OFFLINE_OFFER_KEY)) return;
+    var today = new Date().toDateString();
+    var kept = localStorage.getItem(OFFLINE_OFFER_KEY);
+    if (!kept) localStorage.setItem(OFFLINE_OFFER_KEY, today);
+    if (!navigator.onLine || !kept || kept === today || kept === "done") return;
     localStorage.setItem(OFFLINE_OFFER_KEY, "done");
     offlineStore.units().then(function (units) {
       if (!Object.keys(units).length) offlineOffer.hidden = false;
@@ -8621,68 +8626,205 @@
     bookmarks.arrive();
     if (!openBookmarkFromAfar()) openLastRead();
   }
-  // --- The tour of the app: four screens, once on the first visit and again from the settings ----------
+  // --- The hands-on guide: offered once on the first visit, and again from the settings ---------------
 
-  var TOUR_SEEN_KEY = "shas-radar:tour-seen";
-  var TOUR_SLIDES = 5;
-  var tourDialog = document.getElementById("tour-dialog");
-  var tourImage = document.getElementById("tour-image");
-  var tourIndex = 0;
-
-  function showTourSlide() {
-    tourImage.src = "/tour/" + (tourIndex + 1) + ".webp";
-    document.getElementById("tour-caption").textContent = t(locale, "tour.slide" + (tourIndex + 1));
-    document.getElementById("tour-step").textContent = t(locale, "tour.step", { n: tourIndex + 1, total: TOUR_SLIDES });
-    document.getElementById("tour-prev").disabled = tourIndex === 0;
-    document.getElementById("tour-next").disabled = tourIndex === TOUR_SLIDES - 1;
-  }
-
-  function stepTour(delta) {
-    tourIndex = Math.min(TOUR_SLIDES - 1, Math.max(0, tourIndex + delta));
-    showTourSlide();
-  }
-
-  function openTour() {
-    tourIndex = 0;
-    showTourSlide();
-    tourDialog.showModal();
-  }
-
-  document.getElementById("tour-prev").addEventListener("click", function () { stepTour(-1); });
-  document.getElementById("tour-next").addEventListener("click", function () { stepTour(1); });
-  document.getElementById("tour-close").addEventListener("click", function () { tourDialog.close(); });
-  tourDialog.addEventListener("click", function (event) {
-    if (event.target === tourDialog) tourDialog.close();
+  // The name is from the tour of pictures the guide replaced: who saw that one is not asked again.
+  var GUIDE_SEEN_KEY = "shas-radar:tour-seen";
+  var GUIDE_TRIED_KEY = "shas-radar:guide-tried";
+  var guideDialog = document.getElementById("guide-dialog");
+  var guideList = document.getElementById("guide-list");
+  var guide = window.Guide.create({
+    storage: function () { return localStorage; },
+    maps: [BOOKMARKS_KEY, DONE_STORAGE_KEY, DONE_TIMES_KEY, CALENDAR_DONE_KEY],
+    text: function (key, vars) { return t(locale, key, vars); },
+    undone: function () {
+      bookmarks.refresh();
+      syncDoneButton();
+      if (drive) drive.changed();
+    },
   });
-  tourDialog.addEventListener("keydown", function (event) {
-    var forward = DIR[locale] === "rtl" ? "ArrowLeft" : "ArrowRight";
-    if (event.key === forward) stepTour(1);
-    else if (event.key === (forward === "ArrowLeft" ? "ArrowRight" : "ArrowLeft")) stepTour(-1);
-  });
-  // Seen is remembered when it closes, however it was closed, so it does not come back by itself.
-  tourDialog.addEventListener("close", function () {
+
+  function viewStep(view, text) {
+    var tab = viewTabs.querySelector('[data-view="' + view + '"]');
+    return { text: text, optional: true, target: function () { return tab; }, until: function () { return tab.classList.contains("active"); } };
+  }
+
+  function readerViewTab(view) {
+    return readerViewGroup.querySelector('[data-view="' + view + '"]');
+  }
+
+  // The scanned page is a picture, with no passages to tap.
+  var TEXT_STEP = {
+    text: "guide.goText",
+    optional: true,
+    target: function () { return readerViewTab("vocalized"); },
+    until: function () { return effectiveReaderView() !== "scan"; },
+  };
+
+  // The first passage below the top of the screen that is not marked already.
+  function passageToTap() {
+    return Array.prototype.filter.call(readerPageEl.querySelectorAll(READER_UNIT), function (unit) {
+      return unit.getBoundingClientRect().top > 0 && !unit.classList.contains("reader-marked");
+    })[0];
+  }
+
+  function basicsSteps() {
+    var passage = null; // stays the same one while the page moves
+    return [viewStep("read", "guide.goRead"), TEXT_STEP, {
+      text: "guide.basics.unit",
+      target: function () { return (passage = passage && passage.isConnected ? passage : passageToTap()); },
+      until: function () { return !!readerPageEl.querySelector(".copy-row"); },
+    }, {
+      text: "guide.basics.mark",
+      needsPrevious: true,
+      target: function () { return readerPageEl.querySelector(".copy-row button"); },
+      until: function (lesson) { return lesson.changed(BOOKMARKS_KEY); },
+    }, {
+      text: "guide.basics.more",
+      target: function () { return document.querySelector("#reader-more summary"); },
+      until: function () { return document.getElementById("reader-more").open; },
+    }];
+  }
+
+  function searchSteps() {
+    function firstLink() { return results.querySelector("a.copy:not(.cross-app)"); }
+    return [viewStep("search", "guide.search.go"), {
+      text: "guide.search.try",
+      optional: true,
+      target: function () { return document.getElementById("examples"); },
+      until: function () { return !!firstLink(); },
+    }, {
+      text: "guide.search.open",
+      target: firstLink,
+      until: function () { return !readerEl.hidden; },
+    }];
+  }
+
+  function studySteps() {
+    var first = effectiveReaderView();
+    var opened = false;
+    function hasCommentaries() { return !readerCommentariesEl.hidden; }
+    return [viewStep("read", "guide.goRead"), {
+      text: "guide.study.tab",
+      optional: true,
+      target: function () { return readerViewGroup; },
+      until: function () { return isMishnahPosition(readerPosition) || effectiveReaderView() !== first; }, // a chapter has no tabs
+    }, {
+      text: function () {
+        if (!hasCommentaries()) return "guide.goText";
+        return readerCommentariesEl.open ? "guide.study.choose" : "guide.study.comment";
+      },
+      target: function () {
+        if (!hasCommentaries()) return readerViewTab("vocalized");
+        return readerCommentariesEl.open ? readerCommentariesPanel : readerCommentariesEl;
+      },
+      // Opened and then closed: the open list covers the button of the next step.
+      until: function () {
+        opened = opened || readerCommentariesEl.open;
+        return opened && !readerCommentariesEl.open;
+      },
+    }, {
+      text: "guide.study.done",
+      target: function () { return readerDoneBtn; },
+      until: function (lesson) { return lesson.changed(DONE_STORAGE_KEY); },
+    }];
+  }
+
+  function labelButtons(done) {
+    window.scrollTo(0, 0);
+    var icons = document.querySelectorAll(".header-top > button, .reader-head [aria-label], #search-tools [aria-label]");
+    guide.label(Array.prototype.map.call(icons, function (node) {
+      // The cloud's own label tells the state of the sync, not what the button is.
+      return { node: node, name: node.id === "sync-chip" ? t(locale, "guide.buttons.sync") : node.getAttribute("aria-label") };
+    }), done);
+  }
+
+  function endBasics() {
+    var canSync = !!drive && drive.state().phase === "signedOut";
+    guide.say(t(locale, canSync ? "guide.basics.endSync" : "guide.basics.end"), [
+      ["guide.more", openGuideMenu, true],
+    ].concat(canSync ? [["guide.sync", function () {
+      openAiSettings();
+      driveSectionEl.scrollIntoView({ block: "start" });
+    }]] : [], [["guide.done", function () {}]]));
+  }
+
+  function endLesson(id) {
+    guide.say(t(locale, "guide." + id + ".end"), [["guide.more", openGuideMenu, true], ["guide.done", function () {}]]);
+  }
+
+  // In the order of the list; start(done) runs a lesson, and done(completed) ends it.
+  var LESSONS = [
+    { id: "basics", start: function (done) { guide.run(basicsSteps(), done); }, end: endBasics },
+    { id: "search", start: function (done) { guide.run(searchSteps(), done); }, end: endLesson },
+    { id: "study", start: function (done) { guide.run(studySteps(), done); }, end: endLesson },
+    { id: "buttons", start: function (done) { labelButtons(function () { done(true); }); }, end: openGuideMenu },
+  ];
+
+  function triedLessons() {
     try {
-      localStorage.setItem(TOUR_SEEN_KEY, "1");
+      var ids = JSON.parse(localStorage.getItem(GUIDE_TRIED_KEY));
+      return Array.isArray(ids) ? ids : [];
     } catch (err) {
-      /* shown again next time: nothing can be remembered */
+      return []; // storage blocked, or a value that is not JSON
     }
+  }
+
+  function startLesson(lesson) {
+    if (guideDialog.open) guideDialog.close();
+    lesson.start(function (completed) {
+      if (!completed) return;
+      try {
+        localStorage.setItem(GUIDE_TRIED_KEY, JSON.stringify(triedLessons().filter(function (id) { return id !== lesson.id; }).concat(lesson.id)));
+      } catch (err) {
+        /* the list just does not show it as tried */
+      }
+      lesson.end(lesson.id);
+    });
+  }
+
+  function openGuideMenu() {
+    var tried = triedLessons();
+    guideList.textContent = "";
+    LESSONS.forEach(function (lesson) {
+      var button = el("button");
+      button.type = "button";
+      var name = el("span", "", t(locale, "guide." + lesson.id));
+      name.appendChild(el("small", "", t(locale, "guide." + lesson.id + "Desc")));
+      button.appendChild(name);
+      if (tried.indexOf(lesson.id) >= 0) button.appendChild(el("span", "guide-tried", "✓ " + t(locale, "guide.tried")));
+      button.addEventListener("click", function () { startLesson(lesson); });
+      var item = el("li");
+      item.appendChild(button);
+      guideList.appendChild(item);
+    });
+    guideDialog.showModal();
+  }
+
+  document.getElementById("guide-close").addEventListener("click", function () { guideDialog.close(); });
+  guideDialog.addEventListener("click", function (event) {
+    if (event.target === guideDialog) guideDialog.close();
   });
-  document.getElementById("settings-tour").addEventListener("click", function () {
+  document.getElementById("settings-guide").addEventListener("click", function () {
     aiDialog.close();
-    openTour();
+    openGuideMenu();
   });
 
   // On the first visit, unless the visitor came to a place (a link to a page, or back from Az Kavanu).
-  function offerTourOnFirstVisit() {
+  function offerGuideOnFirstVisit() {
     try {
-      if (localStorage.getItem(TOUR_SEEN_KEY)) return;
+      if (localStorage.getItem(GUIDE_SEEN_KEY)) return;
+      if ((location.hash && location.hash !== "#") || location.search || location.pathname !== "/") return;
+      localStorage.setItem(GUIDE_SEEN_KEY, "1");
     } catch (err) {
-      return;
+      return; // it could not be remembered, so it would come back on every visit
     }
-    if ((location.hash && location.hash !== "#") || location.search || location.pathname !== "/") return;
-    setTimeout(openTour, 1200);
+    guide.say(t(locale, "guide.offer"), [
+      ["guide.start", function () { startLesson(LESSONS[0]); }, true],
+      ["guide.later", function () {}],
+    ]);
   }
 
-  offerTourOnFirstVisit();
+  offerGuideOnFirstVisit();
 
 })();

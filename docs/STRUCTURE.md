@@ -245,12 +245,6 @@ shas-radar/
 │   │   ├── Tamid.json
 │   │   ├── Temurah.json
 │   │   └── index.json
-│   ├── tour/
-│   │   ├── 1.webp
-│   │   ├── 2.webp
-│   │   ├── 3.webp
-│   │   ├── 4.webp
-│   │   └── 5.webp
 │   ├── vendor/
 │   │   ├── daf-renderer/
 │   │   │   ├── LICENSE-daf-renderer
@@ -277,6 +271,7 @@ shas-radar/
 │   ├── device-answer.mjs
 │   ├── device-search.mjs
 │   ├── drive-sync.js
+│   ├── guide.js
 │   ├── i18n.js
 │   ├── index.html
 │   ├── manifest.json
@@ -295,6 +290,7 @@ shas-radar/
 │   ├── static/
 │   │   ├── bookmarks.test.js
 │   │   ├── drive-sync.test.js
+│   │   ├── guide.test.js
 │   │   ├── offline-store.test.js
 │   │   ├── router.test.js
 │   │   ├── saved-search.test.js
