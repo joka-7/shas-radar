@@ -3379,36 +3379,89 @@
     syncReaderDayButton();
   }
 
-  // What "done" means for a page sent back to Az Kavanu: both sides of its daf, or the chapter.
-  // `since` is when the visitor arrived from Az Kavanu: a page marked after that was counted by that mark.
-  function markPageDone(data, since) {
-    var done = readDone();
-    var when = new Date().toISOString();
-    var keys = isMishnahData(data)
-      ? [savedKey(data)]
-      : ["a", "b"].map(function (side) { return data.tractate.he + "|" + data.daf + side; });
-    var times = readDoneTimes();
-    keys.forEach(function (key) {
-      if (since && done[key] && done[key] >= since) return;
-      if (done[key]) {
-        // Learned again: one more time on the count, as the reader's plus does.
-        times[key] = Math.min(MAX_DONE_TIMES, doneTimesOf(key) + 1);
-      } else {
-        done[key] = when;
-        delete times[key];
+  // --- Mishnayot learned one by one (static/learned-mishnayot.js) ---------------------------------
+  var MISHNAYOT_KEY = "shas-radar:done-mishnayot";
+
+  function readLearnedMishnayot() {
+    try {
+      var stored = JSON.parse(localStorage.getItem(MISHNAYOT_KEY));
+      return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+    } catch (err) {
+      return {}; // private browsing, or a value that is not JSON: nothing is marked
+    }
+  }
+
+  function writeLearnedMishnayot(map) {
+    try {
+      localStorage.setItem(MISHNAYOT_KEY, JSON.stringify(map));
+      if (drive) drive.changed();
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  // The check mark beside each learned mishnah's number. Pressing it clears the mark; it then stays, empty,
+  // until the page is drawn again, so a slip can be put right.
+  function syncLearnedMishnayot() {
+    if (!isMishnahData(readerData)) return;
+    var data = readerData;
+    var map = readLearnedMishnayot();
+    readerPageEl.querySelectorAll(".reader-segment[data-mishnah]").forEach(function (row) {
+      var number = Number(row.dataset.mishnah);
+      var learned = LearnedMishnayot.has(map, data.tractate.he, data.chapter, number);
+      var button = row.querySelector(".mishnah-learned");
+      if (!button) {
+        if (!learned) return;
+        button = el("button", "mishnah-learned"); // its check mark is drawn by the stylesheet, so copied text has none
+        button.type = "button";
+        button.setAttribute("aria-label", t(locale, "reader.mishnahLearned", { n: locale === "he" ? hebrewNumeral(number) : number }));
+        button.title = t(locale, "reader.mishnahLearnedHint");
+        button.addEventListener("click", function () { toggleLearnedMishnah(data, number); });
+        row.querySelector(".mishnah-number").after(button);
       }
+      button.setAttribute("aria-pressed", learned ? "true" : "false");
+    });
+  }
+
+  function toggleLearnedMishnah(data, number) {
+    var map = readLearnedMishnayot();
+    var at = { chapter: data.chapter, mishnah: number };
+    var next = LearnedMishnayot.has(map, data.tractate.he, data.chapter, number)
+      ? LearnedMishnayot.unmark(map, data.tractate.he, data.chapter, number)
+      : LearnedMishnayot.mark(map, data.tractate.he, at, at, data.chapter, new Date().toISOString());
+    if (!writeLearnedMishnayot(next)) toast(t(locale, "reader.saveFailed"));
+    syncLearnedMishnayot();
+  }
+
+  // What "done" means for a day sent back to Az Kavanu: its mishnayot, or both sides of its daf, or the one
+  // side of an Amud Yomi day. Only what was learned is marked, never a whole chapter of the Mishnah, and
+  // marking again counts nothing: the count is the visitor's own, by the plus.
+  function markDayLearned(page) {
+    var when = new Date().toISOString();
+    if (page.mishnah) {
+      var info = readerMishnahInfo(page.tractate);
+      writeLearnedMishnayot(LearnedMishnayot.mark(readLearnedMishnayot(), page.tractate, page.first, page.last, (info && info.chapters) || page.from, when));
+      return;
+    }
+    var done = readDone();
+    (page.side ? [page.side] : ["a", "b"]).forEach(function (side) {
+      var key = page.tractate + "|" + readerData.daf + side;
+      if (done[key]) return;
+      done[key] = when;
+      forgetDoneTimes(key);
     });
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
       if (drive) drive.changed();
-      writeDoneTimes(times);
     } catch (err) {
       /* the mark is not kept here; Az Kavanu still gets it */
     }
   }
 
   // --- Az Kavanu: "done" sent back ------------------------------------------------
-  // Az Kavanu opens a page with ?kavanu=<track>&day=<date>. That is kept for this tab only, and
+  // Az Kavanu opens a page with ?kavanu=<track>&day=<date> (and &side=1 when the day is one side of the
+  // daf, Amud Yomi). That is kept for this tab only, and
   // while it is there the reader offers a button that marks the page done and returns to it.
   var KAVANU_CONTEXT_KEY = "kavanu-return";
   var readerKavanuBtn = document.getElementById("reader-kavanu");
@@ -3420,7 +3473,7 @@
     var day = query.get("day");
     if (/^[\w:.-]{1,100}$/.test(track) && /^\d{4}-\d{2}-\d{2}$/.test(day || "")) {
       try {
-        sessionStorage.setItem(KAVANU_CONTEXT_KEY, JSON.stringify({ track: track, day: day, since: new Date().toISOString() }));
+        sessionStorage.setItem(KAVANU_CONTEXT_KEY, JSON.stringify({ track: track, day: day, oneSide: query.get("side") === "1" }));
       } catch (err) {
         /* no return button, nothing else is lost */
       }
@@ -3441,7 +3494,7 @@
   }
 
   // The button belongs to the page Az Kavanu sent the visitor to, which is the first one shown: not to
-  // whatever the tab is on later. A link to several dafim covers them all.
+  // whatever the tab is on later. A link to several dafim, or to mishnayot of several chapters, covers them all.
   function onKavanuPage(data) {
     var context = readKavanuContext();
     if (!context) return false;
@@ -3450,7 +3503,14 @@
     if (!context.page) {
       var range = mishnah ? null : readerDafRange;
       context.page = { tractate: data.tractate.he, mishnah: mishnah, from: range ? range.from : at, to: range ? range.to : at };
-      if (mishnah && readerRange) context.page.lastMishnah = readerRange.to; // kept: leaving the page and coming back drops the range
+      if (mishnah) {
+        // Kept here: leaving the page and coming back drops the reader's own range.
+        context.page.first = readerRange ? readerRange.from : { chapter: at, mishnah: 1 };
+        context.page.last = readerRange ? readerRange.to : { chapter: at, mishnah: data.mishnayot.length };
+        context.page.to = context.page.last.chapter;
+      } else if (context.oneSide) {
+        context.page.side = data.amud;
+      }
       try {
         sessionStorage.setItem(KAVANU_CONTEXT_KEY, JSON.stringify(context));
       } catch (err) {
@@ -3461,18 +3521,10 @@
     return page.tractate === data.tractate.he && page.mishnah === mishnah && at >= page.from && at <= page.to;
   }
 
-  // A day of some of a chapter's mishnayot learns the chapter only once it reaches the last of them;
-  // before that, each day's return would count the whole chapter one more time.
-  function dayFinishesPage(context, data) {
-    var to = context.page && context.page.lastMishnah;
-    if (!to || !isMishnahData(data) || !data.mishnayot.length) return true;
-    return PageRouter.finishesChapter(to, data.chapter, Number(data.mishnayot[data.mishnayot.length - 1].section));
-  }
-
   function returnToKavanu() {
     var context = readKavanuContext();
     if (!context || !readerData) return;
-    if (dayFinishesPage(context, readerData)) markPageDone(readerData, typeof context.since === "string" ? context.since : "");
+    if (context.page) markDayLearned(context.page);
     try {
       sessionStorage.removeItem(KAVANU_CONTEXT_KEY);
     } catch (err) {
@@ -4323,7 +4375,7 @@
   drive = window.DriveSync.create({
     clientId: window.GOOGLE_CLIENT_ID || "",
     prefix: "shas-radar",
-    marks: { done: "shas-radar:done", times: "shas-radar:done-times", days: "shas-radar:calendar-done", bookmarks: "shas-radar:bookmarks", places: "shas-radar:places" },
+    marks: { done: "shas-radar:done", times: "shas-radar:done-times", days: "shas-radar:calendar-done", bookmarks: "shas-radar:bookmarks", places: "shas-radar:places", mishnayot: "shas-radar:done-mishnayot" },
     store: {
       listKept: function () {
         return savedAll().then(function (items) {
@@ -4347,6 +4399,7 @@
     onRenewing: function () { toast(t(locale, "drive.renewing"), 3500); },
     onPulled: function () {
       syncDoneButton();
+      syncLearnedMishnayot();
       syncNoteBox();
       renderSavedList();
       if (typeof renderSearchSavedList === "function") renderSearchSavedList();
@@ -6110,6 +6163,7 @@
     text.appendChild(credits);
     readerPageEl.appendChild(text);
     markMishnahRange(data, text);
+    syncLearnedMishnayot();
     showMishnahCommentaries(data, notes, credits);
     appendCreditAndSefaria(data);
     bookmarks.refresh();
@@ -7187,7 +7241,7 @@
   // What the selected day asks for, as one line: "ערכין י״א", or "נגעים ד:ג–ד".
   // What was marked learned on one calendar date, from the marks the reader and the calendar already keep
   // (each remembers when it was made): nothing extra is stored, so unmarking removes the entry here too.
-  // An entry is {key} for a page of the reader, or {cycle, date} for a day marked in the calendar.
+  // An entry is {key} for a page of the reader, {run} for mishnayot, or {cycle, date} for a day marked in the calendar.
   var learnedLogCache = { raw: null, byDate: {} };
   var DONE_KEY_SHAPE = /^[^|]{1,60}\|[1-9]\d{0,2}[ab]?$/;
   var CALENDAR_MARK_SHAPE = /^([a-z]+)\|(\d{4}-\d{2}-\d{2})$/;
@@ -7209,6 +7263,11 @@
     Object.keys(done).forEach(function (key) {
       if (DONE_KEY_SHAPE.test(key)) add(done[key], { key: key });
     });
+    var mishnayot = readLearnedMishnayot();
+    Object.keys(mishnayot).forEach(function (key) {
+      var run = LearnedMishnayot.parse(key);
+      if (run) add(mishnayot[key], { run: run });
+    });
     var marks = readCalendarDone();
     Object.keys(marks).forEach(function (mark) {
       var parts = CALENDAR_MARK_SHAPE.exec(mark);
@@ -7221,7 +7280,7 @@
   function learnedOn(date) {
     var raw;
     try {
-      raw = localStorage.getItem(DONE_STORAGE_KEY) + "\n" + localStorage.getItem(CALENDAR_DONE_KEY);
+      raw = localStorage.getItem(DONE_STORAGE_KEY) + "\n" + localStorage.getItem(CALENDAR_DONE_KEY) + "\n" + localStorage.getItem(MISHNAYOT_KEY);
     } catch (err) {
       return []; // private browsing: nothing is logged
     }
@@ -7245,7 +7304,16 @@
     return name + " " + chapterLabel(Number(rest));
   }
 
+  // "ברכות א:ב–ד"; a run to the chapter's end that starts it is just the chapter.
+  function mishnayotRunLabel(run) {
+    var chapter = loggedTractateName(run.tractate) + " " + chapterLabel(run.chapter);
+    if (run.last === Infinity && run.first === 1) return chapter;
+    if (run.last === run.first) return chapter + ":" + chapterLabel(run.first);
+    return chapter + ":" + chapterLabel(run.first) + "–" + (run.last === Infinity ? "" : chapterLabel(run.last));
+  }
+
   function learnedEntryLabel(entry, shownDate) {
+    if (entry.run) return mishnayotRunLabel(entry.run);
     if (entry.key) return doneKeyLabel(entry.key);
     var name = t(locale, CALENDARS[entry.cycle].label);
     if (entry.date === shownDate) return name;

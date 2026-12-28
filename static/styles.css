@@ -1515,6 +1515,10 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 #reader.reader-mishnah .reader-amud,
 #reader.reader-mishnah .reader-views { display: none; }
 .mishnah-number { color: var(--accent); }
+.mishnah-learned { position: relative; width: 1.5rem; height: 1.5rem; margin-inline: .1rem .4rem; padding: 0; border: 1.5px solid var(--accent); border-radius: 50%; background: none; font-size: .85rem; line-height: 1; vertical-align: middle; cursor: pointer; }
+.mishnah-learned::before { content: ""; position: absolute; inset: -.6rem; }
+.mishnah-learned[aria-pressed="true"] { color: var(--surface); background: var(--accent); }
+.mishnah-learned[aria-pressed="true"]::after { content: "✓"; }
 .dafyomi-line { display: block; }
 .dafyomi-ref { white-space: nowrap; font-size: .72rem; }
 
