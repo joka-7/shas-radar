@@ -385,6 +385,16 @@ to the done mark in `shas-radar:done`: a page that is marked and has no count wa
 The buttons show only while the page is marked; minus stops at one (the mark itself
 removes it), and marking a page again starts from one. Nothing is sent to a server.
 
+## Learned mishnayot — `static/learned-mishnayot.js`
+
+The mark above is a whole chapter's, so a day of one mishnah (coming back from Az Kavanu, `markDayLearned` in
+`static/app.js`, or a day of the Mishna Yomi calendar, `markPartialDay`) is kept apart, in `shas-radar:done-mishnayot`: `<tractate>|<chapter>:<first>-<last>` → the time it was
+marked, one line for each run in a chapter, `<last>` empty when the run goes to the chapter's end. Marking a run again
+changes nothing, and clearing one mishnah splits its run. `syncLearnedMishnayot` draws the check marks. On a page
+opened from the calendar, or from Az Kavanu, for part of a chapter (`partialDay`) the "learned" button is the day's; opened any
+other way it is the chapter's. The map is one
+of the `marks` Google Drive sync carries; an app from before it ignores it.
+
 ## `app/feedback.py` — feedback as a GitHub issue
 
 `FeedbackReport` is the validated form; `FeedbackConfig.from_environ` reads

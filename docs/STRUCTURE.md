@@ -276,6 +276,7 @@ shas-radar/
 │   ├── i18n.js
 │   ├── index.html
 │   ├── install-offer.js
+│   ├── learned-mishnayot.js
 │   ├── manifest.json
 │   ├── offline-store.js
 │   ├── privacy.html
@@ -295,6 +296,7 @@ shas-radar/
 │   │   ├── guide-lessons.test.js
 │   │   ├── guide.test.js
 │   │   ├── install-offer.test.js
+│   │   ├── learned-mishnayot.test.js
 │   │   ├── offline-store.test.js
 │   │   ├── router.test.js
 │   │   ├── saved-search.test.js

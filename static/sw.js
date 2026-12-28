@@ -40,6 +40,7 @@ var SHELL = [
   "/index.html",
   "/config.js",
   "/router.js",
+  "/learned-mishnayot.js",
   "/offline-store.js",
   "/bookmarks.js",
   "/reader-menu.js",

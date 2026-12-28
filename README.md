@@ -209,7 +209,7 @@ has only one of the two opens that one (`syncPrintedPageTab` in `static/app.js`)
 
 Az Kavanu's link to a day's daf carries `?kavanu=<track>&day=<date>`. The page keeps that for the
 tab only (`sessionStorage`) and drops it from the address; while it is kept the reader shows a
-"Done · back to Az Kavanu" button. It marks both sides of the daf done, then opens
+"Done · back to Az Kavanu" button. It marks only what the day held: its mishnayot, each with a check mark beside its number that a press clears (`static/learned-mishnayot.js`; the chapter itself is never marked, by its "learned" button either), both sides of its daf, or one side when the link says so (`&side=1`, Amud Yomi). It then opens
 `window.KAVANU_BASE` (`static/config.js`, a fixed address, never one taken from a link) with
 `#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored. The way back is offered only on the page (or the dapim its link names) Az Kavanu sent the visitor to. Learned marks are synced by Google Drive when it is connected. Under every page, a folded "עוד ללימוד באפליקציות ובאתרים" lists apps and sites that go further with the same text, as external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): for a Mishnah chapter the Kehati and Steinsaltz Mishnah/Tanakh apps, for a daf the two Daf Yomi app and site links; both also list Sefaria's site and app. The settings dialog also lists the author's other apps (Ot va-Ot and Az Kavanu) as links that open in a new tab; their addresses are in `static/index.html`. Above a search's results, "Search the Tanakh too" and "Search halakhah and thought too" open Ot va-Ot (`#t=<term>`) and Helech va-Ruach (`#q=<term>`) in a new tab, which run the search on arrival (addresses: `OT_VA_OT_BASE`, `HELECH_BASE` in `static/config.js`); only the first of several comma-separated terms is carried over. In a search's results the count of matches with a prefix letter is a button: it opens those matches below the exact ones (they come after every exact match, often past the first page), as a list with its own "show more", and the main list stops short of them. A grid button in the header opens a menu of the author's other apps, copied from the settings dialog's list (`#settings-apps`) each time it opens.
 
@@ -289,7 +289,7 @@ marks of the other cycles (`learnedOn` in `static/app.js`), so unmarking removes
 cycle's day is listed by the cycle's name, with its date when it is not the day shown. Keys that are not of the
 expected shape are ignored. The same mark is repeated below the
 text (`#reader-done-bottom`, with its own counter), and the two follow each other. Coming back from Az Kavanu
-marks the page, and a page already marked counts one more time (unless it was marked during that same visit, which the mark already counted).
+marks what the day held and never adds to the count: learning a page again is counted only with the plus.
 
 While the network is slow the service worker (`static/sw.js`) shows the saved copy after
 `NETWORK_WAIT_MS`, and for the next `SLOW_MODE_MS` it answers from the saved copies at once instead of waiting
