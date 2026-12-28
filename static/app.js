@@ -3481,6 +3481,7 @@
     if (day && (readerDay.book === "mishnah" || readerDay.book === "yerushalmi")) {
       var book = readerDay.book;
       return {
+        key: CALENDAR_DONE_KEY,
         learned: !!readCalendarDone()[book + "|" + day.date],
         set: function (learned) { return markPartialDay(book, day.date, day.position, learned); },
       };
@@ -3489,6 +3490,7 @@
     var page = (readKavanuContext() || {}).page;
     if (!page) return null;
     return {
+      key: MISHNAYOT_KEY,
       learned: LearnedMishnayot.hasDay(readLearnedMishnayot(), page.tractate, page.first, page.last, lastChapterOf(page.tractate, page.from)),
       set: function (learned) {
         return setDayMishnayot({ tractate: page.tractate, chapter: page.first.chapter, mishnah: page.first.mishnah, to: page.last }, learned);
@@ -8793,13 +8795,15 @@
     storage: function () { return localStorage; },
     // "tour-seen" is from the tour of pictures the guide replaced: who saw that one is not asked again.
     keys: { seen: "shas-radar:tour-seen", tried: "shas-radar:guide-tried", saved: "shas-radar:guide-saved" },
-    maps: [BOOKMARKS_KEY, DONE_STORAGE_KEY, DONE_TIMES_KEY, CALENDAR_DONE_KEY],
+    maps: [BOOKMARKS_KEY, DONE_STORAGE_KEY, DONE_TIMES_KEY, CALENDAR_DONE_KEY, MISHNAYOT_KEY],
     marksKey: BOOKMARKS_KEY,
-    doneKey: DONE_STORAGE_KEY,
+    // On the page of a day the button marks the day, not the chapter.
+    get doneKey() { return (partialDay() || { key: DONE_STORAGE_KEY }).key; },
     text: function (key, vars) { return t(locale, key, vars); },
     undone: function () {
       bookmarks.refresh();
       syncDoneButton();
+      syncLearnedMishnayot();
       if (drive) drive.changed();
     },
     unitSelector: READER_UNIT,
