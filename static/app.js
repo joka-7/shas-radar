@@ -3450,6 +3450,7 @@
     if (!context.page) {
       var range = mishnah ? null : readerDafRange;
       context.page = { tractate: data.tractate.he, mishnah: mishnah, from: range ? range.from : at, to: range ? range.to : at };
+      if (mishnah && readerRange) context.page.lastMishnah = readerRange.to; // kept: leaving the page and coming back drops the range
       try {
         sessionStorage.setItem(KAVANU_CONTEXT_KEY, JSON.stringify(context));
       } catch (err) {
@@ -3460,10 +3461,18 @@
     return page.tractate === data.tractate.he && page.mishnah === mishnah && at >= page.from && at <= page.to;
   }
 
+  // A day of some of a chapter's mishnayot learns the chapter only once it reaches the last of them;
+  // before that, each day's return would count the whole chapter one more time.
+  function dayFinishesPage(context, data) {
+    var to = context.page && context.page.lastMishnah;
+    if (!to || !isMishnahData(data) || !data.mishnayot.length) return true;
+    return PageRouter.finishesChapter(to, data.chapter, Number(data.mishnayot[data.mishnayot.length - 1].section));
+  }
+
   function returnToKavanu() {
     var context = readKavanuContext();
     if (!context || !readerData) return;
-    markPageDone(readerData, typeof context.since === "string" ? context.since : "");
+    if (dayFinishesPage(context, readerData)) markPageDone(readerData, typeof context.since === "string" ? context.since : "");
     try {
       sessionStorage.removeItem(KAVANU_CONTEXT_KEY);
     } catch (err) {

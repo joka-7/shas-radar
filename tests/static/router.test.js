@@ -64,3 +64,13 @@ test("legacyHashToUrl leaves a hash that names no page alone", () => {
     assert.equal(router.legacyHashToUrl(hash, ""), null, hash);
   }
 });
+
+test("finishesChapter: only a day that reaches the chapter's last mishnah finishes it", () => {
+  for (const [to, expected] of [
+    [{ chapter: 2, mishnah: 3 }, false],
+    [{ chapter: 2, mishnah: 8 }, true],
+    [{ chapter: 3, mishnah: 1 }, true],
+    [{ chapter: 999, mishnah: 999 }, true], // Az Kavanu's "to the end of the tractate"
+    [{ chapter: 1, mishnah: 9 }, false],
+  ]) assert.equal(router.finishesChapter(to, 2, 8), expected, JSON.stringify(to));
+});

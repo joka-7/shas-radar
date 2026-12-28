@@ -51,6 +51,12 @@
     }
   }
 
+  // Whether a day's mishnayot, the last of them `to` ({chapter, mishnah}), finish `chapter`, whose last
+  // mishnah is `lastMishnah`. Learned marks are kept by chapter, so a day that stops earlier earns none.
+  function finishesChapter(to, chapter, lastMishnah) {
+    return to.chapter > chapter || (to.chapter === chapter && to.mishnah >= lastMishnah);
+  }
+
   function isDafyomiPath(pathname) {
     return pathname === "/dafyomi" || pathname === "/dafyomi/";
   }
@@ -73,6 +79,7 @@
   var api = {
     readerPath: readerPath,
     parseReaderPath: parseReaderPath,
+    finishesChapter: finishesChapter,
     isDafyomiPath: isDafyomiPath,
     legacyHashToUrl: legacyHashToUrl,
   };
