@@ -1554,16 +1554,16 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .abtn:disabled { opacity: .4; cursor: default; }
 .abtn:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 .abtn[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent); background: var(--accent-soft); }
-/* The more times a page was learned, the stronger its button; from the fifth time on it stays the same. */
-.abtn[aria-pressed="true"][data-times="2"] { background: #c3cee8; color: #1b2947; }
-.abtn[aria-pressed="true"][data-times="3"] { background: #93a6d3; color: #1b2947; }
-.abtn[aria-pressed="true"][data-times="4"] { background: #4f69a6; color: #ffffff; }
-.abtn[aria-pressed="true"][data-times="5"] { background: #24365f; color: #ffffff; }
+/* The more times a page was learned, the stronger its button and the number beside it; from the fifth time on it stays the same. */
+.abtn[aria-pressed="true"][data-times="2"], .done-count[data-times="2"] { background: #c3cee8; color: #1b2947; }
+.abtn[aria-pressed="true"][data-times="3"], .done-count[data-times="3"] { background: #93a6d3; color: #1b2947; }
+.abtn[aria-pressed="true"][data-times="4"], .done-count[data-times="4"] { background: #4f69a6; color: #ffffff; }
+.abtn[aria-pressed="true"][data-times="5"], .done-count[data-times="5"] { background: #24365f; color: #ffffff; }
 @media (prefers-color-scheme: dark) {
-  .abtn[aria-pressed="true"][data-times="2"] { background: #34446e; color: #ffffff; }
-  .abtn[aria-pressed="true"][data-times="3"] { background: #465c94; color: #ffffff; }
-  .abtn[aria-pressed="true"][data-times="4"] { background: #6c87c4; color: #10131a; }
-  .abtn[aria-pressed="true"][data-times="5"] { background: #a3b9ee; color: #10131a; }
+  .abtn[aria-pressed="true"][data-times="2"], .done-count[data-times="2"] { background: #34446e; color: #ffffff; }
+  .abtn[aria-pressed="true"][data-times="3"], .done-count[data-times="3"] { background: #465c94; color: #ffffff; }
+  .abtn[aria-pressed="true"][data-times="4"], .done-count[data-times="4"] { background: #6c87c4; color: #10131a; }
+  .abtn[aria-pressed="true"][data-times="5"], .done-count[data-times="5"] { background: #a3b9ee; color: #10131a; }
 }
 .abtn-kavanu { color: var(--accent-text); border-color: var(--accent); }
 
@@ -1923,6 +1923,7 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 
 .done-times { display: inline-flex; align-items: center; gap: .35rem; }
 .done-times[hidden] { display: none; }
+.done-count { display: inline-block; min-width: 1.7em; padding: 0 .25em; border-radius: 999px; font-weight: 700; line-height: 1.7; text-align: center; }
 .done-times .abtn { min-width: 2.4rem; justify-content: center; font-size: 1.15rem; line-height: 1; }
 #reader-times-label { font-size: .9rem; white-space: nowrap; }
 
