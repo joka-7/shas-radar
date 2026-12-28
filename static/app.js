@@ -3966,7 +3966,7 @@
     var nodes = [];
     var walker = document.createTreeWalker(readerPageEl, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
-        return node.parentElement.closest(".reader-position") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        return node.parentElement.closest(".reader-position, summary, button, .credit-fold, .study-links, [hidden]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
       },
     });
     while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -4015,6 +4015,11 @@
     readerFindStatus.hidden = !text;
   }
 
+  // A match can be inside a commentary that is folded: open it, or there is nothing to see.
+  function revealHit(mark) {
+    for (var fold = mark.closest("details:not([open])"); fold; fold = fold.parentElement.closest("details:not([open])")) fold.open = true;
+  }
+
   function stepToHit(step) {
     var hits = findState.hits;
     if (!hits.length) return;
@@ -4022,6 +4027,7 @@
     findState.index = (findState.index + step + hits.length) % hits.length;
     var mark = hits[findState.index];
     mark.classList.add("current");
+    revealHit(mark);
     mark.scrollIntoView({ block: "center" });
     showFindControls();
   }
@@ -4034,24 +4040,49 @@
       return;
     }
     var hits = markMatches(query);
+    findObserver.takeRecords();
     findState = { query: query, hits: hits, index: -1, anchor: readerData };
     showFindStatus(hits.length ? "" : t(locale, "reader.find.none"));
     stepToHit(1);
     showFindControls();
   }
 
-  // A page turned or redrawn: the marks went with the old text, so the same words are marked again
-  // on the new one (the first match is not scrolled to: the page opens at its top, and the arrows
-  // step to the matches).
-  new MutationObserver(function () {
-    if (findState.anchor === readerData) return;
+  // Marks the words again on a text that changed, staying on the match the reader is at if it is still there.
+  function refreshFind() {
     var query = findState.query;
-    var hits = query ? markMatches(query) : [];
-    findState = { query: query, hits: hits, index: -1, anchor: query ? readerData : null };
+    var current = findState.anchor === readerData ? findState.hits[findState.index] : null;
+    var holder = current && current.isConnected ? current.parentElement : null;
+    var place = holder ? findState.hits.filter(function (hit) { return hit.parentElement === holder; }).indexOf(current) : -1;
+    var hits = markMatches(query);
+    var kept = holder ? hits.filter(function (hit) { return hit.parentElement === holder; })[place] : null;
+    if (kept) kept.classList.add("current");
+    findState = { query: query, hits: hits, index: kept ? hits.indexOf(kept) : -1, anchor: readerData };
     showFindControls();
-    showFindStatus(query && !hits.length ? t(locale, "reader.find.none") : "");
-  }).observe(readerPageEl, { childList: true });
+    showFindStatus(hits.length ? "" : t(locale, "reader.find.none"));
+  }
 
+  // A page turned or redrawn, or a commentary that arrived after the search: the same words are marked
+  // on the new text (without scrolling: the page opens at its top, and the arrows step to the matches).
+  var findObserver = new MutationObserver(function (changes) {
+    if (!findState.query) return;
+    var needle = foldMarks(findState.query).folded.trim();
+    var stale = findState.anchor !== readerData || findState.hits.some(function (hit) { return !hit.isConnected; }) ||
+      changes.some(function (change) {
+        return change.type === "attributes" || Array.prototype.some.call(change.addedNodes, function (node) {
+          return foldMarks(node.textContent).folded.indexOf(needle) !== -1;
+        });
+      });
+    if (!stale) return;
+    refreshFind();
+    findObserver.takeRecords(); // the marks themselves
+  });
+  findObserver.observe(readerPageEl, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+
+  readerSearchInput.addEventListener("input", function () {
+    if (readerSearchInput.value.trim()) return;
+    clearFindMarks();
+    showFindStatus("");
+  });
   readerFindPrev.addEventListener("click", function () { stepToHit(-1); });
   readerFindNext.addEventListener("click", function () { stepToHit(1); });
 
