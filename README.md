@@ -823,6 +823,9 @@ Uncaught errors in the browser are sent by `static/telemetry.js` to
 `client error`. The message is scrubbed first (`scrub`): e-mail addresses, page addresses,
 IP addresses, long numbers, long tokens and quoted text that is not a plain name are replaced.
 
+The same file reloads a page that broke as it opened, once. After a deploy a browser can hold the
+page of one version and a script of the other, and then the app does not start (`shouldReload`).
+
 ## Android app
 
 `mobile/` packages `static/` as an Android app with Capacitor. The page's files are in the app;
@@ -831,16 +834,15 @@ origin `https://localhost` -- if `ALLOWED_ORIGINS` is set in Render, add it ther
 `mobile/src/native.js` replaces what a WebView lacks: Google sign-in for Drive sync, and the daily
 reminder, scheduled with Android so it fires with the app closed (it may be a few minutes late).
 
-The "Android" workflow builds a debug APK on every change to `mobile/` or `static/` (download the
+The "Android" workflow runs only by hand, from the Actions tab, and builds a debug APK (download the
 `shas-radar-debug-apk` artifact). Drive sync needs the signed APK
 (`shas-radar-signed-apk`, made on `main` once the `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_B64_2` and
 `ANDROID_KEY_PASSWORD` secrets are set) and an Android OAuth client for `io.github.joka7.shasradar` with
 the key's SHA-1. The `.ics` reminder file opens Android's share sheet. Downloading results does not work inside the
 app yet.
 
-The signed APK is also published as a release, so the newest is always at
-<https://github.com/joka-7/shas-radar/releases/latest/download/shas-radar.apk>; the app's settings
-have a button that checks for a newer one. Android's cloud backup of the app is off.
+Nothing is published: visitors add the site to the home screen and are not asked to download an APK. The releases
+made before that are still on GitHub, and an app installed from them no longer finds a newer one. Android's cloud backup of the app is off.
 
 The app searches the Bavli, Mishnah, Yerushalmi and Tosefta on the phone, with no network: it carries their datasets and
 `static/device-search.mjs`, a port of `app/search.py` that `tests/test_device_search.py` compares with the server.
