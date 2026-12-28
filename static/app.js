@@ -5195,12 +5195,23 @@
     return number >= pageNumber(info.pageRange.first) && number <= pageNumber(info.pageRange.last);
   }
 
+  var readerHit = null; // the passage a search result is in, for the page about to open
+
+  // The passage's row, marked; null where the page is not shown passage by passage (the print, the scan).
+  function markReaderHit(index, data) {
+    var rows = readerPageEl.querySelectorAll(".reader-segment");
+    if (index == null || !data.segments || rows.length !== data.segments.length || !rows[index]) return null;
+    rows[index].classList.add("reader-hit");
+    return rows[index];
+  }
+
   function readerLink(result) {
     var position = { tractate: result.tractate.he, daf: result.daf, amud: result.amud };
     var link = el("a", "copy", t(locale, "reader.openInReader"));
     link.href = readerPath(position);
     link.addEventListener("click", function (event) {
       event.preventDefault();
+      readerHit = result.segment;
       openReader(position, true);
     });
     return link;
@@ -6305,6 +6316,8 @@
 
   function showReaderPage(position, pushHash, stayPut) {
     var request = ++readerRequest;
+    var hit = readerHit;
+    readerHit = null;
     var keepCopy = deviceCopyKey === positionKey(position);
     deviceCopyKey = null;
     readerShowingSaved = false;
@@ -6353,7 +6366,9 @@
         rememberRecent(data);
         syncSaveButton();
         if (pendingFind) applyPendingFind();
-        if (!stayPut) readerEl.scrollIntoView({ block: "start" });
+        var row = markReaderHit(hit, data);
+        if (row) row.scrollIntoView({ block: "center" });
+        else if (!stayPut) readerEl.scrollIntoView({ block: "start" });
       })
       .catch(function (error) {
         if (request !== readerRequest || keepCopy) return; // the device copy stays if the server cannot answer

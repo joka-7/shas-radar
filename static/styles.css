@@ -1582,8 +1582,8 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .settings-app-name { display: block; font-weight: 700; }
 .settings-app-desc { display: block; font-size: .85rem; color: var(--text-soft); }
 
-/* A Mishna Yomi day: its mishnayot are marked, the rest of the chapter hidden until asked for. */
-.reader-range-target.reader-segment { background: var(--accent-soft); border-radius: var(--radius-sm); }
+/* The passage a search result opened on. A Mishna Yomi day: its mishnayot are marked, the rest of the chapter hidden until asked for. */
+.reader-range-target.reader-segment, .reader-hit { background: var(--accent-soft); border-radius: var(--radius-sm); }
 .hide-numbers .reader-position, .hide-numbers .reader-progress, .hide-numbers #reader-info { display: none; }
 .settings-check { display: flex; gap: .6rem; align-items: center; cursor: pointer; }
 .settings-check input { width: 1.2rem; height: 1.2rem; flex: none; }
