@@ -2509,6 +2509,22 @@
       localStorage.removeItem(SEARCH_LANG_KEY);
     } catch (err) { /* nothing to forget */ }
   }
+  function setSearchLang(lang) {
+    try { localStorage.setItem(SEARCH_LANG_KEY, lang); } catch (err) { /* not remembered */ }
+    syncSearchLang();
+  }
+
+  // Words in Hebrew letters are searched in the Hebrew, and words in Latin letters in the English,
+  // whichever was chosen: the other search can only refuse them.
+  function matchSearchLang(query) {
+    if (!searchLangAvailable()) return;
+    var hebrew = /[\u05d0-\u05ea]/.test(query);
+    var latin = /[a-z]/i.test(query);
+    if (hebrew === latin) return; // both, or neither: the visitor's choice stands
+    var lang = hebrew ? "he" : "en";
+    if (searchLang() !== lang) setSearchLang(lang);
+  }
+
 
   function syncSearchLang() {
     searchLangField.hidden = !searchLangAvailable();
@@ -2524,9 +2540,7 @@
         button.classList.toggle("active", lang === option[0]);
         button.setAttribute("aria-pressed", lang === option[0] ? "true" : "false");
         button.addEventListener("click", function () {
-          if (searchLang() === option[0]) return;
-          try { localStorage.setItem(SEARCH_LANG_KEY, option[0]); } catch (err) { /* not remembered */ }
-          syncSearchLang();
+          if (searchLang() !== option[0]) setSearchLang(option[0]);
         });
         group.appendChild(button);
       });
@@ -2581,15 +2595,6 @@
     return text.slice(start, end);
   }
 
-  function searchTappedWord(word) {
-    // A Hebrew word is searched in the Hebrew, even when the search was in the English.
-    if (searchLangAvailable() && searchLang() !== "he") {
-      try { localStorage.setItem(SEARCH_LANG_KEY, "he"); } catch (err) { /* not remembered */ }
-      syncSearchLang();
-    }
-    runSearch(word);
-  }
-
   results.addEventListener("click", function (event) {
     var text = event.target.closest(".kwic:not([lang='en']), .paragraph-text");
     if (!text) return;
@@ -2600,7 +2605,7 @@
     var at = textOffsetIn(text, caret.node, caret.offset);
     if (at < 0) return;
     var word = wordAt(text.textContent, at).replace(CANTILLATION, "");
-    if (word) searchTappedWord(word);
+    if (word) runSearch(word);
   });
 
   function runSearch(query, pushHash) {
@@ -2609,6 +2614,7 @@
       input.focus();
       return;
     }
+    matchSearchLang(query);
 
     input.value = query;
     autosizeInput();
