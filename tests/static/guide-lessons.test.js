@@ -8,14 +8,28 @@ const test = require("node:test");
 const source = (name) => readFileSync(join(__dirname, "../../static", name), "utf8");
 
 // The lessons are shared by three apps whose words are not, so a key may exist in one and not in another.
-test("every label the lessons ask for exists in the three languages", () => {
+test("every label the guide asks for exists in the three languages, and none is left over", () => {
   const lessons = source("guide-lessons.js");
   const words = source("i18n.js");
-  const asked = [...lessons.matchAll(/"((?:guide|reader|bookmark|offline)\.[\w.]+)"/g)].map((match) => match[1]);
+  const keysIn = (code) => [...code.matchAll(/"((?:guide|reader|bookmark|offline)\.[\w.]+)"/g)].map((match) => match[1]);
+  const elsewhere = ["guide.js", "app.js", "index.html"].flatMap((name) => keysIn(source(name)));
   const listed = [...lessons.matchAll(/\{ id: "(\w+)"/g)].map((match) => `guide.${match[1]}`);
+  const used = new Set([...keysIn(lessons), ...listed, ...elsewhere.filter((key) => key.startsWith("guide."))]);
 
-  const missing = [...new Set([...asked, ...listed])].filter((key) => words.split(`"${key}":`).length !== 4);
+  const missing = [...used].filter((key) => words.split(`"${key}":`).length !== 4);
+  const leftOver = [...words.matchAll(/"(guide\.[\w.]+)":/g)].map((match) => match[1]).filter((key) => !used.has(key));
 
   assert.ok(listed.length > 5);
   assert.deepEqual(missing, []);
+  assert.deepEqual([...new Set(leftOver)], []);
+});
+
+// The guide used to press the page's buttons, and left the visitor on another page.
+test("the guide presses nothing on the page and stores only that it was offered and read", () => {
+  const code = source("guide.js") + source("guide-lessons.js");
+
+  const stored = [...code.matchAll(/setItem\(([\w.]+)/g)].map((match) => match[1]);
+
+  assert.deepEqual([...new Set(stored)].sort(), ["options.keys.seen", "options.keys.tried"]);
+  assert.doesNotMatch(code, /\.click\(|dispatchEvent|removeItem/);
 });
