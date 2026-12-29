@@ -296,8 +296,8 @@
   // Nothing is saved without the visitor's tap. The settings list each book's tractates, to save one
   // with its pages and Rashi and Tosafot (or every commentary and the English, by a checkbox); the
   // reader can save the tractate it shows; the first visit points once to the settings. A saved
-  // tractate is the API's own answers, kept by static/offline-store.js, and answered from there when
-  // the API can't be reached (no network, or no server after the wake budget).
+  // tractate is the API's own answers, kept by static/offline-store.js, and opened from there before
+  // the API is asked.
   var offlineStore = window.OfflineStore
     ? window.OfflineStore.create("shas-radar-offline-v1", function (path) { return networkFetch(path, {}); })
     : null;
@@ -323,27 +323,25 @@
       .catch(function () { return null; });
   }
 
+  // What is saved on this device comes before the server (static/saved-first.js).
+  var savedFirst = window.SavedFirst
+    ? window.SavedFirst.create({
+      store: offlineStore,
+      network: networkFetch,
+      device: searchSaved,
+      apiBase: window.API_BASE,
+      gatewayStatuses: GATEWAY_STATUSES,
+    })
+    : networkFetch;
+
   function apiFetch(path, options) {
-    options = options || {};
-    var saved = function () {
-      if (!offlineStore || (options.method || "GET").toUpperCase() !== "GET") return Promise.resolve(null);
-      return offlineStore.answer(path).then(function (hit) { return hit || searchSaved(path, options); });
-    };
     // The Android app answers from the books it carries; null means this is for the server.
-    var held = window.DEVICE_ANSWER ? window.DEVICE_ANSWER(path, options) : null;
-    return (held || networkFetch(path, options)).then(function (response) {
-      if (GATEWAY_STATUSES.indexOf(response.status) === -1) return response;
-      return saved().then(function (local) { return local || response; });
-    }, function (error) {
-      if (error && error.name === "AbortError") throw error;
-      return saved().then(function (local) {
-        if (local) return local;
-        throw error;
-      });
-    });
+    var held = window.DEVICE_ANSWER ? window.DEVICE_ANSWER(path, options || {}) : null;
+    return held || savedFirst(path, options);
   }
 
-  function networkFetch(path, options) {
+  // `onTrouble`, if given, is called each time a try fails and another is coming.
+  function networkFetch(path, options, onTrouble) {
     options = options || {};
     // With no connection at all there is no server to wake: fail now rather than retry.
     if (navigator.onLine === false && (window.PAGE_ORIGIN || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
@@ -395,6 +393,7 @@
         throw error;
       }
       if (options.signal && options.signal.aborted) throw new Error("aborted");
+      if (onTrouble) onTrouble();
       return new Promise(function (resolve) { setTimeout(resolve, waitMs); })
         .then(function () { return attempt(n + 1); });
     }
@@ -2509,6 +2508,7 @@
       localStorage.removeItem(SEARCH_LANG_KEY);
     } catch (err) { /* nothing to forget */ }
   }
+
   function setSearchLang(lang) {
     try { localStorage.setItem(SEARCH_LANG_KEY, lang); } catch (err) { /* not remembered */ }
     syncSearchLang();
@@ -2524,7 +2524,6 @@
     var lang = hebrew ? "he" : "en";
     if (searchLang() !== lang) setSearchLang(lang);
   }
-
 
   function syncSearchLang() {
     searchLangField.hidden = !searchLangAvailable();
@@ -2614,8 +2613,8 @@
       input.focus();
       return;
     }
-    matchSearchLang(query);
 
+    matchSearchLang(query);
     input.value = query;
     autosizeInput();
     showView("search");
@@ -6336,6 +6335,13 @@
   // The page drawn from the device at start (openLastRead), kept on screen until its live version arrives.
   var deviceCopyKey = null;
 
+  function readerApiPath(position) {
+    var place = isMishnahPosition(position)
+      ? { book: chapterBookOf(position.tractate), tractate: position.tractate, chapter: String(position.chapter) }
+      : { book: READER_BOOK, tractate: position.tractate, daf: String(position.daf), amud: position.amud };
+    return (isMishnahPosition(position) ? "/api/mishnah?" : "/api/daf?") + new URLSearchParams(place);
+  }
+
   function showReaderPage(position, pushHash, stayPut) {
     var request = ++readerRequest;
     var hit = readerHit;
@@ -6358,16 +6364,7 @@
     if (!keepCopy) showReaderSkeleton();
     var disarm = armWaking();
 
-    var mishnah = isMishnahPosition(position);
-    var params = mishnah
-      ? new URLSearchParams({ book: chapterBookOf(position.tractate), tractate: position.tractate, chapter: String(position.chapter) })
-      : new URLSearchParams({
-        book: READER_BOOK,
-        tractate: position.tractate,
-        daf: String(position.daf),
-        amud: position.amud,
-      });
-    apiFetch((mishnah ? "/api/mishnah?" : "/api/daf?") + params.toString())
+    apiFetch(readerApiPath(position))
       .then(function (response) {
         return response.json().then(function (body) {
           if (!response.ok) {
@@ -6385,6 +6382,7 @@
         readerData = data;
         saveReaderPosition(position);
         renderReaderPage(data);
+        if (readerEl.classList.contains("reader-loading")) fillReaderPickers();
         rememberRecent(data);
         syncSaveButton();
         if (pendingFind) applyPendingFind();
@@ -6463,8 +6461,16 @@
     }, function () { return CHAPTER_BOOKS; });
   }
 
+  var readerListsRequest = null;
   function ensureReaderTractates() {
-    if (readerTractates) return Promise.resolve();
+    if (!readerListsRequest) {
+      readerListsRequest = fetchReaderTractates();
+      readerListsRequest.catch(function () { readerListsRequest = null; }); // tried again next time
+    }
+    return readerListsRequest;
+  }
+
+  function fetchReaderTractates() {
     var disarm = armWaking();
     // The chapter books are optional: a server without one just has no group for it.
     var chapterLists = servedChapterBooks().then(function (books) {
@@ -6477,6 +6483,7 @@
     return fetchTractates(READER_BOOK)
       .then(function (data) {
         readerTractates = data;
+        fillReaderPickers();
         return chapterLists;
       })
       .then(function (lists) {
@@ -6489,12 +6496,44 @@
       });
   }
 
+  // The pickers of the page on screen, once the list of its own book is here.
+  function fillReaderPickers() {
+    if (!readerData || !readerTractates) return;
+    if (isMishnahPosition(readerPosition) && !readerMishnahInfo(readerPosition.tractate)) return;
+    populateReaderTractates();
+  }
+
   // `position` is where to open; without one, where the visitor left off, or
   // the first page of the first tractate.
   function openReader(position, pushHash, replaceCopy, stayPut) {
     showView("read");
     syncReaderTools();
     if (!readerTractates) showReaderLoading();
+    var wanted = position || readerPosition || loadReaderPosition();
+    var saved = wanted && offlineStore && (replaceCopy || !readerShowingSaved)
+      ? offlineStore.answer(readerApiPath(wanted))
+      : Promise.resolve(null);
+    saved.then(function (hit) {
+      if (!hit) {
+        openReaderFromLists(position, pushHash, replaceCopy, stayPut);
+        return;
+      }
+      // A page saved on this device does not wait for the lists of tractates: they only fill the pickers.
+      readerPosition = wanted;
+      readerShowingSaved = false;
+      syncReaderCommentaries();
+      showReaderPage(wanted, pushHash, stayPut);
+      ensureReaderTractates().then(fillReaderPickers, clearReaderPickers);
+    });
+  }
+
+  // Nothing to pick from: drop the "Loading…" labels.
+  function clearReaderPickers() {
+    readerEl.classList.remove("reader-loading");
+    [readerTractateSelect, readerDafSelect].forEach(function (select) { select.textContent = ""; });
+  }
+
+  function openReaderFromLists(position, pushHash, replaceCopy, stayPut) {
     ensureReaderTractates()
       .then(function () {
         var first = readerTractates.tractates[0];
@@ -6513,11 +6552,9 @@
         showReaderPage(start, pushHash, stayPut);
       })
       .catch(function (error) {
-        // Nothing to pick from: drop the "Loading…" labels. Opening the tab again retries.
-        // Without the server the saved pages are still there to open.
+        // Opening the tab again retries. Without the server the saved pages are still there to open.
         syncReaderTools();
-        readerEl.classList.remove("reader-loading");
-        [readerTractateSelect, readerDafSelect].forEach(function (select) { select.textContent = ""; });
+        clearReaderPickers();
         if (readerShowingSaved) { // the device copy stays if the server cannot answer
           syncReaderNav(readerData);
           return;

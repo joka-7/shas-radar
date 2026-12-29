@@ -263,8 +263,10 @@ shows, and a bar points to the settings once, on a later day than the first visi
 saved without a tap. `static/offline-store.js` (shared with helech-va-ruach and ot-va-ot) does the
 saving: six requests a second, a 404 skipped, a 429 or gateway error retried; the answers go into
 the `shas-radar-offline-v1` cache under the request with its query sorted, which the service worker
-never clears, and the browser is asked to keep it. When the API can't be reached, `apiFetch`
-answers from there. Each row shows its size once saved, with a delete; the section shows what the
+never clears, and the browser is asked to keep it. A saved answer opens at once and the server is asked for it
+again behind it, to refresh the copy for the next time; what is on screen stays. A search in a saved
+book is answered by the device when the server fails or takes over four seconds
+(`static/saved-first.js`, shared by the three apps). Each row shows its size once saved, with a delete; the section shows what the
 site uses on the device and a delete-all.
 
 **Shipped with the page.** Both calendars' months for 2021 to 2031 are files served with the page,
