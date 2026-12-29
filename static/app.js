@@ -3987,7 +3987,7 @@
     var nodes = [];
     var walker = document.createTreeWalker(readerPageEl, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
-        return node.parentElement.closest(".reader-position, summary, button, .credit-fold, .study-links, [hidden]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        return node.parentElement.closest(".reader-position, .mishnah-title, summary, button, .credit-fold, .study-links, [hidden]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
       },
     });
     while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -5708,6 +5708,59 @@
   });
   syncShowNumbers();
 
+  // A short title above each mishnah, off until the visitor asks for it in the settings.
+  // static/mishnah-titles.json maps a tractate's English name to its chapters, and each chapter to the
+  // title of every mishnah by its number. A tractate with no titles is shown without.
+  var MISHNAH_TITLES_KEY = "shas-radar:mishnah-titles";
+  var mishnahTitles = null; // the file, once it is needed and has loaded
+  var mishnahTitlesBox = document.getElementById("show-mishnah-titles");
+
+  function showMishnahTitles() {
+    try {
+      return localStorage.getItem(MISHNAH_TITLES_KEY) === "1";
+    } catch (err) {
+      return false; // storage blocked: the default stands
+    }
+  }
+
+  function loadMishnahTitles() {
+    fetch("/mishnah-titles.json").then(function (response) {
+      if (!response.ok) throw new Error("mishnah titles " + response.status);
+      return response.json();
+    }).then(function (tractates) {
+      mishnahTitles = tractates;
+      drawMishnahTitles();
+    }).catch(function () { /* the chapter is read without titles; tried again on the next chapter */ });
+  }
+
+  // Put the titles over the open chapter, or take them away.
+  function drawMishnahTitles() {
+    readerPageEl.querySelectorAll(".mishnah-title").forEach(function (title) { title.remove(); });
+    if (!isMishnahData(readerData) || !showMishnahTitles()) return;
+    if (!mishnahTitles) {
+      loadMishnahTitles();
+      return;
+    }
+    var titles = (mishnahTitles[readerData.tractate.en] || {})[readerData.chapter] || {};
+    readerPageEl.querySelectorAll(".reader-segment[data-mishnah]").forEach(function (row) {
+      if (!titles[row.dataset.mishnah]) return;
+      var title = hebrewSpan("h3", "mishnah-title", titles[row.dataset.mishnah]);
+      // Hidden with its mishnah where only a day's mishnayot are shown (markMishnahRange).
+      title.classList.toggle("reader-range-outside", row.classList.contains("reader-range-outside"));
+      row.before(title);
+    });
+  }
+
+  mishnahTitlesBox.checked = showMishnahTitles();
+  mishnahTitlesBox.addEventListener("change", function () {
+    try {
+      localStorage.setItem(MISHNAH_TITLES_KEY, mishnahTitlesBox.checked ? "1" : "0");
+    } catch (err) { /* not remembered */ }
+    drawMishnahTitles();
+    // Fetched as it is turned on, so the titles are kept for later with no connection.
+    if (mishnahTitlesBox.checked && !mishnahTitles && !isMishnahData(readerData)) loadMishnahTitles();
+  });
+
   var TEXT_LANG_KEY = "shas-radar:text-lang";
 
   function textLang() {
@@ -6296,6 +6349,7 @@
     text.appendChild(credits);
     readerPageEl.appendChild(text);
     markMishnahRange(data, text);
+    drawMishnahTitles();
     syncLearnedMishnayot();
     showMishnahCommentaries(data, notes, credits);
     appendCreditAndSefaria(data);

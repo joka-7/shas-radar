@@ -333,6 +333,10 @@ An ⓘ button in the reader (`#reader-info`, `renderReaderInfo` in `static/app.j
 
 The reader reads four books: the Bavli by daf, and the Mishnah, the Tosefta and the Jerusalem Talmud by chapter (`GET /api/mishnah?book=`, `chapter_text` in `app/reader.py`). A book picker (`#reader-book`) above the tractate list chooses the book, so the list holds one book's tractates and not all of them; it shows the books the server has (`ENABLED_BOOKS`). A chapter book's tractate names begin with the book's name (`CHAPTER_BOOKS` in `static/app.js`), which is how a position knows its book. In the Yerushalmi a section is a halakhah, whose segments are read together, one to a line. A Yerushalmi Yomi day in the calendar opens at its halakhah in the reader.
 
+### Titles in the Mishnah
+
+With "הצג כותרות" on in the settings (`shas-radar:mishnah-titles`, off by default) the reader puts a short Hebrew title above each mishnah (`drawMishnahTitles` in `static/app.js`, `.mishnah-title`). The titles were written for the app from the mishnah's text and the commentaries in the app, and are kept in `static/mishnah-titles.json`: a tractate's English name, then a chapter, then a mishnah's number and its title. A title names the subject and takes no side where there is a dispute. Every mishnah of the six orders has one (`tests/test_mishnah_titles.py`). The page fetches the file (about 85 KB) only while the setting is on. The service worker keeps the copy it fetched, so from then on the titles show with no connection too. They are not part of a copy, a share or a search in the chapter.
+
 ### Saving, recent pages, saved searches and download
 
 The Read tab's card has three icon buttons in its header, beside the page's title
