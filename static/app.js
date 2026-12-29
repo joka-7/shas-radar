@@ -1080,7 +1080,8 @@
   function loadBrowserAi() {
     browserAiModule = browserAiModule || import("/vendor/model-picker/browser-ai.js").catch(function (err) {
       browserAiModule = null; // a failed load (offline) is retried next time
-      throw err;
+      if (!(err instanceof TypeError)) throw err;
+      throw codedError(navigator.onLine === false ? "offline" : "unreachable"); // not the browser's own English
     });
     return browserAiModule;
   }
@@ -1088,6 +1089,8 @@
   /* `t` answers its own key for a missing string, so an unknown code
    * falls back to the generic message instead of showing that key. */
   function analysisErrorMessage(err, fallbackKey) {
+    if (err && err.code === "offline") return t(locale, "error.offline");
+    if (err && err.code === "unreachable") return t(locale, "error.unreachable");
     var key = "connections.error.code." + (err && err.code);
     var message = err && err.code ? t(locale, key) : key;
     return message === key ? t(locale, fallbackKey) : message;
@@ -2056,6 +2059,13 @@
     });
   }
 
+  // What the reader shows in place of a page that did not load: the server's own reason, no connection,
+  // or a plain "could not load".
+  function readerErrorNotice(error) {
+    if (!error.userMessage && error.code) return errorNotice(error);
+    return notice(t(locale, "error.title"), error.userMessage || t(locale, "reader.error"), "error");
+  }
+
   function renderSkeleton() {
     results.innerHTML = "";
     for (var i = 0; i < 3; i++) {
@@ -2964,6 +2974,12 @@
 
   function savedAll() {
     return savedRequest("readonly", function (store) { return store.getAll(); });
+  }
+
+  // The page kept on this device under an id, or null: a saved one, or one read lately.
+  function keptCopy(id) {
+    return savedRequest("readonly", function (store) { return store.get(id); })
+      .then(function (item) { return item || null; }, function () { return null; });
   }
 
   // A link taken from a saved copy, which can come from Drive: only https addresses are followed.
@@ -3966,7 +3982,7 @@
     var nodes = [];
     var walker = document.createTreeWalker(readerPageEl, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
-        return node.parentElement.closest(".reader-position") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        return node.parentElement.closest(".reader-position, summary, button, .credit-fold, .study-links, [hidden]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
       },
     });
     while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -4015,6 +4031,11 @@
     readerFindStatus.hidden = !text;
   }
 
+  // A match can be inside a commentary that is folded: open it, or there is nothing to see.
+  function revealHit(mark) {
+    for (var fold = mark.closest("details:not([open])"); fold; fold = fold.parentElement.closest("details:not([open])")) fold.open = true;
+  }
+
   function stepToHit(step) {
     var hits = findState.hits;
     if (!hits.length) return;
@@ -4022,6 +4043,7 @@
     findState.index = (findState.index + step + hits.length) % hits.length;
     var mark = hits[findState.index];
     mark.classList.add("current");
+    revealHit(mark);
     mark.scrollIntoView({ block: "center" });
     showFindControls();
   }
@@ -4034,24 +4056,49 @@
       return;
     }
     var hits = markMatches(query);
+    findObserver.takeRecords();
     findState = { query: query, hits: hits, index: -1, anchor: readerData };
     showFindStatus(hits.length ? "" : t(locale, "reader.find.none"));
     stepToHit(1);
     showFindControls();
   }
 
-  // A page turned or redrawn: the marks went with the old text, so the same words are marked again
-  // on the new one (the first match is not scrolled to: the page opens at its top, and the arrows
-  // step to the matches).
-  new MutationObserver(function () {
-    if (findState.anchor === readerData) return;
+  // Marks the words again on a text that changed, staying on the match the reader is at if it is still there.
+  function refreshFind() {
     var query = findState.query;
-    var hits = query ? markMatches(query) : [];
-    findState = { query: query, hits: hits, index: -1, anchor: query ? readerData : null };
+    var current = findState.anchor === readerData ? findState.hits[findState.index] : null;
+    var holder = current && current.isConnected ? current.parentElement : null;
+    var place = holder ? findState.hits.filter(function (hit) { return hit.parentElement === holder; }).indexOf(current) : -1;
+    var hits = markMatches(query);
+    var kept = holder ? hits.filter(function (hit) { return hit.parentElement === holder; })[place] : null;
+    if (kept) kept.classList.add("current");
+    findState = { query: query, hits: hits, index: kept ? hits.indexOf(kept) : -1, anchor: readerData };
     showFindControls();
-    showFindStatus(query && !hits.length ? t(locale, "reader.find.none") : "");
-  }).observe(readerPageEl, { childList: true });
+    showFindStatus(hits.length ? "" : t(locale, "reader.find.none"));
+  }
 
+  // A page turned or redrawn, or a commentary that arrived after the search: the same words are marked
+  // on the new text (without scrolling: the page opens at its top, and the arrows step to the matches).
+  var findObserver = new MutationObserver(function (changes) {
+    if (!findState.query) return;
+    var needle = foldMarks(findState.query).folded.trim();
+    var stale = findState.anchor !== readerData || findState.hits.some(function (hit) { return !hit.isConnected; }) ||
+      changes.some(function (change) {
+        return change.type === "attributes" || Array.prototype.some.call(change.addedNodes, function (node) {
+          return foldMarks(node.textContent).folded.indexOf(needle) !== -1;
+        });
+      });
+    if (!stale) return;
+    refreshFind();
+    findObserver.takeRecords(); // the marks themselves
+  });
+  findObserver.observe(readerPageEl, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+
+  readerSearchInput.addEventListener("input", function () {
+    if (readerSearchInput.value.trim()) return;
+    clearFindMarks();
+    showFindStatus("");
+  });
   readerFindPrev.addEventListener("click", function () { stepToHit(-1); });
   readerFindNext.addEventListener("click", function () { stepToHit(1); });
 
@@ -5164,12 +5211,23 @@
     return number >= pageNumber(info.pageRange.first) && number <= pageNumber(info.pageRange.last);
   }
 
+  var readerHit = null; // the passage a search result is in, for the page about to open
+
+  // The passage's row, marked; null where the page is not shown passage by passage (the print, the scan).
+  function markReaderHit(index, data) {
+    var rows = readerPageEl.querySelectorAll(".reader-segment");
+    if (index == null || !data.segments || rows.length !== data.segments.length || !rows[index]) return null;
+    rows[index].classList.add("reader-hit");
+    return rows[index];
+  }
+
   function readerLink(result) {
     var position = { tractate: result.tractate.he, daf: result.daf, amud: result.amud };
     var link = el("a", "copy", t(locale, "reader.openInReader"));
     link.href = readerPath(position);
     link.addEventListener("click", function (event) {
       event.preventDefault();
+      readerHit = result.segment;
       openReader(position, true);
     });
     return link;
@@ -6274,6 +6332,8 @@
 
   function showReaderPage(position, pushHash, stayPut) {
     var request = ++readerRequest;
+    var hit = readerHit;
+    readerHit = null;
     var keepCopy = deviceCopyKey === positionKey(position);
     deviceCopyKey = null;
     readerShowingSaved = false;
@@ -6322,12 +6382,21 @@
         rememberRecent(data);
         syncSaveButton();
         if (pendingFind) applyPendingFind();
-        if (!stayPut) readerEl.scrollIntoView({ block: "start" });
+        var row = markReaderHit(hit, data);
+        if (row) row.scrollIntoView({ block: "center" });
+        else if (!stayPut) readerEl.scrollIntoView({ block: "start" });
       })
       .catch(function (error) {
         if (request !== readerRequest || keepCopy) return; // the device copy stays if the server cannot answer
-        readerPageEl.textContent = "";
-        readerPageEl.appendChild(notice(t(locale, "error.title"), error.userMessage || t(locale, "reader.error"), "error"));
+        return keptCopy(positionKey(position)).then(function (kept) {
+          if (request !== readerRequest) return;
+          if (kept && !error.userMessage) {
+            openSaved(kept, true, stayPut);
+            return;
+          }
+          readerPageEl.textContent = "";
+          readerPageEl.appendChild(readerErrorNotice(error));
+        });
       })
       .then(function () {
         if (request === readerRequest) readerPageEl.setAttribute("aria-busy", "false");
@@ -6437,15 +6506,18 @@
         readerShowingSaved = false;
         showReaderPage(start, pushHash, stayPut);
       })
-      .catch(function () {
+      .catch(function (error) {
         // Nothing to pick from: drop the "Loading…" labels. Opening the tab again retries.
         // Without the server the saved pages are still there to open.
         syncReaderTools();
         readerEl.classList.remove("reader-loading");
         [readerTractateSelect, readerDafSelect].forEach(function (select) { select.textContent = ""; });
-        if (readerShowingSaved) return; // the device copy stays if the server cannot answer
+        if (readerShowingSaved) { // the device copy stays if the server cannot answer
+          syncReaderNav(readerData);
+          return;
+        }
         readerPageEl.textContent = "";
-        readerPageEl.appendChild(notice(t(locale, "error.title"), t(locale, "reader.error"), "error"));
+        readerPageEl.appendChild(readerErrorNotice(error));
       });
   }
 
@@ -7498,6 +7570,7 @@
       var cell = calendarBook === "mishnah" ? mishnahDayCell : CALENDARS[calendarBook].chapters ? perekDayCell : dafyomiDayCell;
       dafyomiGridEl.appendChild(cell(day, done, today));
     }
+    if (!dafyomiData.days.length) dafyomiGridEl.appendChild(el("p", "dafyomi-none", t(locale, "calendar.noneThisMonth")));
     renderCalendarDay();
   }
 
@@ -8207,7 +8280,9 @@
   window.addEventListener("popstate", function () {
     var position = readerPositionFromAddress();
     if (position) {
-      openReader(position, false);
+      // With no list of tractates (no connection) the page can still be one kept on the device.
+      if (readerTractates) openReader(position, false, true);
+      else openLastRead(position, false);
       return;
     }
     if (PageRouter.isDafyomiPath(location.pathname)) {
@@ -8387,6 +8462,7 @@
   var offlineSection = document.getElementById("offline-section");
   var offlineUsed = document.getElementById("offline-used");
   var offlineDeleteAll = document.getElementById("offline-delete-all");
+  var offlineDeleteStatus = document.getElementById("offline-delete-status");
   var offlineOffer = document.getElementById("offline-offer");
   var offlineProgress = document.getElementById("offline-progress");
   var offlineDialog = document.getElementById("offline-dialog");
@@ -8498,7 +8574,12 @@
     return offlineStore.remove(id).then(refreshOfflineSettings);
   }
 
+  // The browser goes on counting what was removed until the page is opened again, so from a removal on
+  // the size is not shown.
+  var offlineUsedStale = false;
+
   function renderOfflineUsed() {
+    if (offlineUsedStale) return;
     offlineStore.used().then(function (bytes) {
       if (bytes === null) return;
       offlineUsed.hidden = false;
@@ -8508,6 +8589,7 @@
 
   // Save what was ticked, one after another, with the progress shown under the button.
   function runOfflineSave(items, progress) {
+    offlineDeleteStatus.hidden = true;
     offlineSettingsChooser.busy(true);
     offlineDialogChooser.busy(true);
     progress.hidden = false;
@@ -8729,11 +8811,19 @@
     document.getElementById("offline-dialog-close").addEventListener("click", closeOfflineDialog);
     offlineDialog.addEventListener("close", function () { offlineDialogTractate = null; });
     window.addEventListener(LOCALE_CHANGED_EVENT, refreshOfflineSettings);
+    var showOfflineDeleted = function () {
+      offlineUsedStale = true;
+      offlineUsed.hidden = true;
+      offlineProgress.hidden = true;
+      offlineDeleteStatus.hidden = false;
+      offlineDeleteStatus.textContent = t(locale, "offline.deleted");
+      return refreshOfflineSettings();
+    };
     offlineDeleteAll.addEventListener("click", function () {
       Promise.all([
         offlineStore.removeAll(),
         canSaveSearch ? loadSavedSearch().then(function (search) { return search.removeAll(); }) : null,
-      ]).then(refreshOfflineSettings);
+      ]).then(showOfflineDeleted);
     });
     document.getElementById("offline-offer-open").addEventListener("click", function () {
       offlineOffer.hidden = true;
