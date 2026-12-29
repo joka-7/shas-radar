@@ -278,6 +278,7 @@ shas-radar/
 │   ├── install-offer.js
 │   ├── learned-mishnayot.js
 │   ├── manifest.json
+│   ├── mishnah-titles.json
 │   ├── offline-store.js
 │   ├── privacy.html
 │   ├── reader-menu.js
@@ -334,6 +335,7 @@ shas-radar/
 │   ├── test_manifest.py               # Tests for static/manifest.json: what the installed app is allowed to do.
 │   ├── test_memory_guard.py           # Tests for app/memory_guard.py: the RSS watchdog that evicts before a load.
 │   ├── test_mishnah_commentary.py     # Tests for app/mishnah_commentary.py and /api/mishnah-commentary, on the real archives.
+│   ├── test_mishnah_titles.py         # Tests for static/mishnah-titles.json: the titles above the mishnayot of a chapter.
 │   ├── test_mishnayomi.py             # Tests for app/mishnayomi.py and /api/mishnayomi: the Mishna Yomi calendar.
 │   ├── test_offline_sizes.py          # The sizes the settings show before anything is saved (scripts/build_offline_sizes.py).
 │   ├── test_operator_token.py         # Tests for app/operator_token.py.
