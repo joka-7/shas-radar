@@ -1475,6 +1475,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 :root[dir="rtl"] .cal-nav .chev { transform: scaleX(-1); }
 .dafyomi-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
 .dafyomi-weekday { text-align: center; font-size: .75rem; color: var(--text-faint); }
+.dafyomi-none { grid-column: 1 / -1; margin: 1rem 0; text-align: center; color: var(--text-soft, inherit); }
 .dafyomi-day {
   display: flex; flex-direction: column; gap: .15rem; min-height: 4.2rem; padding: .35rem .3rem;
   font: inherit; color: inherit; text-align: start;

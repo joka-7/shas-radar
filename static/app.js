@@ -7570,6 +7570,7 @@
     }))
       .then(function (months) {
         if (request !== dafyomiRequest) return;
+    if (!dafyomiData.days.length) dafyomiGridEl.appendChild(el("p", "dafyomi-none", t(locale, "calendar.noneThisMonth")));
         dafyomiData = { days: [].concat.apply([], months.map(function (month) { return month.days; })) };
         renderDafyomi();
         prefetchCalendarMonths(span);
