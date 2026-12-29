@@ -15,6 +15,8 @@
   var EDGE = 24; // from the edge of the screen
   var REACH = 32; // from what is explained to the card: room for the ring and the arrow
   var RING = 8;
+  var UNDER = 16; // from the ringed button to the picture under it
+  var LEAST_PICTURE = 96;
   var DOUBLE_TAP_MS = 350;
   var HEARD_BY_THE_PAGE = ["scroll", "wheel", "touchstart", "mousedown", "keydown"];
 
@@ -159,7 +161,8 @@
     }
 
     // Puts the card in the overlay, beside `target` with a ring around it, or low on the screen without one.
-    function put(node, target) {
+    // `picture` stands right under the target, and the card under both.
+    function put(node, target, picture) {
       overlay.textContent = "";
       overlay.appendChild(node);
       overlay.setAttribute("aria-label", options.text("guide.title"));
@@ -169,15 +172,34 @@
         node.style.top = cardPlace({ top: 0, bottom: root.innerHeight }, root.innerHeight, node.offsetHeight).top + "px";
         return;
       }
+      var below = 0;
+      if (picture) {
+        overlay.appendChild(picture);
+        var room = root.innerHeight - 2 * EDGE - REACH - node.offsetHeight - target.offsetHeight - UNDER;
+        picture.style.maxHeight = Math.max(LEAST_PICTURE, room) + "px";
+        below = UNDER + picture.offsetHeight;
+        var marked = picture.querySelector(".is-explained");
+        if (marked) picture.scrollTop = marked.offsetTop - (picture.clientHeight - marked.offsetHeight) / 2;
+      }
+      function reach(box) { return { top: box.top, bottom: box.bottom + below }; }
       scrollPage(open.scroll);
-      root.scrollBy({ top: scrollFor(target.getBoundingClientRect(), root.innerHeight, node.offsetHeight), behavior: "instant" });
+      root.scrollBy({
+        top: scrollFor(reach(target.getBoundingClientRect()), root.innerHeight, node.offsetHeight), behavior: "instant",
+      });
       var box = target.getBoundingClientRect();
-      var place = cardPlace(box, root.innerHeight, node.offsetHeight);
+      var place = cardPlace(reach(box), root.innerHeight, node.offsetHeight);
       node.style.top = place.top + "px";
       var ring = element("div", "guide-ring");
       ring.style.cssText = "top:" + (box.top - RING) + "px;left:" + (box.left - RING) + "px;width:"
         + (box.width + 2 * RING) + "px;height:" + (box.height + 2 * RING) + "px";
       overlay.prepend(ring);
+      if (picture) {
+        // From the side of the button that has room for it.
+        var fits = box.left + picture.offsetWidth + EDGE <= root.innerWidth;
+        picture.style.left = (fits ? box.left : box.right - picture.offsetWidth) + "px";
+        picture.style.top = box.bottom + UNDER + "px";
+        return;
+      }
       if (place.side === "over") return;
       var arrow = element("i", "guide-arrow is-" + place.side);
       arrow.style.left = box.left + box.width / 2 + "px";
@@ -187,7 +209,7 @@
 
     return {
       // steps: [{text() -> the words, target() -> what they are about, or nothing, lead() -> a line before
-      // them, or nothing}]; done(completed) when it ends, however it ends.
+      // them, or nothing, picture() -> an element to show under the target, or nothing}]; done(completed) when it ends, however it ends.
       run: function (steps, done) {
         var index = 0;
         var shownAt = 0;
@@ -206,7 +228,7 @@
           put(card(
             steps.length > 1 ? options.text("guide.step", { n: index + 1, total: steps.length }) : options.text("guide.title"),
             [step.lead && step.lead(), step.text()], buttons, function () { finish(false); }
-          ), visible(step.target()));
+          ), visible(step.target()), step.picture && step.picture());
         }, done);
       },
       // A question before the guide; done(yes).

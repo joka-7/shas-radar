@@ -63,8 +63,8 @@
       return node;
     }
 
-    function draw() {
-      options.panel.textContent = "";
+    function draw(panel) {
+      panel.textContent = "";
       options.entries.forEach(function (entry) {
         if (entry.button.closest("[hidden]")) return; // not offered on this page
         var drawing = entry.button.querySelector("svg");
@@ -73,14 +73,14 @@
         });
         var pressed = entry.button.getAttribute("aria-pressed");
         if (pressed !== null) node.setAttribute("aria-pressed", pressed);
-        options.panel.appendChild(node);
+        panel.appendChild(node);
       });
       var last = row(sign("+"), options.text("reader.more.show"), function () {
         choose(true);
         options.hide.focus({ preventScroll: true });
       });
       last.classList.add("reader-more-last");
-      options.panel.appendChild(last);
+      panel.appendChild(last);
     }
 
     options.hide.addEventListener("click", function () {
@@ -89,7 +89,7 @@
     });
     options.setting.addEventListener("change", function () { choose(options.setting.checked); });
     options.menu.addEventListener("toggle", function () {
-      if (options.menu.open) draw();
+      if (options.menu.open) draw(options.panel);
     });
     document.addEventListener("click", function (event) {
       if (!options.menu.contains(event.target)) options.menu.open = false;
@@ -100,6 +100,22 @@
       options.menu.querySelector("summary").focus();
     });
     apply(buttonsShown());
+
+    return {
+      // The menu as it looks when it is open, to show beside an explanation: a copy with nothing to tap,
+      // with the entry of this label marked. The menu itself stays closed.
+      picture: function (label) {
+        var panel = document.createElement("div");
+        draw(panel);
+        var copy = panel.cloneNode(true); // without what a tap on an entry does
+        copy.inert = true;
+        copy.className = "reader-more-picture";
+        Array.prototype.forEach.call(copy.children, function (entry) {
+          entry.classList.toggle("is-explained", entry.lastElementChild.textContent === options.text(label));
+        });
+        return copy;
+      },
+    };
   }
 
   root.ReaderMenu = { create: create };

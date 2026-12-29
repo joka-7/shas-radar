@@ -51,13 +51,7 @@
         </button>
         <nav class="apps-menu" id="apps-menu" data-i18n-aria-label="settings.appsHeading" aria-label="האפליקציות שלי" hidden>
           <ul class="settings-apps"></ul>
-          <button type="button" class="apps-install" id="apps-install" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/>
-              <path d="M12 8.5v7M8.5 12h7"/>
-            </svg>
-            <span data-i18n="install.menu">התקנת ש״ס רדאר במסך הבית</span>
-          </button>
+          <div data-install-row></div>
         </nav>
       </div>
       <p class="subtitle" data-i18n="header.subtitle">חיפוש ולימוד בכל הש״ס — מילים, ביטויים ומשפטים, עם הקשר</p>
@@ -416,6 +410,8 @@
         <span class="when-expanded" data-i18n="settings.explainHide">הסתרת ההסברים</span>
       </button>
 
+      <div data-install-row></div>
+
       <section class="settings-section">
         <h3 class="settings-section-title" data-i18n="settings.displayHeading">תצוגה</h3>
         <h4 class="settings-sub-title" data-i18n="settings.languageHeading">שפה</h4>
@@ -550,13 +546,6 @@
 
       <section class="settings-section">
         <h3 class="settings-section-title" data-i18n="settings.moreHeading">עוד</h3>
-        <button type="button" class="settings-install-btn" id="install-btn" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/>
-            <path d="M12 8.5v7M8.5 12h7"/>
-          </svg>
-          <span data-i18n="install.button">התקנה</span>
-        </button>
         <button type="button" class="copy" id="settings-guide" data-i18n="guide.open">הדרכה קצרה</button>
         <h4 class="settings-sub-title" data-i18n="settings.appsHeading">האפליקציות שלי</h4>
         <ul class="settings-apps" id="settings-apps">

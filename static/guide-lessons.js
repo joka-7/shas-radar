@@ -27,9 +27,9 @@
   // unitSelector, a passage; calendar {view, grid}: its tab, and the selector of its days; tabs, the
   // choice between the forms of a page, where there are several; pageForm, the key of the words on how
   // the printed page is shown, where that can be set; noteLabel, the key of the notes button; week,
-  // whether there is a weekly portion; install {control, text}: the install button, hidden where the
-  // site is installed, and the key of how it is done; atHome() -> whether the visitor came to no
-  // particular page.
+  // whether there is a weekly portion; install {hidden, text}: whether there is nothing to install, and
+  // the key of how it is done; menuPicture(label) -> the "⋯" menu as it looks open, with that button
+  // marked; atHome() -> whether the visitor came to no particular page.
   function create(options) {
     var text = options.text;
     var guide = root.Guide.create({ text: text });
@@ -51,6 +51,7 @@
       return {
         text: step.text,
         target: function () { return elsewhere() ? tab : find(); },
+        picture: function () { return !elsewhere() && step.picture ? step.picture() : null; },
         lead: function () {
           return [elsewhere() && text("guide.inTab", { name: tab.textContent.trim() }), step.lead && step.lead()]
             .filter(Boolean).join("\n");
@@ -58,12 +59,14 @@
       };
     }
 
-    // A button of the reader: in the "⋯" menu, or on the page for who chose to show the buttons there.
+    // A button of the reader: in the "⋯" menu, shown open with the button marked, or on the page for who
+    // chose to show the buttons there. From another view the menu is only named.
     function toolStep(button, label, key) {
       function gathered() { return byId("reader").classList.contains("is-tidy"); }
       return inView("read", function () { return gathered() ? menu : button; }, {
         text: words(key),
-        lead: function () { return gathered() && text("guide.inMenu", { name: text(label) }); },
+        lead: function () { return gathered() && !visible(menu) && text("guide.inMenu", { name: text(label) }); },
+        picture: function () { return gathered() ? options.menuPicture(label) : null; },
       });
     }
 
@@ -161,10 +164,11 @@
     }
 
     function labelButtons(done) {
-      var icons = document.querySelectorAll(".header-top > button, .reader-head [aria-label], #search-tools [aria-label]");
+      var names = { "sync-chip": "guide.buttons.sync", "reader-search-go": "guide.buttons.find" }; // where its own label says less
+      var icons = document.querySelectorAll(".header-top > button, .reader-search-go, .reader-head [aria-label], #search-tools [aria-label]");
       guide.label(Array.prototype.map.call(icons, function (node) {
-        // The cloud's own label tells the state of the sync, not what the button is.
-        return { node: node, name: node.id === "sync-chip" ? text("guide.buttons.sync") : node.getAttribute("aria-label") };
+        var name = Object.keys(names).filter(function (key) { return node.classList.contains(key); })[0];
+        return { node: node, name: name ? text(names[name]) : node.getAttribute("aria-label") };
       }), done);
     }
 
@@ -180,7 +184,7 @@
       { id: "calendar", steps: calendar },
       { id: "saved", steps: saved },
       { id: "offline", steps: offline, needs: byId("reader-offline") },
-      { id: "install", steps: install, needs: options.install.control },
+      { id: "install", steps: install, needs: options.install },
       { id: "sync", steps: sync, needs: byId("drive-section") },
       { id: "ai", steps: ai },
       { id: "settings", steps: settingsTour },
