@@ -8462,6 +8462,7 @@
     return bytes ? t(locale, "offline.about", { size: OfflineStore.formatMb(bytes) }) : "";
   }
 
+  var offlineDeleteStatus = document.getElementById("offline-delete-status");
   function tractateLabel(tractate) {
     return locale === "he" ? tractate.he : tractate.en || tractate.he;
   }
@@ -8573,7 +8574,12 @@
     });
   }
 
+  // The browser goes on counting what was removed until the page is opened again, so from a removal on
+  // the size is not shown.
+  var offlineUsedStale = false;
+
   // A download tapped on a connection the browser names and that is not Wi-Fi asks first. Where
+    if (offlineUsedStale) return;
   // the browser doesn't tell (most but Chrome on Android), it goes ahead. Rejects on "cancel".
   function confirmWithoutWifi(items) {
     var type = OfflineStore.connectionType();
@@ -8583,6 +8589,7 @@
     document.getElementById("offline-wifi-confirm-text").textContent = t(locale, "offline.noWifiConfirm", { size: OfflineStore.formatMb(bytes) });
     return new Promise(function (resolve, reject) {
       function answer(yes) {
+    offlineDeleteStatus.hidden = true;
         dialog.querySelector("#offline-wifi-confirm-yes").onclick = null;
         dialog.querySelector("#offline-wifi-confirm-no").onclick = null;
         if (dialog.close) dialog.close(); else dialog.removeAttribute("open");
@@ -8779,7 +8786,7 @@
       Promise.all([
         offlineStore.removeAll(),
         canSaveSearch ? loadSavedSearch().then(function (search) { return search.removeAll(); }) : null,
-      ]).then(refreshOfflineSettings);
+      ]).then(showOfflineDeleted);
     });
     document.getElementById("offline-offer-open").addEventListener("click", function () {
       offlineOffer.hidden = true;
@@ -8804,6 +8811,14 @@
   // by default only on Wi-Fi ("shas-radar:keep-ahead-wifi"), where the browser can tell.
   if (window.OfflineStore) {
     var keepAheadSetting = OfflineStore.keepAheadSetting({
+    var showOfflineDeleted = function () {
+      offlineUsedStale = true;
+      offlineUsed.hidden = true;
+      offlineProgress.hidden = true;
+      offlineDeleteStatus.hidden = false;
+      offlineDeleteStatus.textContent = t(locale, "offline.deleted");
+      return refreshOfflineSettings();
+    };
       key: "shas-radar:keep-ahead",
       toggle: document.getElementById("offline-keep-ahead"),
       wifi: document.getElementById("offline-keep-ahead-wifi"),
