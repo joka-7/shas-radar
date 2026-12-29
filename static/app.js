@@ -1080,7 +1080,8 @@
   function loadBrowserAi() {
     browserAiModule = browserAiModule || import("/vendor/model-picker/browser-ai.js").catch(function (err) {
       browserAiModule = null; // a failed load (offline) is retried next time
-      throw err;
+      if (!(err instanceof TypeError)) throw err;
+      throw codedError(navigator.onLine === false ? "offline" : "unreachable"); // not the browser's own English
     });
     return browserAiModule;
   }
@@ -1088,6 +1089,8 @@
   /* `t` answers its own key for a missing string, so an unknown code
    * falls back to the generic message instead of showing that key. */
   function analysisErrorMessage(err, fallbackKey) {
+    if (err && err.code === "offline") return t(locale, "error.offline");
+    if (err && err.code === "unreachable") return t(locale, "error.unreachable");
     var key = "connections.error.code." + (err && err.code);
     var message = err && err.code ? t(locale, key) : key;
     return message === key ? t(locale, fallbackKey) : message;
@@ -2056,6 +2059,13 @@
     });
   }
 
+  // What the reader shows in place of a page that did not load: the server's own reason, no connection,
+  // or a plain "could not load".
+  function readerErrorNotice(error) {
+    if (!error.userMessage && error.code) return errorNotice(error);
+    return notice(t(locale, "error.title"), error.userMessage || t(locale, "reader.error"), "error");
+  }
+
   function renderSkeleton() {
     results.innerHTML = "";
     for (var i = 0; i < 3; i++) {
@@ -2964,6 +2974,12 @@
 
   function savedAll() {
     return savedRequest("readonly", function (store) { return store.getAll(); });
+  }
+
+  // The page kept on this device under an id, or null: a saved one, or one read lately.
+  function keptCopy(id) {
+    return savedRequest("readonly", function (store) { return store.get(id); })
+      .then(function (item) { return item || null; }, function () { return null; });
   }
 
   // A link taken from a saved copy, which can come from Drive: only https addresses are followed.
@@ -6372,8 +6388,15 @@
       })
       .catch(function (error) {
         if (request !== readerRequest || keepCopy) return; // the device copy stays if the server cannot answer
-        readerPageEl.textContent = "";
-        readerPageEl.appendChild(notice(t(locale, "error.title"), error.userMessage || t(locale, "reader.error"), "error"));
+        return keptCopy(positionKey(position)).then(function (kept) {
+          if (request !== readerRequest) return;
+          if (kept && !error.userMessage) {
+            openSaved(kept, true, stayPut);
+            return;
+          }
+          readerPageEl.textContent = "";
+          readerPageEl.appendChild(readerErrorNotice(error));
+        });
       })
       .then(function () {
         if (request === readerRequest) readerPageEl.setAttribute("aria-busy", "false");
@@ -6483,15 +6506,18 @@
         readerShowingSaved = false;
         showReaderPage(start, pushHash, stayPut);
       })
-      .catch(function () {
+      .catch(function (error) {
         // Nothing to pick from: drop the "Loading…" labels. Opening the tab again retries.
         // Without the server the saved pages are still there to open.
         syncReaderTools();
         readerEl.classList.remove("reader-loading");
         [readerTractateSelect, readerDafSelect].forEach(function (select) { select.textContent = ""; });
-        if (readerShowingSaved) return; // the device copy stays if the server cannot answer
+        if (readerShowingSaved) { // the device copy stays if the server cannot answer
+          syncReaderNav(readerData);
+          return;
+        }
         readerPageEl.textContent = "";
-        readerPageEl.appendChild(notice(t(locale, "error.title"), t(locale, "reader.error"), "error"));
+        readerPageEl.appendChild(readerErrorNotice(error));
       });
   }
 
@@ -7544,6 +7570,7 @@
       var cell = calendarBook === "mishnah" ? mishnahDayCell : CALENDARS[calendarBook].chapters ? perekDayCell : dafyomiDayCell;
       dafyomiGridEl.appendChild(cell(day, done, today));
     }
+    if (!dafyomiData.days.length) dafyomiGridEl.appendChild(el("p", "dafyomi-none", t(locale, "calendar.noneThisMonth")));
     renderCalendarDay();
   }
 
@@ -7570,7 +7597,6 @@
     }))
       .then(function (months) {
         if (request !== dafyomiRequest) return;
-    if (!dafyomiData.days.length) dafyomiGridEl.appendChild(el("p", "dafyomi-none", t(locale, "calendar.noneThisMonth")));
         dafyomiData = { days: [].concat.apply([], months.map(function (month) { return month.days; })) };
         renderDafyomi();
         prefetchCalendarMonths(span);
@@ -8254,7 +8280,9 @@
   window.addEventListener("popstate", function () {
     var position = readerPositionFromAddress();
     if (position) {
-      openReader(position, false);
+      // With no list of tractates (no connection) the page can still be one kept on the device.
+      if (readerTractates) openReader(position, false, true);
+      else openLastRead(position, false);
       return;
     }
     if (PageRouter.isDafyomiPath(location.pathname)) {
@@ -8434,6 +8462,7 @@
   var offlineSection = document.getElementById("offline-section");
   var offlineUsed = document.getElementById("offline-used");
   var offlineDeleteAll = document.getElementById("offline-delete-all");
+  var offlineDeleteStatus = document.getElementById("offline-delete-status");
   var offlineOffer = document.getElementById("offline-offer");
   var offlineProgress = document.getElementById("offline-progress");
   var offlineDialog = document.getElementById("offline-dialog");
@@ -8463,7 +8492,6 @@
     return bytes ? t(locale, "offline.about", { size: OfflineStore.formatMb(bytes) }) : "";
   }
 
-  var offlineDeleteStatus = document.getElementById("offline-delete-status");
   function tractateLabel(tractate) {
     return locale === "he" ? tractate.he : tractate.en || tractate.he;
   }
@@ -8546,7 +8574,12 @@
     return offlineStore.remove(id).then(refreshOfflineSettings);
   }
 
+  // The browser goes on counting what was removed until the page is opened again, so from a removal on
+  // the size is not shown.
+  var offlineUsedStale = false;
+
   function renderOfflineUsed() {
+    if (offlineUsedStale) return;
     offlineStore.used().then(function (bytes) {
       if (bytes === null) return;
       offlineUsed.hidden = false;
@@ -8556,6 +8589,7 @@
 
   // Save what was ticked, one after another, with the progress shown under the button.
   function runOfflineSave(items, progress) {
+    offlineDeleteStatus.hidden = true;
     offlineSettingsChooser.busy(true);
     offlineDialogChooser.busy(true);
     progress.hidden = false;
@@ -8575,12 +8609,7 @@
     });
   }
 
-  // The browser goes on counting what was removed until the page is opened again, so from a removal on
-  // the size is not shown.
-  var offlineUsedStale = false;
-
   // A download tapped on a connection the browser names and that is not Wi-Fi asks first. Where
-    if (offlineUsedStale) return;
   // the browser doesn't tell (most but Chrome on Android), it goes ahead. Rejects on "cancel".
   function confirmWithoutWifi(items) {
     var type = OfflineStore.connectionType();
@@ -8590,7 +8619,6 @@
     document.getElementById("offline-wifi-confirm-text").textContent = t(locale, "offline.noWifiConfirm", { size: OfflineStore.formatMb(bytes) });
     return new Promise(function (resolve, reject) {
       function answer(yes) {
-    offlineDeleteStatus.hidden = true;
         dialog.querySelector("#offline-wifi-confirm-yes").onclick = null;
         dialog.querySelector("#offline-wifi-confirm-no").onclick = null;
         if (dialog.close) dialog.close(); else dialog.removeAttribute("open");
@@ -8783,6 +8811,14 @@
     document.getElementById("offline-dialog-close").addEventListener("click", closeOfflineDialog);
     offlineDialog.addEventListener("close", function () { offlineDialogTractate = null; });
     window.addEventListener(LOCALE_CHANGED_EVENT, refreshOfflineSettings);
+    var showOfflineDeleted = function () {
+      offlineUsedStale = true;
+      offlineUsed.hidden = true;
+      offlineProgress.hidden = true;
+      offlineDeleteStatus.hidden = false;
+      offlineDeleteStatus.textContent = t(locale, "offline.deleted");
+      return refreshOfflineSettings();
+    };
     offlineDeleteAll.addEventListener("click", function () {
       Promise.all([
         offlineStore.removeAll(),
@@ -8812,14 +8848,6 @@
   // by default only on Wi-Fi ("shas-radar:keep-ahead-wifi"), where the browser can tell.
   if (window.OfflineStore) {
     var keepAheadSetting = OfflineStore.keepAheadSetting({
-    var showOfflineDeleted = function () {
-      offlineUsedStale = true;
-      offlineUsed.hidden = true;
-      offlineProgress.hidden = true;
-      offlineDeleteStatus.hidden = false;
-      offlineDeleteStatus.textContent = t(locale, "offline.deleted");
-      return refreshOfflineSettings();
-    };
       key: "shas-radar:keep-ahead",
       toggle: document.getElementById("offline-keep-ahead"),
       wifi: document.getElementById("offline-keep-ahead-wifi"),

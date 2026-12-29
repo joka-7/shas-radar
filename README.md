@@ -293,7 +293,8 @@ marks what the day held and never adds to the count: learning a page again is co
 
 While the network is slow the service worker (`static/sw.js`) shows the saved copy after
 `NETWORK_WAIT_MS`, and for the next `SLOW_MODE_MS` it answers from the saved copies at once instead of waiting
-that long for every file again.
+that long for every file again. A page that cannot be fetched opens from the copy kept on the device (a saved one, or one
+read lately); without a copy the reader says there is no connection.
 
 The month shown and the ones around it are kept on the device, so the tab opens at once even while the
 server sleeps.
