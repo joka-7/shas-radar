@@ -38,10 +38,13 @@ var SEARCH_CACHE = "shas-radar-search-v1";
 var SHELL = [
   "/",
   "/index.html",
+  "/telemetry.js",
   "/config.js",
   "/router.js",
   "/learned-mishnayot.js",
   "/offline-store.js",
+  "/saved-first.js",
+  "/vendor/daf-renderer/daf-renderer.umd.js",
   "/bookmarks.js",
   "/reader-menu.js",
   "/guide.js",
@@ -118,7 +121,8 @@ self.addEventListener("fetch", function (event) {
   function fromCache() {
     // A navigation with nothing cached still deserves the app rather than the
     // browser's offline page.
-    return caches.match(key).then(function (hit) {
+    // The kept file is the same whoever asks: a host's `Vary: Origin` would hide it from a module's import.
+    return caches.match(key, { ignoreVary: true }).then(function (hit) {
       return hit || Response.error();
     });
   }
