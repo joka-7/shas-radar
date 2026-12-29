@@ -11,3 +11,12 @@ class TestOrientation:
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
         # "any" is also the default when the key is absent.
         assert manifest.get("orientation", "any") in {"any", "natural"}
+
+
+class TestRelatedApplications:
+    def test_names_this_site_among_at_most_three_apps_and_does_not_replace_installing_it(self):
+        manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        related = manifest["related_applications"]
+        assert related[0]["url"] == "https://shas-radar.vercel.app/manifest.json"
+        assert len(related) <= 3  # Chrome reads no more
+        assert not manifest.get("prefer_related_applications", False)  # else no offer to install

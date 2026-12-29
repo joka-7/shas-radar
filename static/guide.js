@@ -1,38 +1,24 @@
 /*
- * The hands-on guide: one short instruction at a time beside the real control, which the visitor uses
- * for real. A step is over when what it asked for has happened, not when a "next" button is pressed.
+ * The short guide: one explanation at a time, in a card of its own colour that points at the thing it
+ * explains. It is only read: "next", "previous" and "close" are all there is to tap.
  *
- * What a tap changes in the maps of marks (`maps`) while a lesson runs is put back when it ends, entry by
- * entry, so a mark that arrives from another device meanwhile is left alone.
+ * Everything stands in a modal dialog over the whole screen, so nothing of the page can be tapped
+ * meanwhile. The page may be scrolled to show what is explained, and goes back when the guide ends; its
+ * own listeners hear nothing of that, or it would remember a line the visitor never read.
  *
  * Shared by shas-radar, helech-va-ruach and ot-va-ot: change it in all three (shared-files.sha256).
  */
 (function (root) {
   "use strict";
 
-  var TICK_MS = 150;
-  var GAP = 6;
-  var EDGE = 24; // less than this of a control in sight counts as none
-  var SETTLING_MS = 1500;
-
-  // The entries that differ between two maps: {key: value before, undefined when there was none}.
-  function changedEntries(before, after) {
-    var out = {};
-    Object.keys(Object.assign({}, before, after)).forEach(function (key) {
-      if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) out[key] = before[key];
-    });
-    return out;
-  }
-
-  // The map with the changed entries as they were before.
-  function putBack(map, entries) {
-    var out = Object.assign({}, map);
-    Object.keys(entries).forEach(function (key) {
-      if (entries[key] === undefined) delete out[key];
-      else out[key] = entries[key];
-    });
-    return out;
-  }
+  var GAP = 6; // between two labels
+  var EDGE = 24; // from the edge of the screen
+  var REACH = 32; // from what is explained to the card: room for the ring and the arrow
+  var RING = 8;
+  var UNDER = 16; // from the ringed button to the picture under it
+  var LEAST_PICTURE = 96;
+  var DOUBLE_TAP_MS = 350;
+  var HEARD_BY_THE_PAGE = ["scroll", "wheel", "touchstart", "mousedown", "keydown"];
 
   // Where each label goes under its button: as high as it fits without covering an earlier label.
   // boxes: [{x, y, width, height}], x and y the wanted corner.
@@ -52,239 +38,246 @@
     return placed;
   }
 
-  // options: storage() -> localStorage, maps (storage keys of the maps to put back), text(key, vars) ->
-  // label, undone() after they were put back.
-  function create(options) {
-    var ring = document.createElement("div");
-    ring.className = "guide-ring";
-    var card = document.createElement("div");
-    card.className = "guide-card";
-    card.setAttribute("role", "region");
-    card.setAttribute("aria-label", options.text("guide.title"));
-    var running = null; // {steps, index, done, timer, changes: {storage key: entries}}
+  // How far to scroll so that the box {top, bottom} is on the screen with the card under it, as little as
+  // possible; the top of a box too tall for that stays on the screen.
+  function scrollFor(box, viewHeight, cardHeight) {
+    if (box.top < EDGE) return box.top - EDGE;
+    var missing = Math.ceil(box.bottom + REACH + cardHeight + EDGE - viewHeight); // the page scrolls by whole pixels
+    return Math.max(0, Math.min(missing, box.top - EDGE));
+  }
 
-    function read(key) {
-      try {
-        return JSON.parse(options.storage().getItem(key)) || {};
-      } catch (err) {
-        return {}; // storage blocked, or a value that is not JSON
-      }
+  // The top of the card, and the side of the box it is on: "over" where there is no room beside it.
+  function cardPlace(box, viewHeight, cardHeight) {
+    if (box.bottom + REACH + cardHeight + EDGE <= viewHeight) return { top: box.bottom + REACH, side: "below" };
+    if (box.top - REACH - cardHeight >= EDGE) return { top: box.top - REACH - cardHeight, side: "above" };
+    return { top: Math.max(0, viewHeight - EDGE - cardHeight), side: "over" };
+  }
+
+  function element(tag, className) {
+    var node = document.createElement(tag);
+    node.className = className;
+    return node;
+  }
+
+  function button(className, label, onClick) {
+    var node = element("button", className);
+    node.type = "button";
+    node.textContent = label;
+    node.addEventListener("click", onClick);
+    return node;
+  }
+
+  function visible(node) {
+    return node && node.getClientRects().length ? node : null;
+  }
+
+  function muffle(event) {
+    event.stopImmediatePropagation();
+  }
+
+  function swallow(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+
+  // options: text(key, vars) -> label.
+  function create(options) {
+    var overlay = element("dialog", "guide-overlay");
+    var open = null; // {draw, done, scroll: where the page was}
+    var watcher = new ResizeObserver(function () { redraw(); });
+
+    function redraw() {
+      if (open) open.draw();
     }
 
-    function button(label, onClick, className) {
-      var node = document.createElement("button");
-      node.type = "button";
-      node.className = className || "copy";
-      node.textContent = label;
-      node.addEventListener("click", onClick);
+    function scrollPage(top) {
+      root.scrollTo({ top: top, behavior: "instant" });
+    }
+
+    // `draw` lays out what the overlay shows, now and whenever the page under it changes its size.
+    function show(draw, done) {
+      finish(false);
+      open = { draw: draw, done: done, scroll: root.scrollY };
+      HEARD_BY_THE_PAGE.forEach(function (name) { root.addEventListener(name, muffle, true); });
+      document.documentElement.classList.add("guide-open");
+      document.body.appendChild(overlay);
+      overlay.showModal();
+      draw();
+      watcher.observe(document.body);
+    }
+
+    function finish(completed, stayPut) {
+      if (!open) return;
+      var ended = open;
+      open = null;
+      watcher.disconnect();
+      if (!stayPut) scrollPage(ended.scroll);
+      if (overlay.open) overlay.close();
+      overlay.remove();
+      overlay.textContent = "";
+      document.documentElement.classList.remove("guide-open");
+      HEARD_BY_THE_PAGE.forEach(function (name) { root.removeEventListener(name, muffle, true); });
+      // The second tap of a double one would land on the page that was under the button.
+      root.addEventListener("click", swallow, true);
+      setTimeout(function () { root.removeEventListener("click", swallow, true); }, DOUBLE_TAP_MS);
+      ended.done(completed);
+    }
+
+    // Escape, or the phone's back button. The event comes late, when the next step may already be open.
+    overlay.addEventListener("close", function () { if (!overlay.open) finish(false); });
+    overlay.addEventListener("click", function (event) { event.stopPropagation(); });
+    root.addEventListener("popstate", function () { finish(false, true); }); // the page is another one now
+    root.addEventListener("pagehide", function () { finish(false); });
+    root.addEventListener("resize", redraw);
+    // The page notes the line in view when it is hidden, so it is back in its place by then.
+    root.addEventListener("visibilitychange", function () {
+      if (!open) return;
+      if (document.visibilityState === "hidden") scrollPage(open.scroll);
+      else redraw();
+    }, true);
+
+    // The card's own line on top, its words, and its buttons [{label, action, main}].
+    function card(title, words, buttons, onClose) {
+      var node = element("div", "guide-card");
+      node.tabIndex = -1; // it takes the focus, and the next Tab is its first button
+      var head = element("div", "guide-card-head");
+      var heading = element("span", "guide-count");
+      heading.textContent = title;
+      head.appendChild(heading);
+      if (onClose) head.appendChild(button("guide-stop", options.text("guide.close"), onClose));
+      var said = element("div", "guide-words");
+      said.setAttribute("role", "status");
+      words.filter(Boolean).forEach(function (line) {
+        var paragraph = element("p", "");
+        paragraph.textContent = line;
+        said.appendChild(paragraph);
+      });
+      var row = element("div", "guide-actions");
+      buttons.forEach(function (entry) {
+        row.appendChild(button(entry.main ? "guide-main" : "guide-other", entry.label, entry.action));
+      });
+      node.append(head, said, row);
       return node;
     }
 
-    // The words and the buttons [label key, action, whether it is the main one] of the card.
-    function show(counter, text, actions) {
-      card.textContent = "";
-      var words = document.createElement("p");
-      words.setAttribute("role", "status");
-      if (counter) {
-        var count = document.createElement("span");
-        count.className = "guide-count";
-        count.textContent = counter;
-        words.appendChild(count);
-      }
-      words.appendChild(document.createTextNode(text));
-      card.appendChild(words);
-      var row = document.createElement("div");
-      row.className = "guide-actions";
-      actions.forEach(function (action) {
-        row.appendChild(button(options.text(action[0]), action[1], action[2] ? "copy guide-main" : "copy"));
-      });
-      card.appendChild(row);
-      host().appendChild(card);
-    }
-
-    // A modal dialog covers everything outside it, so what is shown over it stands inside it.
-    function host() {
-      return document.querySelector("dialog:modal") || document.body;
-    }
-
-    function close() {
-      ring.remove();
-      card.remove();
-    }
-
-    function visible(node) {
-      return node && node.getClientRects().length ? node : null;
-    }
-
-    function isOffScreen(node) {
-      var box = node.getBoundingClientRect();
-      return box.bottom < EDGE || box.top > root.innerHeight - EDGE;
-    }
-
-    function place(target) {
-      // Above the keyboard, which covers the bottom of the page without making it shorter.
-      var view = root.visualViewport;
-      card.style.marginBottom = view ? Math.max(0, root.innerHeight - view.height - view.offsetTop) + "px" : "";
-      if (card.parentNode !== host()) host().appendChild(card);
+    // Puts the card in the overlay, beside `target` with a ring around it, or low on the screen without one.
+    // `picture` stands right under the target, and the card under both.
+    function put(node, target, picture) {
+      overlay.textContent = "";
+      overlay.appendChild(node);
+      overlay.setAttribute("aria-label", options.text("guide.title"));
+      overlay.classList.toggle("is-dim", !target);
+      node.focus({ preventScroll: true });
       if (!target) {
-        ring.remove();
+        node.style.top = cardPlace({ top: 0, bottom: root.innerHeight }, root.innerHeight, node.offsetHeight).top + "px";
         return;
       }
+      var below = 0;
+      if (picture) {
+        overlay.appendChild(picture);
+        var room = root.innerHeight - 2 * EDGE - REACH - node.offsetHeight - target.offsetHeight - UNDER;
+        picture.style.maxHeight = Math.max(LEAST_PICTURE, room) + "px";
+        below = UNDER + picture.offsetHeight;
+        var marked = picture.querySelector(".is-explained");
+        if (marked) picture.scrollTop = marked.offsetTop - (picture.clientHeight - marked.offsetHeight) / 2;
+      }
+      function reach(box) { return { top: box.top, bottom: box.bottom + below }; }
+      scrollPage(open.scroll);
+      root.scrollBy({
+        top: scrollFor(reach(target.getBoundingClientRect()), root.innerHeight, node.offsetHeight), behavior: "instant",
+      });
       var box = target.getBoundingClientRect();
-      ring.style.top = box.top - 4 + "px";
-      ring.style.left = box.left - 4 + "px";
-      ring.style.width = box.width + 8 + "px";
-      ring.style.height = box.height + 8 + "px";
-      if (ring.parentNode !== host()) host().appendChild(ring);
-      // At the top only where there is room: over a long passage the start of it is what should be seen.
-      var room = card.offsetHeight + 24;
-      card.classList.toggle("is-top", box.bottom > root.innerHeight - room && box.top > room);
-    }
-
-    // Shows the first step that has not happened yet; a step whose control went away (a menu that was
-    // closed) gives its place back to the one before it.
-    function tick() {
-      var step = running.steps[running.index];
-      if (step.enter && running.entered !== step) {
-        running.entered = step;
-        step.enter();
-      }
-      if (step.read ? running.wasRead === step : step.until(running)) {
-        running.index += 1;
-        running.shown = null;
-        if (running.index === running.steps.length) finish(true);
-        else tick();
+      var place = cardPlace(reach(box), root.innerHeight, node.offsetHeight);
+      node.style.top = place.top + "px";
+      var ring = element("div", "guide-ring");
+      ring.style.cssText = "top:" + (box.top - RING) + "px;left:" + (box.left - RING) + "px;width:"
+        + (box.width + 2 * RING) + "px;height:" + (box.height + 2 * RING) + "px";
+      overlay.prepend(ring);
+      if (picture) {
+        // From the side of the button that has room for it.
+        var fits = box.left + picture.offsetWidth + EDGE <= root.innerWidth;
+        picture.style.left = (fits ? box.left : box.right - picture.offsetWidth) + "px";
+        picture.style.top = box.bottom + UNDER + "px";
         return;
       }
-      var target = visible(step.target(running));
-      if (!target && step.needsPrevious) {
-        running.index -= 1;
-        running.shown = null;
-        return;
-      }
-      var text = step.text();
-      if (running.shown !== text) {
-        running.shown = text;
-        show(options.text("guide.step", { n: running.index + 1, total: running.steps.length }), text,
-          (step.read ? [["guide.gotIt", function () { running.wasRead = step; }, true]] : [])
-            .concat([["guide.stop", function () { finish(false); }]]));
-        running.target = null;
-      }
-      // Only as a control comes up (one that was drawn again is a new one), so the visitor can still scroll;
-      // a page that has just opened may scroll itself a moment later.
-      if (target !== running.target) running.targetSince = Date.now();
-      if (target && (target !== running.target || (Date.now() - running.targetSince < SETTLING_MS && isOffScreen(target)))) {
-        target.scrollIntoView({ block: "center" });
-      }
-      running.target = target;
-      place(target);
+      if (place.side === "over") return;
+      var arrow = element("i", "guide-arrow is-" + place.side);
+      arrow.style.left = box.left + box.width / 2 + "px";
+      arrow.style.top = (place.side === "below" ? place.top : place.top + node.offsetHeight) + "px";
+      overlay.appendChild(arrow);
     }
-
-    // A tap's effect on the maps is read around the tap itself, so nothing else is taken for it.
-    function onClick() {
-      var now = running;
-      if (!now) return;
-      var before = options.maps.map(read);
-      setTimeout(function () {
-        if (running !== now) return; // this tap ended the lesson, and what it put back is not a change
-        options.maps.forEach(function (key, index) {
-          // The earliest value wins: that is the one from before the lesson.
-          now.changes[key] = Object.assign(changedEntries(before[index], read(key)), now.changes[key]);
-        });
-      }, 0);
-    }
-
-    function undo(lesson) {
-      var touched = Object.keys(lesson.changes).filter(function (key) {
-        return Object.keys(lesson.changes[key]).length;
-      });
-      touched.forEach(function (key) {
-        try {
-          options.storage().setItem(key, JSON.stringify(putBack(read(key), lesson.changes[key])));
-        } catch (err) {
-          /* storage was blocked, so the lesson stored nothing either */
-        }
-      });
-      lesson.changes = {};
-      if (touched.length) options.undone();
-    }
-
-    function finish(completed) {
-      var lesson = running;
-      if (!lesson) return;
-      running = null;
-      clearInterval(lesson.timer);
-      document.removeEventListener("click", onClick, true);
-      close();
-      undo(lesson);
-      lesson.done(completed);
-    }
-
-    // The page may be left in the middle of a lesson, and nothing of it should stay.
-    root.addEventListener("pagehide", function () { finish(false); });
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape") finish(false);
-    });
 
     return {
-      // steps: [{text() -> the instruction, target(lesson) -> element, until(lesson) -> whether it happened,
-      // optional: left out when it is so from the start, needsPrevious: its control exists only after the
-      // step before, read: true for one that only explains, over at the tap of its button, enter: run once,
-      // before the step is first shown}]; done(completed) when the lesson ends, however it ends.
+      // steps: [{text() -> the words, target() -> what they are about, or nothing, lead() -> a line before
+      // them, or nothing, picture() -> an element to show under the target, or nothing}]; done(completed) when it ends, however it ends.
       run: function (steps, done) {
-        finish(false);
-        close();
-        running = {
-          index: 0, done: done, changes: {},
-          // Whether the visitor's taps changed this map.
-          changed: function (key) { return Object.keys(this.changes[key] || {}).length > 0; },
-        };
-        running.steps = steps.filter(function (step) { return !(step.optional && step.until(running)); });
-        document.addEventListener("click", onClick, true);
-        running.timer = setInterval(tick, TICK_MS);
-        tick();
+        var index = 0;
+        var shownAt = 0;
+        function go(by) {
+          if (Date.now() - shownAt < DOUBLE_TAP_MS) return; // the second tap of a double one
+          shownAt = Date.now();
+          index += by;
+          if (index === steps.length) finish(true);
+          else redraw();
+        }
+        show(function () {
+          var step = steps[index];
+          var last = index === steps.length - 1;
+          var buttons = [{ label: options.text(last ? "guide.done" : "guide.next"), action: function () { go(1); }, main: true }];
+          if (index > 0) buttons.unshift({ label: options.text("guide.previous"), action: function () { go(-1); } });
+          put(card(
+            steps.length > 1 ? options.text("guide.step", { n: index + 1, total: steps.length }) : options.text("guide.title"),
+            [step.lead && step.lead(), step.text()], buttons, function () { finish(false); }
+          ), visible(step.target()), step.picture && step.picture());
+        }, done);
       },
-      // A card with no step: [label key, action, whether it is the main one].
-      say: function (text, actions) {
-        show("", text, actions.map(function (action) {
-          return [action[0], function () { close(); action[1](); }, action[2]];
-        }));
-        card.classList.remove("is-top");
+      // A question before the guide; done(yes).
+      ask: function (words, yes, no, done) {
+        show(function () {
+          put(card(options.text("guide.title"), [words], [
+            { label: no, action: function () { finish(false); } },
+            { label: yes, action: function () { finish(true); }, main: true },
+          ]), null);
+        }, done);
       },
       // The name of every button given ({node, name}), beside it on the page, until the next tap.
       label: function (buttons, done) {
-        var layer = button("", function () { layer.remove(); done(); }, "guide-labels");
-        layer.setAttribute("aria-label", options.text("guide.close"));
-        document.body.appendChild(layer);
-        var tags = buttons.filter(function (entry) { return visible(entry.node); }).map(function (entry) {
-          var tag = document.createElement("span");
-          tag.className = "guide-label";
-          tag.textContent = entry.name;
-          layer.appendChild(tag);
-          var box = entry.node.getBoundingClientRect();
-          var middle = box.left + box.width / 2;
-          return {
-            tag: tag, button: box, middle: middle, width: tag.offsetWidth, height: tag.offsetHeight, y: box.bottom + 14,
-            x: Math.max(GAP, Math.min(middle - tag.offsetWidth / 2, root.innerWidth - tag.offsetWidth - GAP)),
-          };
-        });
-        stack(tags).forEach(function (spot) {
-          spot.tag.style.left = spot.x + "px";
-          spot.tag.style.top = spot.y + "px";
-          var frame = document.createElement("i");
-          frame.style.cssText = "left:" + spot.button.left + "px;top:" + spot.button.top + "px;width:"
-            + spot.button.width + "px;height:" + spot.button.height + "px";
-          var line = document.createElement("b");
-          line.style.cssText = "left:" + spot.middle + "px;top:" + spot.button.bottom + "px;height:"
-            + (spot.y - spot.button.bottom) + "px";
-          layer.prepend(frame, line);
-        });
-        layer.focus();
+        show(function () {
+          overlay.textContent = "";
+          overlay.classList.remove("is-dim");
+          scrollPage(0);
+          var layer = button("guide-labels", "", function () { finish(true); });
+          layer.setAttribute("aria-label", options.text("guide.close"));
+          overlay.appendChild(layer);
+          var tags = buttons.filter(function (entry) { return visible(entry.node); }).map(function (entry) {
+            var tag = element("span", "guide-label");
+            tag.textContent = entry.name;
+            layer.appendChild(tag);
+            var box = entry.node.getBoundingClientRect();
+            var middle = box.left + box.width / 2;
+            return {
+              tag: tag, button: box, middle: middle, width: tag.offsetWidth, height: tag.offsetHeight, y: box.bottom + 14,
+              x: Math.max(GAP, Math.min(middle - tag.offsetWidth / 2, root.innerWidth - tag.offsetWidth - GAP)),
+            };
+          });
+          stack(tags).forEach(function (spot) {
+            spot.tag.style.left = spot.x + "px";
+            spot.tag.style.top = spot.y + "px";
+            var frame = document.createElement("i");
+            frame.style.cssText = "left:" + spot.button.left + "px;top:" + spot.button.top + "px;width:"
+              + spot.button.width + "px;height:" + spot.button.height + "px";
+            var line = document.createElement("b");
+            line.style.cssText = "left:" + spot.middle + "px;top:" + spot.button.bottom + "px;height:"
+              + (spot.y - spot.button.bottom) + "px";
+            layer.prepend(frame, line);
+          });
+          layer.focus({ preventScroll: true });
+        }, done);
       },
     };
   }
 
-  var api = { create: create, changedEntries: changedEntries, putBack: putBack, stack: stack };
+  var api = { create: create, stack: stack, scrollFor: scrollFor, cardPlace: cardPlace };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Guide = api;
 })(typeof window !== "undefined" ? window : globalThis);

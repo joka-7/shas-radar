@@ -45,7 +45,6 @@
   var bookSelect = document.getElementById("book");
   var bookField = document.getElementById("book-field");
   var langSwitch = document.getElementById("lang-switch");
-  var installBtn = document.getElementById("install-btn");
   var settingsBtn = document.getElementById("settings-btn");
 
   // A menu of the other apps in the header, one tap from anywhere. It copies the list in the
@@ -2121,6 +2120,7 @@
     // other way to learn about a locale switch (see frontend/src/main.tsx).
     window.dispatchEvent(new CustomEvent(LOCALE_CHANGED_EVENT, { detail: locale }));
     if (installHelpDialog.open) openInstallHelp();
+    if (installOffer) installOffer.refresh();
 
     var buttons = langSwitch.querySelectorAll(".lang-btn");
     for (var k = 0; k < buttons.length; k++) {
@@ -2208,23 +2208,9 @@
   applyTextSize(storedTextSize());
 
   // --- Install (Add to Home Screen) ---------------------------------------
-  //
-  // Always shown as soon as the page isn't already running standalone,
-  // rather than waiting on `beforeinstallprompt` to decide whether the
-  // button even exists -- that event is unreliable in practice (browser
-  // engagement heuristics, non-Chrome browsers, in-app webviews), and a
-  // button that only sometimes appears is indistinguishable from a broken
-  // one. Every tap does *something*: the native prompt when it's been
-  // captured, or a step-by-step "how to install" dialog otherwise (iOS
-  // Share-then-Add-to-Home-Screen, or a generic browser-menu path) --
-  // never a silent no-op or a bare one-line toast that's gone before it's
-  // read twice.
-  //
-  // Lives inside the Settings dialog now, not a fixed corner FAB (see the
-  // HTML comment above it in index.html) -- one settings entry point for
-  // language, install, and AI instead of a separate floating control.
+  // The rows and the bar are static/install-offer.js; here are the steps by hand, and what differs in this app.
 
-  var deferredInstallPrompt = null;
+  var installOffer = null;
   var installHelpDialog = document.getElementById("install-help-dialog");
   var installHelpSteps = document.getElementById("install-help-steps");
 
@@ -2303,50 +2289,16 @@
     }
   }
 
-  // The installed app and the browser share this storage on Android, so a visit from the installed app
-  // leaves a mark: Chrome offers no install prompt for an app that is already installed, and the button
-  // would only show how-to steps. `appinstalled` marks it too.
-  function installedMark() {
-    try { return localStorage.getItem("shas-radar:installed") === "1"; } catch (err) { return false; }
-  }
-  function markInstalled() {
-    try { localStorage.setItem("shas-radar:installed", "1"); } catch (err) { /* the button just stays */ }
-  }
-  if (isStandalone()) markInstalled();
-
-  if (!isStandalone() && !installedMark()) installBtn.hidden = false;
-
-  window.addEventListener("beforeinstallprompt", function (event) {
-    event.preventDefault();
-    deferredInstallPrompt = event;
-  });
-
-  function installApp() {
-    if (deferredInstallPrompt) {
-      var prompt = deferredInstallPrompt;
-      deferredInstallPrompt = null;
-      prompt.prompt();
-      prompt.userChoice
-        .then(function (choice) {
-          if (choice.outcome === "accepted") installBtn.hidden = true;
-        })
-        .catch(function () { /* left visible -- tapping again just retries */ });
-    } else {
-      openInstallHelp();
-    }
-  }
-  installBtn.addEventListener("click", installApp);
-  window.InstallOffer.create({
+  installOffer = window.InstallOffer.create({
     storage: function () { return localStorage; },
     key: "shas-radar:install-offer",
-    control: installBtn,
-    install: installApp,
-  });
-
-  window.addEventListener("appinstalled", function () {
-    markInstalled();
-    installBtn.hidden = true;
-    deferredInstallPrompt = null;
+    // The installed app and the browser share this storage on Android. The packaged app sets it too.
+    installedKey: "shas-radar:installed",
+    inside: isStandalone() || !!window.DEVICE_ANSWER,
+    howKey: isIOS() ? "install.howIos" : "install.how",
+    help: openInstallHelp,
+    apps: document.getElementById("settings-apps"),
+    text: function (key) { return t(locale, key); },
   });
 
   if ("serviceWorker" in navigator) {
@@ -6876,7 +6828,7 @@
   bookmarks.refresh();
 
   // The buttons above the text, gathered in one menu (static/reader-menu.js).
-  ReaderMenu.create({
+  var readerMenu = ReaderMenu.create({
     storage: function () { return localStorage; },
     key: "shas-radar:reader-buttons",
     reader: readerEl,
@@ -8969,59 +8921,24 @@
     bookmarks.arrive();
     if (!openBookmarkFromAfar()) openLastRead();
   }
-  // --- The hands-on guide: offered once on the first visit, and again from the settings ---------------
+  // --- The short guide: offered once on the first visit, and again from the settings ---------------
   // What the lessons (static/guide-lessons.js, shared by the three apps) need to know about this one.
-
-  function savedPage(id) {
-    return savedAll().then(function (items) {
-      return items.filter(function (item) { return item.id === id && item.kept; })[0];
-    });
-  }
 
   window.GuideLessons.create({
     storage: function () { return localStorage; },
-    // "tour-seen" is from the tour of pictures the guide replaced: who saw that one is not asked again.
-    keys: { seen: "shas-radar:tour-seen", tried: "shas-radar:guide-tried", saved: "shas-radar:guide-saved" },
-    maps: [BOOKMARKS_KEY, DONE_STORAGE_KEY, DONE_TIMES_KEY, CALENDAR_DONE_KEY, MISHNAYOT_KEY],
-    marksKey: BOOKMARKS_KEY,
-    // On the page of a day the button marks the day, not the chapter.
-    get doneKey() { return (partialDay() || { key: DONE_STORAGE_KEY }).key; },
+    // "tour-seen" is from the first of these guides: who saw one is not asked again.
+    keys: { seen: "shas-radar:tour-seen", tried: "shas-radar:guide-tried" },
     text: function (key, vars) { return t(locale, key, vars); },
-    undone: function () {
-      bookmarks.refresh();
-      syncDoneButton();
-      syncLearnedMishnayot();
-      if (drive) drive.changed();
-    },
     unitSelector: READER_UNIT,
-    pageKey: function () { return readerData && savedKey(readerData); },
-    markedTitle: function () { return bookmarkTitle(bookmarkPlace(readerPageEl.querySelector(".reader-marked"))); },
-    leave: function () {
-      var position = readerPosition;
-      goToReaderPage(readerData.next || readerData.previous);
-      return function () { showReaderPage(position, true); };
+    calendar: { view: "dafyomi", grid: "#dafyomi-grid" },
+    tabs: readerViewGroup,
+    pageForm: "guide.settings.pageForm",
+    install: {
+      get hidden() { return ["inside", "installed"].indexOf(installOffer.state()) >= 0; },
+      text: isIOS() ? "guide.install.ios" : "guide.install.generic",
     },
-    savedPage: savedPage,
-    letGo: function (id) {
-      return savedPage(id).then(function (item) {
-        if (!item) return undefined;
-        return savedPut(Object.assign({}, item, { kept: false })).then(pruneRecent).then(function () { driveDeleted(id); });
-      }).then(function () {
-        syncSaveButton();
-        renderSavedList();
-      });
-    },
-    calendar: { view: "dafyomi", grid: "#dafyomi-grid", title: "#calendar-day-title", open: "#calendar-day-open" },
-    tabs: {
-      group: readerViewGroup,
-      current: effectiveReaderView,
-      text: readerViewGroup.querySelector('[data-view="vocalized"]'),
-      hasText: function () { return effectiveReaderView() !== "scan"; },
-    },
-    pageForm: { control: document.getElementById("printed-page-switch"), text: "guide.settings.pageForm" },
-    install: { control: installBtn, text: isIOS() ? "guide.install.ios" : "guide.install.generic" },
+    menuPicture: readerMenu.picture,
     noteLabel: "reader.noteTitle",
-    canSync: function () { return !!drive && drive.state().phase === "signedOut"; },
     // Not a link to a page, nor a way back from Az Kavanu.
     atHome: function () { return (!location.hash || location.hash === "#") && !location.search && location.pathname === "/"; },
   });

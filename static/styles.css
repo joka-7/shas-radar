@@ -24,6 +24,9 @@
   --prefix-bg: #e3e6ee;
   --prefix: #2b3a55;
 
+  --installed: #1b5e33;
+  --installed-bg: #e6f4ea;
+
   --radius: 14px;
   --radius-sm: 9px;
   --shadow: 0 1px 2px rgba(33, 31, 26, .06), 0 4px 16px rgba(33, 31, 26, .05);
@@ -53,6 +56,9 @@
 
     --exact-bg: #3a2f1a;
     --exact: #d4ac66;
+    --installed: #8fd6a8;
+    --installed-bg: #16301f;
+
     --prefix-bg: #1e2536;
     --prefix: #7c93c4;
 
@@ -254,7 +260,6 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .stepper-btn:focus-visible,
 .select:focus-visible,
 .settings-btn:focus-visible,
-.settings-install-btn:focus-visible,
 .dialog-close:focus-visible {
   outline: 2.5px solid var(--accent);
   outline-offset: 2px;
@@ -935,33 +940,21 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
    index.html) so the header stays icon + title + the one settings entry
    point. Hidden by default; app.js reveals it once the page isn't already
    running standalone. */
-.settings-install-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .5rem;
-  width: 100%;
-  min-height: 44px;
-  font: 600 .9rem var(--font);
-  color: var(--seg-on-text);
-  background: var(--accent);
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.settings-install-btn:hover { opacity: .92; }
-.settings-install-btn[hidden] { display: none; }
-.settings-install-btn:not([hidden]) { margin-bottom: .6rem; }
-.settings-install-btn svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  pointer-events: none;
-}
+/* How installing the site stands (static/install-offer.js): on top of the settings, and in the apps menu. */
+[data-install-row] { margin-block: 1rem; }
+.apps-menu [data-install-row] { margin-block: .5rem 0; }
+.install-now, .install-how, .install-done { box-sizing: border-box; width: 100%; border-radius: var(--radius-sm); }
+.install-now { display: flex; align-items: center; justify-content: center; gap: .6rem; min-height: 48px; padding: .5rem .9rem; font: 700 .95rem var(--font); color: var(--seg-on-text); background: var(--accent); border: 0; cursor: pointer; }
+.install-now:hover { opacity: .92; }
+.install-now svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.install-how { display: grid; gap: .15rem; padding: .7rem .9rem; font-size: .92rem; color: var(--text-soft); background: var(--surface-2); border: 1px solid var(--line); }
+.install-how strong { color: var(--text); }
+.install-done { padding: .6rem .9rem; color: var(--installed); background: var(--installed-bg); border: 1px solid currentColor; }
+.install-done strong::before { content: "✓"; margin-inline-end: .5rem; }
+.install-done strong { display: block; }
+.install-missing { min-height: 32px; padding: 0; font: inherit; font-size: .88rem; color: var(--text); text-align: start; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
+.install-now:focus-visible, .install-missing:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.settings-app-name[data-installed]::after { content: "✓ " attr(data-installed); display: inline-block; margin-inline-start: .5rem; padding: 0 .5rem; font-size: .78rem; font-weight: 700; color: var(--installed); background: var(--installed-bg); border: 1px solid currentColor; border-radius: 99px; }
 
 .ai-settings-desc, .ai-settings-trust {
   font-size: .82rem;
@@ -1635,22 +1628,45 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .note-add { font-size: .85rem; }
 .reader-note-excerpt { display: block; font-size: .8rem; color: var(--text-faint); font-weight: 400; }
 
-/* The hands-on guide (static/guide.js): a ring around the control to use, a card with the instruction,
-   the list of lessons, and the names of the buttons beside them. */
+/* The short guide (static/guide.js): a ring around what is explained, the card with the words, the list
+   of explanations, and the names of the buttons beside them. Its purple is in none of the three apps'
+   own colours, light or dark, so an explanation is never taken for a part of the page. */
+:root { --guide: #7b1fa2; --guide-dark: #6a1b9a; }
+.guide-open { overflow: hidden; }
+.guide-overlay {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
+  overflow: hidden; color: #fff; background: transparent; border: 0; touch-action: none;
+}
+.guide-overlay::backdrop { background: transparent; }
+.guide-overlay.is-dim { background: rgb(0 0 0 / .62); }
 .guide-ring {
-  position: fixed; z-index: 1001; pointer-events: none; border: 3px solid var(--gold); border-radius: 12px;
-  box-shadow: 0 0 0 200vmax rgb(0 0 0 / .4);
+  position: fixed; box-sizing: border-box; border: 4px solid var(--guide); outline: 2px solid #fff; border-radius: 14px;
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / .62);
 }
+.guide-arrow { position: fixed; width: 0; height: 0; border: 13px solid transparent; }
+.guide-arrow.is-below { transform: translate(-50%, -100%); border-bottom-color: var(--guide); border-top: 0; }
+.guide-arrow.is-above { transform: translate(-50%, 0); border-top-color: var(--guide); border-bottom: 0; }
 .guide-card {
-  position: fixed; z-index: 1002; inset-inline: 0; bottom: max(1rem, env(safe-area-inset-bottom));
-  width: min(26rem, calc(100vw - 1.5rem)); margin-inline: auto; padding: .9rem 1rem; color: var(--text);
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 24px rgb(0 0 0 / .3);
+  position: fixed; inset-inline: 0; box-sizing: border-box; width: min(26rem, calc(100vw - 2rem)); max-height: calc(100% - 3rem);
+  margin-inline: auto; padding: .9rem 1.1rem 1rem; overflow-y: auto; touch-action: pan-y; background: var(--guide);
+  border: 2px solid #fff; border-radius: 18px; outline: none; box-shadow: 0 8px 30px rgb(0 0 0 / .45);
 }
-.guide-card.is-top { bottom: auto; top: max(1rem, env(safe-area-inset-top)); }
-.guide-card p { margin: 0; font-size: 1.05rem; font-weight: 600; }
-.guide-count { display: block; color: var(--text-soft); font-size: .85rem; font-weight: 400; }
-.guide-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
-.guide-actions .guide-main { color: var(--seg-on-text); background: var(--seg-on-bg); border-color: var(--seg-on-bg); }
+/* The "⋯" menu as it looks open, under the button that opens it. */
+.reader-more-picture {
+  position: fixed; box-sizing: border-box; min-width: 15rem; max-width: calc(100vw - 2rem); padding: .35rem; overflow: hidden; color: var(--text);
+  background: var(--surface); border: 4px solid var(--guide); border-radius: 12px; outline: 2px solid #fff;
+}
+.reader-more-picture .is-explained { font-weight: 700; color: #fff; background: var(--guide); }
+.guide-card button { font: inherit; font-weight: 700; color: #fff; background: none; border: 0; cursor: pointer; }
+.guide-card button:focus-visible, .guide-labels:focus-visible { outline: 3px solid #ffd54f; outline-offset: 2px; }
+.guide-card-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.guide-count { font-size: .95rem; font-weight: 600; }
+.guide-card .guide-stop { min-height: 44px; padding: 0 .25rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.guide-words p { white-space: pre-line; margin: .2rem 0 .9rem; font-size: 1.2rem; font-weight: 600; line-height: 1.5; }
+.guide-words p + p { margin-top: -.6rem; }
+.guide-actions { display: flex; gap: .6rem; }
+.guide-card .guide-main, .guide-card .guide-other { min-height: 48px; padding: .5rem 1rem; border: 2px solid #fff; border-radius: 12px; }
+.guide-card .guide-main { flex: 1; color: var(--guide-dark); background: #fff; }
 .guide-dialog {
   width: min(24rem, calc(100vw - 1.5rem)); padding: 1rem; color: var(--text);
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
@@ -1665,11 +1681,11 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 }
 .guide-list button > span:first-child { flex: 1; }
 .guide-tried { color: var(--accent-text); font-size: .85rem; }
-.guide-labels { position: fixed; inset: 0; z-index: 1001; padding: 0; font: inherit; background: rgb(0 0 0 / .5); border: 0; cursor: pointer; }
+.guide-labels { position: fixed; inset: 0; width: 100%; padding: 0; font: inherit; background: rgb(0 0 0 / .62); border: 0; cursor: pointer; }
 .guide-labels i { position: absolute; border: 2px solid #fff; border-radius: 10px; }
 .guide-labels b { position: absolute; width: 2px; margin-left: -1px; background: #fff; }
 .guide-label {
-  position: absolute; padding: .25rem .55rem; color: #211f1a; background: #fff; border-radius: 8px;
+  position: absolute; padding: .25rem .55rem; color: #fff; background: var(--guide); border-radius: 8px; outline: 1px solid #fff;
   font-size: .85rem; font-weight: 600; white-space: nowrap;
 }
 
@@ -1697,10 +1713,6 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .apps-menu-text > span { display: block; }
 .apps-menu-text > .settings-app-name { font-weight: 700; color: var(--text); }
 .apps-menu-text > .settings-app-desc { font-size: .85rem; color: var(--text-soft); }
-.apps-install { display: flex; align-items: center; gap: .7rem; width: 100%; margin-top: .5rem; padding: .6rem .8rem; font: inherit; font-weight: 700; color: var(--accent-text); text-align: start; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius-sm); cursor: pointer; }
-.apps-install[hidden] { display: none; }
-.apps-install:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
-.apps-install svg { flex: 0 0 auto; width: 1.5rem; height: 1.5rem; margin: 0 .5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
 /* Links that carry the current search to another study app: one labelled line. */
 .cross-app-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 .75rem; }
