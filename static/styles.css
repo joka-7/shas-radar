@@ -1425,6 +1425,8 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   direction: rtl;
   unicode-bidi: isolate;
 }
+/* A paragraph shown in English reads from the left. */
+.reader-segment[dir="ltr"] { direction: ltr; }
 .reader-notes:empty { display: none; }
 .reader-note { margin: -.2rem 0 .8rem; }
 .reader-note .commentary-comment small, .steinsaltz-text small { font-size: .8em; color: var(--text-soft); }
