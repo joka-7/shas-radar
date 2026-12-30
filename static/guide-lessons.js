@@ -50,6 +50,7 @@
       function elsewhere() { return !tab.classList.contains("active"); }
       return {
         text: step.text,
+        passage: step.passage,
         target: function () { return elsewhere() ? tab : find(); },
         picture: function () { return !elsewhere() && step.picture ? step.picture() : null; },
         lead: function () {
@@ -82,7 +83,7 @@
 
     function basics() {
       return [
-        inView("read", function () { return firstVisible(".reader-page " + options.unitSelector); }, { text: words("guide.basics.unit") }),
+        inView("read", function () { return firstVisible(".reader-page " + options.unitSelector); }, { text: words("guide.basics.unit"), passage: true }),
         inView("read", function () { return visible(menu) ? menu : byId("reader-tools"); }, { text: words("guide.basics.more") }),
         { text: words("guide.basics.views"), target: function () { return byId("view-tabs"); } },
         { text: words("guide.basics.settings"), target: function () { return byId("settings-btn"); } },

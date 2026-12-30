@@ -108,7 +108,7 @@
       if (now === "offered") {
         var offer = button("install-now", "", then(install));
         offer.innerHTML = PLUS;
-        offer.appendChild(make("span", "", options.text("install.menu")));
+        offer.append(make("span", "", options.text("install.menu")), make("b", "", options.text("install.go")));
         row.appendChild(offer);
         return;
       }

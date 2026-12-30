@@ -67,10 +67,13 @@ shas-radar/
 │   └── STRUCTURE.md
 ├── frontend/
 │   ├── src/
+│   │   ├── WithoutKey.tsx
 │   │   ├── browserAi.ts
 │   │   ├── currentConfig.ts
 │   │   ├── main.tsx
-│   │   └── modelDiscovery.ts
+│   │   ├── modelDiscovery.ts
+│   │   ├── modelName.ts
+│   │   └── names.ts
 │   ├── .gitignore
 │   ├── .prettierrc
 │   ├── README.md          # frontend/
@@ -310,6 +313,7 @@ shas-radar/
 │   │   ├── install-offer.test.js
 │   │   ├── learned-mishnayot.test.js
 │   │   ├── mishnah-dafim.test.js
+│   │   ├── model-name.test.js
 │   │   ├── offline-store.test.js
 │   │   ├── router.test.js
 │   │   ├── saved-first.test.js
