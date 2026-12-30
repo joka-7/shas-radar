@@ -3111,6 +3111,12 @@
     if (book === "mishnah") {
       return day.mishnayot.map(function (ref) { return { tractate: ref.tractate.he, chapter: ref.chapter }; });
     }
+    var mishnayot = dayMishnayot(day);
+    if (mishnayot) {
+      var chapters = [];
+      for (var chapter = mishnayot.chapter; chapter <= mishnayot.to.chapter; chapter++) chapters.push({ tractate: mishnayot.tractate, chapter: chapter });
+      return chapters;
+    }
     if (!day.inBavli) return [];
     // A tractate can end on the first side of its last daf (Arakhin 34a). The tractate list is known
     // only once the reader has opened; before that both sides are asked for, and skipMissingPage drops the one missing.
@@ -3451,7 +3457,7 @@
   // {learned, set(learned) -> whether it was written}; null for any other page.
   function partialDay() {
     var day = activeReaderDay();
-    if (day && (readerDay.book === "mishnah" || readerDay.book === "yerushalmi")) {
+    if (day && (readerDay.book === "mishnah" || readerDay.book === "yerushalmi" || isDafOfMishnayot(readerDay.book, day.position))) {
       var book = readerDay.book;
       return {
         key: CALENDAR_DONE_KEY,
@@ -7340,6 +7346,16 @@
     }
   }
 
+  // The mishnayot of a day of a Bavli cycle that reaches Kinnim or Middot, which have no Gemara; null for any other day.
+  function dayMishnayot(day) {
+    return day.inBavli ? null : MishnahDafim.positionOf(day.tractate.en, day.daf);
+  }
+
+  // Whether a day of a cycle opened as mishnayot although the cycle is the Bavli's.
+  function isDafOfMishnayot(book, position) {
+    return CALENDARS[book].book === "bavli" && isMishnahPosition(position);
+  }
+
   function bavliSides(day) {
     return ["a", "b"].map(function (side) { return day.tractate.he + "|" + day.daf + side; });
   }
@@ -7366,7 +7382,8 @@
   // A calendar day that is part of a chapter: the day, and in the Mishnah its mishnayot too.
   function markPartialDay(book, date, position, learned) {
     var marked = markCalendarDay(book, date, learned);
-    return (book !== "mishnah" || setDayMishnayot(position, learned)) && marked;
+    var inMishnah = book === "mishnah" || isDafOfMishnayot(book, position);
+    return (!inMishnah || setDayMishnayot(position, learned)) && marked;
   }
 
   function setDayDone(day, learned) {
@@ -7390,8 +7407,9 @@
       flashFailed(document.getElementById("calendar-day-done"), "reader.saveFailed", renderCalendarDay);
       return;
     }
-    var marked = calendarBook === "mishnah"
-      ? markPartialDay(calendarBook, day.date, mishnahDayPosition(day), learned)
+    var position = calendarDayPosition(calendarBook, day);
+    var marked = calendarBook === "mishnah" || isDafOfMishnayot(calendarBook, position)
+      ? markPartialDay(calendarBook, day.date, position, learned)
       : markCalendarDay(calendarBook, day.date, learned);
     if (!marked) {
       flashFailed(document.getElementById("calendar-day-done"), "reader.saveFailed", renderCalendarDay);
@@ -7406,7 +7424,7 @@
   function dafyomiDayCell(day, done, today) {
     var cell = el("button", "dafyomi-day");
     cell.type = "button";
-    if (CALENDARS[calendarBook].book === "bavli" && !day.inBavli) cell.title = t(locale, "dafyomi.notInBavli");
+    if (CALENDARS[calendarBook].book === "bavli" && !calendarDayPosition(calendarBook, day)) cell.title = t(locale, "dafyomi.notInBavli");
     if (day.date === today) cell.classList.add("today");
     if (day.date === calendarSelected) cell.classList.add("selected");
     var isDone = dayIsDone(day, done);
@@ -7606,7 +7624,7 @@
       date.toLocaleDateString(dafyomiLocale(), { weekday: "long", day: "numeric", month: "long" });
     document.getElementById("calendar-day-title").textContent = calendarDayLearning(selected) + " — " + when;
     var open = document.getElementById("calendar-day-open");
-    open.hidden = CALENDARS[calendarBook].book === "bavli" && !selected.inBavli;
+    open.hidden = CALENDARS[calendarBook].book === "bavli" && !calendarDayPosition(calendarBook, selected);
     open.textContent = t(locale, "calendar.open");
     var learned = dayIsDone(selected, readDone());
     var mark = document.getElementById("calendar-day-done");
@@ -8260,6 +8278,8 @@
       return;
     }
     var position = calendarDayPosition(calendarBook, day);
+    // Read as mishnayot, the day would otherwise turn the next visit's calendar to Mishna Yomi (loadCalendarBook).
+    if (isDafOfMishnayot(calendarBook, position)) rememberCalendarCycle();
     startReaderDay(calendarBook, day, position);
     openLastRead(position, true);
   });
@@ -8276,7 +8296,7 @@
     if (book === "mishnah") return mishnahDayPosition(day);
     if (CALENDARS[book].chapters) return { tractate: day.tractate.he, chapter: day.chapter, mishnah: 1, to: { chapter: day.lastChapter, mishnah: 999 } };
     if (book === "yerushalmi") return yerushalmiDayPosition(day);
-    return day.inBavli ? { tractate: day.tractate.he, daf: day.daf, amud: day.side || "a" } : null;
+    return day.inBavli ? { tractate: day.tractate.he, daf: day.daf, amud: day.side || "a" } : dayMishnayot(day);
   }
 
   // The nearest earlier day of the cycle that has a page; null when the server cannot say.
@@ -8371,13 +8391,17 @@
     }
     showDafyomi();
   });
-  function chooseCalendarCycle(key) {
-    calendarBook = key;
+  function rememberCalendarCycle() {
     try {
       localStorage.setItem(CALENDAR_BOOK_KEY, calendarBook);
     } catch (err) {
       /* the choice holds until the page is reloaded */
     }
+  }
+
+  function chooseCalendarCycle(key) {
+    calendarBook = key;
+    rememberCalendarCycle();
     showDafyomi();
   }
 

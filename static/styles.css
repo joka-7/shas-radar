@@ -1934,6 +1934,8 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .reminder-note:empty { display: none; }
 /* Each action in the day card has its own tint, so they are told apart at a glance. */
 .copy.copy-open, .copy#calendar-day-open { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* A day with no page here (Shekalim) has nothing to open; .copy sets a display that outranks the hidden attribute. */
+.copy#calendar-day-open[hidden] { display: none; }
 #calendar-day-done, #daily-learned { background: #e2f1e6; border-color: #6aa078; color: #1f5a33; }
 #calendar-day-done[aria-pressed="true"], #daily-learned[aria-pressed="true"] { background: #2f7a49; border-color: #2f7a49; color: #fff; }
 #daily-yesterday { background: #fbefd5; border-color: #c9a14a; color: #6b4a0f; }

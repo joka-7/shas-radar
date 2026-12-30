@@ -321,7 +321,7 @@ the allowlist stay a plain list rather than a stricter per-request check.
 | `GET /api/health` | — | `status`, `words`, `tractates`, `source`, `license`, `books`, `loadedBooks`, `commit`; `memory` (the report of `/api/health/memory`) only with that header (the counts describe the default book) |
 | `GET /api/books` | — | `default`, `books[]` of `id`, `he`, `en`, `citationScheme`, `tractates`, `source`, `textSource`, `license`, `loaded`, `commentary` (the id of the enabled book that comments on it, or `null`), `commentaries[]` of `id`, `he`, `en` (every enabled commentary on its pages, Rashi first); read from each dataset's header, so listing never loads a book |
 | `GET /api/tractates` | `book` | That book's tractate list, grouped by seder; each has `pageRange` (`{first, last}` as `{daf, amud}`, or `null` for a book not numbered by daf) and `chapters` (how many, or `null` for a book not numbered by chapter) |
-| `GET /api/dafyomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2012-08) | `month`, `days[]` of `date`, `tractate` (`he`, `en`), `daf`, `inBavli` (false for Shekalim, Kinnim and Middot, which the cycle reads but the app has no Bavli page for) — see `app/dafyomi.py` |
+| `GET /api/dafyomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2012-08) | `month`, `days[]` of `date`, `tractate` (`he`, `en`), `daf`, `inBavli` (false for Shekalim, Kinnim and Middot, which the cycle reads but the app has no Bavli page for; the page opens Kinnim and Middot as mishnayot, see "Kinnim and Middot in the Bavli's cycles") — see `app/dafyomi.py` |
 | `GET /api/mishnah` | `tractate` (Hebrew name, as the Mishnah spells it, e.g. `משנה ברכות`), `chapter`, `book` (default `mishnah`) | `book`, `tractate`, `chapter`, `chapterHe`, `citation`, `sefariaUrl`, `license`, `mishnayot[]` of `section`, `sectionHe`, `text`, `previous` and `next` (`{chapter}` or `null`) — see `chapter_text` in `app/reader.py`; 400 `not_chaptered` for a book numbered by daf |
 | `GET /api/mishnah-commentary` | `tractate` (Hebrew name), `chapter`, `commentary` (an id from `/api/books`'s Mishnah entry), all required | `commentary`, `tractate`, `chapter`, `license`, `mishnayot[]` of `section` and `comments[]` (only mishnayot it has comments on); 400 `unknown_commentary`, `unknown_tractate`, `not_chaptered` — see `app/mishnah_commentary.py` |
 | `GET /api/mishnayomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2017-01) | `month`, `days[]` of `date`, `mishnayot[]` of `tractate` (`he`, `en`, as the Mishnah book names it), `chapter`, `mishnah` — the day's two mishnayot as the cycle counts them; see `app/mishnayomi.py` |
@@ -394,6 +394,15 @@ changes nothing, and clearing one mishnah splits its run. `syncLearnedMishnayot`
 opened from the calendar, or from Az Kavanu, for part of a chapter (`partialDay`) the "learned" button is the day's; opened any
 other way it is the chapter's. The map is one
 of the `marks` Google Drive sync carries; an app from before it ignores it.
+
+## Kinnim and Middot in the Bavli's cycles — `static/mishnah-dafim.js`
+
+The Bavli's cycles read Kinnim 23–25 and Middot 34–37, dafim of the printed Shas that hold Mishnah alone.
+`positionOf(tractate, daf)` gives the mishnayot of such a daf as a reader position (`tractate` as the Mishnah book
+names it, `chapter`, `mishnah`, `to`), or `null` for any other daf, Shekalim's included. `calendarDayPosition` in
+`static/app.js` opens the day there, like a Mishna Yomi day: only its mishnayot are shown, and marking it learned
+marks them too (`markPartialDay`). The table is in the page and not in the API's answer because a calendar month
+kept on a device is never fetched again.
 
 ## `app/feedback.py` — feedback as a GitHub issue
 

@@ -224,8 +224,9 @@ month names come from the browser's own calendar data, so they need no server.
 
 - **Gemara, Daf Yomi** (`app/dafyomi.py`, `GET /api/dafyomi`): one daf a day from the cycle's fixed
   start date, checked against `@hebcal/learning` over a whole cycle. A day shows done once both sides
-  of its daf are marked with the reader's done button; Shekalim, Kinnim and Middot are in the cycle
-  but are not Bavli pages here.
+  of its daf are marked with the reader's done button. Kinnim and Middot have no Gemara, so a day of theirs opens the
+  mishnayot printed on its daf (`static/mishnah-dafim.js`); Shekalim is the Yerushalmi's, so its days
+  have no page to open.
 - **Mishnah, Mishna Yomi** (`app/mishnayomi.py`, `GET /api/mishnayomi`): two mishnayot a day for 2,096
   days, from Berakhot 1:1 on 2021-12-25, the same cycle since at least 2017. Its table
   (`data/mishnayomi.json`) is the cycle's own: it counts some chapters' mishnayot differently from the
