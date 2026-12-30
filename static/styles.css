@@ -1511,15 +1511,16 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 #reader.reader-mishnah .reader-amud,
 #reader.reader-mishnah .reader-views { display: none; }
 .mishnah-number { color: var(--accent); }
-/* A mishnah's title (settings: "הצג כותרות"): the page's sans font and a colour of its own, and never
-   part of a selection, so it is not taken for the mishnah or copied with it. */
-.mishnah-title {
-  margin: 1rem 0 .15rem;
-  font: 700 calc(.95rem * var(--read-scale)) / 1.4 var(--font);
-  color: var(--accent-text);
+/* A mishnah's title (settings: "הצג כותרות"): gold behind the words alone, so it is not taken for a commentary's
+   button, and never part of a selection, so it is not copied with the mishnah. */
+.passage-title {
+  margin: 1.6rem 0 .5rem;
+  font: 500 calc(1.05rem * var(--read-scale)) / 1.9 var(--font-verse);
+  color: var(--exact);
   user-select: none;
   -webkit-user-select: none;
 }
+.passage-title span { padding: .22rem .6rem; border-radius: 7px; background: var(--gold-soft); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .mishnah-learned { position: relative; width: 1.5rem; height: 1.5rem; margin-inline: .1rem .4rem; padding: 0; border: 1.5px solid var(--accent); border-radius: 50%; background: none; font-size: .85rem; line-height: 1; vertical-align: middle; cursor: pointer; }
 .mishnah-learned::before { content: ""; position: absolute; inset: -.6rem; }
 .mishnah-learned[aria-pressed="true"] { color: var(--surface); background: var(--accent); }

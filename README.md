@@ -335,7 +335,7 @@ The reader reads four books: the Bavli by daf, and the Mishnah, the Tosefta and 
 
 ### Titles in the Mishnah
 
-With "הצג כותרות" on in the settings (`shas-radar:mishnah-titles`, off by default) the reader puts a short Hebrew title above each mishnah (`drawMishnahTitles` in `static/app.js`, `.mishnah-title`). The titles were written for the app from the mishnah's text and the commentaries in the app, and are kept in `static/mishnah-titles.json`: a tractate's English name, then a chapter, then a mishnah's number and its title. A title names the subject and takes no side where there is a dispute. Every mishnah of the six orders has one (`tests/test_mishnah_titles.py`). The page fetches the file (about 85 KB) only while the setting is on. The service worker keeps the copy it fetched, so from then on the titles show with no connection too. They are not part of a copy, a share or a search in the chapter.
+With "הצג כותרות" on in the settings (`shas-radar:mishnah-titles`, off by default) the reader puts a short Hebrew title above each mishnah (`drawMishnahTitles` in `static/app.js`, `.passage-title`). The titles were written for the app from the mishnah's text and the commentaries in the app, and are kept in `static/mishnah-titles.json`: a tractate's English name, then a chapter, then a mishnah's number and its title. A title names the subject and takes no side where there is a dispute. Every mishnah of the six orders has one (`tests/test_mishnah_titles.py`). The page fetches the file (about 85 KB) only while the setting is on. The service worker keeps the copy it fetched, so from then on the titles show with no connection too. They are not part of a copy, a share or a search in the chapter.
 
 ### Saving, recent pages, saved searches and download
 

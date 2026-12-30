@@ -3939,7 +3939,7 @@
     var nodes = [];
     var walker = document.createTreeWalker(readerPageEl, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
-        return node.parentElement.closest(".reader-position, .mishnah-title, summary, button, .credit-fold, .study-links, [hidden]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        return node.parentElement.closest(".reader-position, .passage-title, summary, button, .credit-fold, .study-links, [hidden]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
       },
     });
     while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -5685,9 +5685,16 @@
     }).catch(function () { /* the chapter is read without titles; tried again on the next chapter */ });
   }
 
+  // The words sit in a span of their own: the colour is behind them and not across the page.
+  function passageTitle(words) {
+    var title = hebrewSpan("h3", "passage-title", null);
+    title.appendChild(el("span", null, words));
+    return title;
+  }
+
   // Put the titles over the open chapter, or take them away.
   function drawMishnahTitles() {
-    readerPageEl.querySelectorAll(".mishnah-title").forEach(function (title) { title.remove(); });
+    readerPageEl.querySelectorAll(".passage-title").forEach(function (title) { title.remove(); });
     if (!isMishnahData(readerData) || !showMishnahTitles()) return;
     if (!mishnahTitles) {
       loadMishnahTitles();
@@ -5696,7 +5703,7 @@
     var titles = (mishnahTitles[readerData.tractate.en] || {})[readerData.chapter] || {};
     readerPageEl.querySelectorAll(".reader-segment[data-mishnah]").forEach(function (row) {
       if (!titles[row.dataset.mishnah]) return;
-      var title = hebrewSpan("h3", "mishnah-title", titles[row.dataset.mishnah]);
+      var title = passageTitle(titles[row.dataset.mishnah]);
       // Hidden with its mishnah where only a day's mishnayot are shown (markMishnahRange).
       title.classList.toggle("reader-range-outside", row.classList.contains("reader-range-outside"));
       row.before(title);
