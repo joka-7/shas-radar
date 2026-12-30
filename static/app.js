@@ -1155,8 +1155,7 @@
     }
     var free = loadExternalChatFavorite();
     var key = count > 1 ? "aiSettings.keysMany" : count ? "aiSettings.keysOne" : free ? "aiSettings.keysFree" : "aiSettings.keysNone";
-    var name = free && (free.nameKey ? t(locale, free.nameKey) : free.name);
-    document.getElementById("ai-keys-count").textContent = t(locale, key, { n: count, name: name });
+    document.getElementById("ai-keys-count").textContent = t(locale, key, { n: count, name: free && free.name });
   }
   aiSection.addEventListener("toggle", showKeyCount);
   window.addEventListener(LOCALE_CHANGED_EVENT, showKeyCount);
@@ -1187,7 +1186,7 @@
       buildUrl: function (q) { return "https://claude.ai/new?" + new URLSearchParams({ q: q }); },
     },
     {
-      id: "gemini", nameKey: "external.googleAiMode", homeUrl: "https://www.google.com/",
+      id: "gemini", name: "Google AI Mode", homeUrl: "https://www.google.com/",
       buildUrl: function (q) { return "https://www.google.com/search?" + new URLSearchParams({ q: q, udm: "50" }); },
     },
     {
@@ -1256,7 +1255,7 @@
     EXTERNAL_CHAT_PROVIDERS.forEach(function (provider) {
       var link = document.createElement("a");
       link.className = "external-link";
-      link.textContent = provider.nameKey ? t(locale, provider.nameKey) : provider.name;
+      link.textContent = provider.name;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.href = (question && provider.buildUrl) ? provider.buildUrl(question) : provider.homeUrl;
@@ -1294,8 +1293,7 @@
     actions.appendChild(settingsBtn);
 
     if (favorite) {
-      var favoriteName = favorite.nameKey ? t(locale, favorite.nameKey) : favorite.name;
-      var askBtn = el("button", "connections-ask-favorite-btn", t(locale, "connections.noProvider.askFavorite", { favorite: favoriteName }));
+      var askBtn = el("button", "connections-ask-favorite-btn", t(locale, "connections.noProvider.askFavorite", { favorite: favorite.name }));
       askBtn.type = "button";
       askBtn.addEventListener("click", function () {
         copyToClipboard(question);

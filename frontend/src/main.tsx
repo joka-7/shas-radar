@@ -13,7 +13,7 @@
  * source needs Node, and only when someone edits it (see frontend/README).
  */
 
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   saveConfig,
@@ -24,6 +24,7 @@ import {
 } from "modeldispatcher-browser-agent";
 import { loadCurrentConfig } from "./currentConfig";
 import { ModelPicker, type Locale } from "modeldispatcher-react-ui";
+import { watchModelNames } from "./names";
 import { KeyNote, WithoutKey } from "./WithoutKey";
 import "modeldispatcher-react-ui/styles.css";
 
@@ -56,6 +57,9 @@ function Picker(): JSX.Element {
     return () => window.removeEventListener(LOCALE_CHANGED_EVENT, handleLocaleChanged);
   }, []);
 
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => (root.current ? watchModelNames(root.current) : undefined), []);
+
   function handleConfigChange(next: AgentConfig): void {
     setConfig(next);
     saveConfig(next, undefined, CONFIG_KEYS);
@@ -69,7 +73,7 @@ function Picker(): JSX.Element {
   const hasProvider = config.providers.length > 0; // as the picker itself tells the two states apart
 
   return (
-    <div className={hasProvider ? undefined : "without-key"}>
+    <div ref={root} className={hasProvider ? undefined : "without-key"}>
       {!hasProvider && (
         <WithoutKey locale={locale} favorite={favorite} onFavoriteChange={handleFavoriteChange} />
       )}

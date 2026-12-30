@@ -602,7 +602,8 @@ as a small React island (see "Frontend build step" below) -- a visitor can
 add their own key for Gemini, OpenAI, Anthropic or Groq (several per vendor
 if they like, tried in order), point it at a local Ollama, and pick a
 favorite free AI app as their no-key fallback. While there is no key, a box above
-the steps offers that choice first (`frontend/src/WithoutKey.tsx`).
+the steps offers that choice first (`frontend/src/WithoutKey.tsx`). Models are
+listed by readable names (`frontend/src/names.ts`); their ids are what is saved.
 
 A key a visitor adds:
 

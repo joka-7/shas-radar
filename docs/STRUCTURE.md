@@ -71,7 +71,9 @@ shas-radar/
 │   │   ├── browserAi.ts
 │   │   ├── currentConfig.ts
 │   │   ├── main.tsx
-│   │   └── modelDiscovery.ts
+│   │   ├── modelDiscovery.ts
+│   │   ├── modelName.ts
+│   │   └── names.ts
 │   ├── .gitignore
 │   ├── .prettierrc
 │   ├── README.md          # frontend/
@@ -300,6 +302,7 @@ shas-radar/
 │   │   ├── guide.test.js
 │   │   ├── install-offer.test.js
 │   │   ├── learned-mishnayot.test.js
+│   │   ├── model-name.test.js
 │   │   ├── offline-store.test.js
 │   │   ├── router.test.js
 │   │   ├── saved-first.test.js

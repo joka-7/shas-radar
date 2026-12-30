@@ -616,7 +616,6 @@ var I18N = (function () {
 
       "external.copiedToast": "השאלה הועתקה — הדביקו אותה בצ'אט שנפתח",
       "external.questionIntro": "הנה תוצאות חיפוש מתוך הש״ס. מה מחבר ביניהן?",
-      "external.googleAiMode": "מצב AI של גוגל",
 
       "error.title": "שגיאה",
       "error.generic": "החיפוש נכשל",
@@ -1236,7 +1235,6 @@ var I18N = (function () {
 
       "external.copiedToast": "Question copied — paste it into the chat that opens",
       "external.questionIntro": "Here are search results from the Babylonian Talmud. What connects them?",
-      "external.googleAiMode": "Google AI Mode",
 
       "error.title": "Error",
       "error.generic": "Search failed",
@@ -1856,7 +1854,6 @@ var I18N = (function () {
 
       "external.copiedToast": "Question copiée — collez-la dans le chat qui s'ouvre",
       "external.questionIntro": "Voici des résultats de recherche dans le Talmud de Babylone. Qu'est-ce qui les relie ?",
-      "external.googleAiMode": "Mode IA de Google",
 
       "error.title": "Erreur",
       "error.generic": "La recherche a échoué",
