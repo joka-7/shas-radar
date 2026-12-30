@@ -32,7 +32,8 @@ def test_each_part_names_tractates_the_settings_list(client, sizes):
         book = part["book"]
         if book not in listed:
             body = client.get("/api/tractates", params={"book": book}).json()
-            listed[book] = {tractate["he"] for tractate in body["tractates"]}
+            tractates = [*body["tractates"], *body.get("printedDafim", [])]
+            listed[book] = {tractate["he"] for tractate in tractates}
         assert set(part["tractates"]) <= listed[book]
         assert part["bytes"] == sum(part["tractates"].values()) > 0
 

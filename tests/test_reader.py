@@ -29,6 +29,14 @@ def client():
     return TestClient(app)
 
 
+class TestSidesWithoutGemara:
+    def test_nazir_33b_is_a_page_with_no_text_between_its_neighbours(self):
+        page = page_text(library, "bavli", "נזיר", 33, 1)
+        assert (page.segments, page.previous, page.next) == ([], (33, 0), (34, 0))
+        assert page_text(library, "bavli", "נזיר", 33, 0).next == (33, 1)
+        assert page_text(library, "bavli", "נזיר", 34, 0).previous == (33, 1)
+
+
 class TestPageText:
     def test_gives_the_page_in_reading_order_with_its_citation(self):
         page = page_text(library, "bavli", BERAKHOT, 2, 0)

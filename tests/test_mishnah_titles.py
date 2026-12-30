@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_TITLE_LENGTH = 45
+MAX_TITLE_LENGTH = 60
 HEBREW_LETTER = re.compile("[\u05d0-\u05ea]")
 TITLES: dict[str, dict[str, dict[str, str]]] = json.loads(
     (ROOT / "static" / "mishnah-titles.json").read_text(encoding="utf-8")

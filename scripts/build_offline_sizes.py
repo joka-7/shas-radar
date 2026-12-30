@@ -65,6 +65,17 @@ def _part(book: str, tractates: dict[str, int]) -> dict[str, Any]:
     return {"book": book, "bytes": sum(kept.values()), "tractates": kept}
 
 
+def _in_print_order(
+    bavli: list[dict[str, Any]], printed: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The Bavli's tractates with those only the print has, each after the one it follows there."""
+    return [
+        tractate
+        for listed in bavli
+        for tractate in (listed, *(extra for extra in printed if extra["after"] == listed["en"]))
+    ]
+
+
 def _title(tractate: dict[str, Any]) -> str:
     return tractate.get("sefariaTitle") or tractate["en"]
 
@@ -75,13 +86,22 @@ def sizes(data_dir: Path = DATA_DIR, bundles: Path = PAGE_BUNDLES) -> dict[str, 
     parts: dict[str, Any] = {}
     for book in ("mishnah", "yerushalmi", "tosefta"):
         parts[book] = _part(book, {t["he"]: _text_size(t["sections"]) for t in loaded[book]})
+    printed = _tractates("printed-dafim", data_dir)
+    # Saving one of these saves the Mishnah commentaries beside it too.
+    beside_printed = {t["he"]: 0 for t in printed}
     for commentary in ("bartenura", "rambam", "tosafot-yom-tov"):
         members = _members(commentary, data_dir)
+        for tractate in printed:
+            member = f"{tractate['source']['sefariaTitle']}.json"
+            beside_printed[tractate["he"]] += members.get(member, 0)
         parts[commentary] = _part(
             "mishnah", {t["he"]: members.get(f"{_title(t)}.json", 0) for t in loaded["mishnah"]}
         )
-    bavli = loaded["bavli"]
-    parts["bavli-text"] = _part("bavli", {t["he"]: _text_size(t["sections"]) for t in bavli})
+    bavli = _in_print_order(loaded["bavli"], printed)
+    parts["bavli-text"] = _part(
+        "bavli",
+        {t["he"]: _text_size(t["sections"]) + beside_printed.get(t["he"], 0) for t in bavli},
+    )
     for name, prefix in (
         ("rashi", "Rashi on "),
         ("tosafot", "Tosafot on "),

@@ -320,8 +320,8 @@ the allowlist stay a plain list rather than a stricter per-request check.
 | `GET /api/health/memory` | `Authorization: Bearer <HEALTH_TOKEN>`, else 404 | `rssMb`, `softLimitMb`, `hardLimitMb`, `forcedEvictions`, `refusedLoads`, `loadedBooks`, `loadedTractates`, `caches` (`entries`, `maxEntries`, `hits`, `misses`, `evictions` for books, commentaries, Mishnah commentaries); loads nothing |
 | `GET /api/health` | — | `status`, `words`, `tractates`, `source`, `license`, `books`, `loadedBooks`, `commit`; `memory` (the report of `/api/health/memory`) only with that header (the counts describe the default book) |
 | `GET /api/books` | — | `default`, `books[]` of `id`, `he`, `en`, `citationScheme`, `tractates`, `source`, `textSource`, `license`, `loaded`, `commentary` (the id of the enabled book that comments on it, or `null`), `commentaries[]` of `id`, `he`, `en` (every enabled commentary on its pages, Rashi first); read from each dataset's header, so listing never loads a book |
-| `GET /api/tractates` | `book` | That book's tractate list, grouped by seder; each has `pageRange` (`{first, last}` as `{daf, amud}`, or `null` for a book not numbered by daf) and `chapters` (how many, or `null` for a book not numbered by chapter) |
-| `GET /api/dafyomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2012-08) | `month`, `days[]` of `date`, `tractate` (`he`, `en`), `daf`, `inBavli` (false for Shekalim, Kinnim and Middot, which the cycle reads but the app has no Bavli page for) — see `app/dafyomi.py` |
+| `GET /api/tractates` | `book` | That book's tractate list, grouped by seder; each has `pageRange` (`{first, last}` as `{daf, amud}`, or `null` for a book not numbered by daf) and `chapters` (how many, or `null` for a book not numbered by chapter). For `bavli` also `printedDafim`, see `app/printed_dafim.py` |
+| `GET /api/dafyomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2012-08) | `month`, `days[]` of `date`, `tractate` (`he`, `en`), `daf`, `inBavli` (true for every tractate since Shekalim, Kinnim and Middot have pages; kept for a copy of the app from before) — see `app/dafyomi.py` |
 | `GET /api/mishnah` | `tractate` (Hebrew name, as the Mishnah spells it, e.g. `משנה ברכות`), `chapter`, `book` (default `mishnah`) | `book`, `tractate`, `chapter`, `chapterHe`, `citation`, `sefariaUrl`, `license`, `mishnayot[]` of `section`, `sectionHe`, `text`, `previous` and `next` (`{chapter}` or `null`) — see `chapter_text` in `app/reader.py`; 400 `not_chaptered` for a book numbered by daf |
 | `GET /api/mishnah-commentary` | `tractate` (Hebrew name), `chapter`, `commentary` (an id from `/api/books`'s Mishnah entry), all required | `commentary`, `tractate`, `chapter`, `license`, `mishnayot[]` of `section` and `comments[]` (only mishnayot it has comments on); 400 `unknown_commentary`, `unknown_tractate`, `not_chaptered` — see `app/mishnah_commentary.py` |
 | `GET /api/mishnayomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` before 2017-01) | `month`, `days[]` of `date`, `mishnayot[]` of `tractate` (`he`, `en`, as the Mishnah book names it), `chapter`, `mishnah` — the day's two mishnayot as the cycle counts them; see `app/mishnayomi.py` |
@@ -329,7 +329,7 @@ the allowlist stay a plain list rather than a stricter per-request check.
 | `GET /api/dafweekly`, `GET /api/amudyomi` | `month` (`YYYY-MM`, required; 400 `month_out_of_range` outside `data/hebcal-calendars.json`'s span) | `month`, `days[]` of `date`, `tractate` (`he`, `en`), `daf`, `inBavli`, and for Amud Yomi `side` (`a`/`b`) — see `app/hebcalcycles.py` |
 | `GET /api/perekyomi`, `GET /api/avot` | the same | `month`, `days[]` of `date`, `tractate` (`he`, `en`, as the Mishnah book names it), `chapter`, `lastChapter` |
 | `GET /api/daf/translation` | `tractate` (Hebrew name), `daf`, `amud`, `book`: `license` and `segments[]`, one English string per Hebrew paragraph of the page from `data/gemara-en.zip` (`app/gemara_translation.py`); `{license: null, segments: []}` where there is none; 400 `unknown_tractate` / `unknown_book` |
-| `GET /api/daf` | `tractate` (Hebrew name), `daf`, `amud` (`a`/`b`), `book` | `book`, `tractate`, `daf`, `amud`, `citation`, `sefariaUrl`, `license`, `segments[]` (vocalized paragraphs), `plainSegments[]` (the same as the print has it: no niqqud, no modern punctuation, via `printed_text`, for the page layout), `printUrl` (HebrewBooks' PDF address for the page, or `null` for Tamid; see the note in `app/reader.py` on which numbers are confirmed), `previous` and `next` (`{daf, amud}` or `null`) |
+| `GET /api/daf` | `tractate` (Hebrew name), `daf`, `amud` (`a`/`b`), `book` | `book`, `tractate`, `daf`, `amud`, `citation`, `sefariaUrl`, `license`, `segments[]` (vocalized paragraphs), `plainSegments[]` (the same as the print has it: no niqqud, no modern punctuation, via `printed_text`, for the page layout), `printUrl` (HebrewBooks' PDF address for the page, or `null` for Tamid; see the note in `app/reader.py` on which numbers are confirmed), `previous` and `next` (`{daf, amud}` or `null`); for Shekalim, Kinnim and Middot also `source`, `places` and `commentaries` (`app/printed_dafim.py`) |
 | `GET /api/commentary` | `tractate` (Hebrew name), `daf`, `amud` (`a`/`b`), `book`, `commentary` (optional: `rashi`, the default, or an enabled display-only id) | `book`, `tractate`, `citation`, `sefariaUrl`, `license` (the commentary tractate's own), `comments[]` of `ref`, `text`, `plain` (`text` as the print has it, via `printed_text`), `sefariaUrl`; a page with no Rashi gives `comments: []`. For a display-only commentary: `plain` only for Tosafot (the one set in the page layout), `sefariaUrl` is `null`, `text` may carry `<b>`, `<small>` and `<big>`, and `aligned` says whether its paragraph numbers can be trusted |
 | `GET /api/search` | `q`, `before`, `after`, `limit`, `tractate`, `offset`, `book`, `lang` (`en` searches the English of the Bavli, `app/gemara_search.py`: results carry `lang: "en"`, 400 `invalid_query` for a query with no English words, 503 if the index cannot be built; other books find nothing) (`tractate` is required for a book searched by tractate, Rashi: 400 `tractate_required`; 400 `unknown_tractate` for one it lacks) | `before`, `after`, `groups[]`; each result carries `book` and `ref` |
 | `GET /api/proximity` | `a`, `b`, `within`, `limit`, `book`, `tractate` (required for Rashi, as for search) | `total`, `results[]` |
@@ -394,6 +394,29 @@ changes nothing, and clearing one mishnah splits its run. `syncLearnedMishnayot`
 opened from the calendar, or from Az Kavanu, for part of a chapter (`partialDay`) the "learned" button is the day's; opened any
 other way it is the chapter's. The map is one
 of the `marks` Google Drive sync carries; an app from before it ignores it.
+
+## Shekalim, Kinnim and Middot by daf — `app/printed_dafim.py`
+
+`scripts/build_printed_dafim.py` writes `data/printed-dafim.json.gz`: `PRINTED_TRACTATES` holds where each page
+begins (`PageStart`; `cut` when it begins inside a paragraph, which is then on both pages) and `lay_out` gives each
+page's `segments` and their `places` in the source text. `PrintedDafim` reads the file the first time one of the
+three is asked for, into `Tractate`s numbered by daf, so `tractate_page` in `app/reader.py` serves them as it does
+the Bavli's; the Yerushalmi's and the Mishnah's own datasets are not loaded for it. They are not in the Bavli's
+`Corpus`, so a search does not find them twice.
+
+- `GET /api/daf` adds `source` (`book`, `he`, `en`), `places` (a location per segment) and `commentaries`.
+- `GET /api/tractates?book=bavli` lists them apart, in `printedDafim`, each with `after` (the tractate it follows
+  in print) and `commentaries`; `withPrintedDafim` in `static/app.js` puts them in the reader's list.
+- `GET /api/commentary` answers for Kinnim and Middot with the Mishnah's commentaries (`mishnah_commentary_on_page`).
+
+In `static/app.js`, `printedDaf()` is the page or tractate on screen when it is one of these: it decides the
+commentaries, the views offered (`effectiveReaderView`) and the scan (`scanUrl`). `placeLabel` puts the chapter and
+mishnah over the first paragraph of each, and `drawTitlesByPlace` the titles of `mishnah-titles.json`. On two days
+of the Daf Yomi the next tractate begins on the same daf (Kinnim on Meilah 22, Tamid on Kinnim 25):
+`secondDayPosition` gives it, and the day shows a second button (`#calendar-day-open-second`).
+
+`SIDES_WITHOUT_GEMARA` in `app/reader.py` lists a side that is all Tosafot in the print (Nazir 33b): a page with no
+segments between its neighbours, for which `renderSideWithoutGemara` shows a message and a button to the next side.
 
 ## `app/feedback.py` — feedback as a GitHub issue
 
@@ -471,6 +494,8 @@ Arrange–Act–Assert throughout, no mocking of the corpus itself.
 | `tests/test_hebcalcycles.py` | Amud Yomi sides and Daf-a-Week weeks, every covered day a real daf of its tractate, the library's tractate spellings, Perek Yomi names, months outside the file, and the three endpoints' shapes and errors |
 | `tests/test_build_yerushalmi_yomi.py` | Reading a day of Sefaria's calendar (tractate, daf, ref), a resting day, the request URL, and retries (the network is faked) |
 | `tests/test_mishnah_commentary.py` | Enabling commentaries from the environment, each archive's first mishna on the real data (opening on its words), a chapter past the end, the errors, and `/api/mishnah-commentary` and the Mishnah's entry in `/api/books` |
+| `tests/test_printed_dafim.py` | Shekalim, Kinnim and Middot by daf on the real data: their pages, that they hold the source text whole and in order, their commentaries, and what the API answers for them |
+| `tests/test_build_printed_dafim.py` | Laying paragraphs out by page, cut ones included, and that the shipped file is what the datasets give |
 | `tests/test_books.py` | The registry and `ENABLED_BOOKS` parsing, per-book lazy loading under a lock, and every shipped dataset (header matches corpus, unique tractate names, no markup or entities left in the text) |
 | `tests/test_build_dataset.py` | The build script's pure helpers: cleaning (with and without markup), the nested-text walk, table-of-contents lookup, and writing the zip |
 | `tests/test_ai.py` | `build_prompt` (language, group/result/word caps, history order and cap) `build_chat_prompt` (page and selection context, caps, newest turns kept) and `POST /api/analyze/prompt` and `POST /api/chat/prompt` (success, invalid bodies including a visitor key, and that the old server-side AI endpoints are gone) — pure, no network |

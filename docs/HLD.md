@@ -227,6 +227,9 @@ time a request asks for one and then stay resident until `MAX_CACHED_BOOKS` or t
 memory guard drops the least recently used (the default book is pinned); a book
 dropped is read again on its next request, which costs 0.5 to 5 seconds.
 
+`printed-dafim.json.gz` (~70 KB) is Shekalim, Kinnim and Middot laid out by the daf of the printed Shas,
+from the Yerushalmi's and the Mishnah's text; `app/printed_dafim.py` reads it when one of them is opened.
+
 `steinsaltz.zip` (~12 MB) and `tosafot.zip` (~5 MB) are the stores that are not loaded that way: each is a
 zip with a member per tractate, `CommentaryStore` opens it and reads one member
 when a page of that tractate is asked for, and keeps the last `MAX_CACHED_TRACTATES` (four) in memory.

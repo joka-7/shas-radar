@@ -65,6 +65,11 @@ HEBREWBOOKS_NUMBERS = {
 }
 
 
+# Sides of a daf the print gives wholly to Tosafot: the Gemara goes on from the side before to the
+# side after. They are pages all the same (the Amud Yomi has a day for one), with no text here.
+SIDES_WITHOUT_GEMARA: dict[str, tuple[Ref, ...]] = {"Nazir": ((33, 1),)}
+
+
 class ReaderError(BookError):
     """Base class for errors reading a page."""
 
@@ -189,8 +194,9 @@ def page_text(library: BookLibrary, book_id: str, tractate_he: str, daf: int, am
         amud: ``0`` for side a, ``1`` for side b.
 
     Returns:
-        The page's paragraphs in reading order. ``previous`` and ``next`` are
-        the neighbouring pages that have text, ``None`` at either end.
+        The page's paragraphs in reading order; none on a side in
+        ``SIDES_WITHOUT_GEMARA``. ``previous`` and ``next`` are the
+        neighbouring pages, ``None`` at either end.
 
     Raises:
         UnknownBookError: If ``book_id`` is not an enabled book.
@@ -202,15 +208,31 @@ def page_text(library: BookLibrary, book_id: str, tractate_he: str, daf: int, am
     tractate = library.corpus(book.id).tractate_by_name(tractate_he)
     if tractate is None:
         raise TractateNotFoundError(tractate_he)
+    return tractate_page(book, tractate, daf, amud)
+
+
+def tractate_page(book: Book, tractate: Tractate, daf: int, amud: int) -> DafPage:
+    """One page of a tractate that is already at hand, as :func:`page_text` gives it.
+
+    Args:
+        book: The book the page is read as part of.
+        tractate: The tractate, numbered by daf and amud.
+        daf: The page number.
+        amud: ``0`` for side a, ``1`` for side b.
+
+    Raises:
+        NotPagedBookError: If the tractate is not numbered by daf and amud.
+        PageNotFoundError: If the tractate has no such page.
+    """
     if not is_paged(tractate):
         raise NotPagedBookError(book.id)
 
     ref = (daf, amud)
-    segments = [segment.text for _, segment in tractate.segments_under(ref)]
-    if not segments:
+    pages = sorted([*tractate.page_refs(), *SIDES_WITHOUT_GEMARA.get(tractate.en, ())])
+    if ref not in pages:
         raise PageNotFoundError(f"{tractate.he} {daf}{_amud_name(amud)}")
 
-    pages = tractate.page_refs()
+    segments = [segment.text for _, segment in tractate.segments_under(ref)]
     index = pages.index(ref)
     return DafPage(
         book=book,

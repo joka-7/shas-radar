@@ -61,7 +61,9 @@ def main() -> int:
 
     response = TestClient(app).get("/api/tractates", params={"book": "bavli"})
     response.raise_for_status()
-    urls = [f"{SITE_URL}/", f"{SITE_URL}/dafyomi", *page_urls(response.json()["tractates"])]
+    listed = response.json()
+    tractates = [*listed["tractates"], *listed["printedDafim"]]
+    urls = [f"{SITE_URL}/", f"{SITE_URL}/dafyomi", *page_urls(tractates)]
     SITEMAP.write_text(render(urls), encoding="utf-8")
     print(f"wrote {SITEMAP} ({len(urls)} addresses)")
     return 0

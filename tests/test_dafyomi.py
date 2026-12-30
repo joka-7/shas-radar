@@ -66,12 +66,18 @@ class TestDafyomiEndpoint:
             "inBavli": True,
         }
 
-    def test_flags_tractates_that_are_not_pages_of_the_bavli(self):
+    @pytest.mark.parametrize("tractate", CYCLE, ids=lambda tractate: tractate.en)
+    def test_the_first_and_last_daf_of_every_tractate_open_in_the_reader(self, tractate):
+        client = TestClient(app)
+        for daf in (tractate.first_daf, tractate.last_daf):
+            params = {"tractate": tractate.he, "daf": daf, "amud": "a"}
+            assert client.get("/api/daf", params=params).status_code == 200, daf
+
+    def test_flags_a_day_of_shekalim_as_one_the_reader_opens(self):
         body = TestClient(app).get("/api/dafyomi", params={"month": "2021-03"}).json()
         by_date = {day["date"]: day for day in body["days"]}
-        assert by_date["2021-03-23"]["tractate"]["he"] == "שקלים"  # the Yerushalmi's, no Bavli page
-        assert by_date["2021-03-23"]["inBavli"] is False
-        assert by_date["2021-03-22"]["inBavli"] is True  # Pesachim, the day before
+        assert by_date["2021-03-23"]["tractate"]["he"] == "שקלים"
+        assert by_date["2021-03-23"]["inBavli"] is True
 
     @pytest.mark.parametrize("month", ["", "2026-13", "2026-1", "nov-2026"])
     def test_rejects_a_malformed_month(self, month):
