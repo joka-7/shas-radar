@@ -222,8 +222,13 @@ shas-radar/
 │   │   └── fonts.css
 │   ├── gemara-titles/
 │   │   ├── Berakhot.json
+│   │   ├── Keritot.json
+│   │   ├── Meilah.json
+│   │   ├── Niddah.json
 │   │   ├── Sanhedrin.json
-│   │   └── Shabbat.json
+│   │   ├── Shabbat.json
+│   │   ├── Tamid.json
+│   │   └── Temurah.json
 │   ├── icons/
 │   │   ├── app-icon.png
 │   │   ├── app-icon.svg
@@ -282,6 +287,7 @@ shas-radar/
 │   ├── install-offer.js
 │   ├── learned-mishnayot.js
 │   ├── manifest.json
+│   ├── mishnah-dafim.js
 │   ├── mishnah-titles.json
 │   ├── offline-store.js
 │   ├── privacy.html
@@ -303,6 +309,7 @@ shas-radar/
 │   │   ├── guide.test.js
 │   │   ├── install-offer.test.js
 │   │   ├── learned-mishnayot.test.js
+│   │   ├── mishnah-dafim.test.js
 │   │   ├── offline-store.test.js
 │   │   ├── router.test.js
 │   │   ├── saved-first.test.js
