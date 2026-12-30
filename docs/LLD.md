@@ -401,8 +401,11 @@ The Bavli's cycles read Kinnim 23–25 and Middot 34–37, dafim of the printed 
 `positionOf(tractate, daf)` gives the mishnayot of such a daf as a reader position (`tractate` as the Mishnah book
 names it, `chapter`, `mishnah`, `to`), or `null` for any other daf, Shekalim's included. `calendarDayPosition` in
 `static/app.js` opens the day there, like a Mishna Yomi day: only its mishnayot are shown, and marking it learned
-marks them too (`markPartialDay`). The table is in the page and not in the API's answer because a calendar month
-kept on a device is never fetched again.
+marks them too (`markPartialDay`). `secondPositionOf` gives the tractate that begins on the last daf of the one before
+it: Kinnim's first chapter on the day of Meilah 22, and Tamid 25b on the day of Kinnim 25. Those two days show a second
+button (`#calendar-day-open-second`). The division into dafim is that of Sefaria's Daf Yomi calendar
+(`https://www.sefaria.org/api/calendars`). The table is in the page and not in the API's answer because a calendar
+month kept on a device is never fetched again.
 
 ## `app/feedback.py` — feedback as a GitHub issue
 

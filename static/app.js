@@ -3111,12 +3111,18 @@
     if (book === "mishnah") {
       return day.mishnayot.map(function (ref) { return { tractate: ref.tractate.he, chapter: ref.chapter }; });
     }
-    var mishnayot = dayMishnayot(day);
-    if (mishnayot) {
-      var chapters = [];
-      for (var chapter = mishnayot.chapter; chapter <= mishnayot.to.chapter; chapter++) chapters.push({ tractate: mishnayot.tractate, chapter: chapter });
-      return chapters;
-    }
+    var second = secondDayPosition(book, day);
+    return aheadMishnayot(dayMishnayot(day)).concat(aheadSides(day), second && isMishnahPosition(second) ? aheadMishnayot(second) : second || []);
+  }
+
+  function aheadMishnayot(range) {
+    if (!range) return [];
+    return Array.from({ length: range.to.chapter - range.chapter + 1 }, function (_, index) {
+      return { tractate: range.tractate, chapter: range.chapter + index };
+    });
+  }
+
+  function aheadSides(day) {
     if (!day.inBavli) return [];
     // A tractate can end on the first side of its last daf (Arakhin 34a). The tractate list is known
     // only once the reader has opened; before that both sides are asked for, and skipMissingPage drops the one missing.
@@ -7351,6 +7357,11 @@
     return day.inBavli ? null : MishnahDafim.positionOf(day.tractate.en, day.daf);
   }
 
+  // The start of the next tractate, where a day of a Bavli cycle reads that too; null for any other day.
+  function secondDayPosition(book, day) {
+    return CALENDARS[book].book === "bavli" ? MishnahDafim.secondPositionOf(day.tractate.en, day.daf) : null;
+  }
+
   // Whether a day of a cycle opened as mishnayot although the cycle is the Bavli's.
   function isDafOfMishnayot(book, position) {
     return CALENDARS[book].book === "bavli" && isMishnahPosition(position);
@@ -7626,6 +7637,10 @@
     var open = document.getElementById("calendar-day-open");
     open.hidden = CALENDARS[calendarBook].book === "bavli" && !calendarDayPosition(calendarBook, selected);
     open.textContent = t(locale, "calendar.open");
+    var second = secondDayPosition(calendarBook, selected);
+    var openSecond = document.getElementById("calendar-day-open-second");
+    openSecond.hidden = !second;
+    openSecond.textContent = second ? t(locale, "calendar.openSecond", { name: doneKeyLabel(positionKey(second)) }) : "";
     var learned = dayIsDone(selected, readDone());
     var mark = document.getElementById("calendar-day-done");
     mark.setAttribute("aria-pressed", learned ? "true" : "false");
@@ -8277,12 +8292,20 @@
       ensureReaderTractates().catch(function () { /* no list: the day opens on Sefaria */ }).then(function () { openYerushalmiDay(day); });
       return;
     }
-    var position = calendarDayPosition(calendarBook, day);
+    openCalendarDay(day, calendarDayPosition(calendarBook, day));
+  });
+
+  document.getElementById("calendar-day-open-second").addEventListener("click", function () {
+    var day = dafyomiData.days.filter(function (candidate) { return candidate.date === calendarSelected; })[0];
+    if (day) openCalendarDay(day, secondDayPosition(calendarBook, day));
+  });
+
+  function openCalendarDay(day, position) {
     // Read as mishnayot, the day would otherwise turn the next visit's calendar to Mishna Yomi (loadCalendarBook).
     if (isDafOfMishnayot(calendarBook, position)) rememberCalendarCycle();
     startReaderDay(calendarBook, day, position);
     openLastRead(position, true);
-  });
+  }
 
   // --- Repeat the day before ---------------------------------------------------
   // A page opened from the calendar offers one button: the study of the day before, and then back to
