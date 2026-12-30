@@ -11,7 +11,7 @@ const source = (name) => readFileSync(join(__dirname, "../../static", name), "ut
 test("every label the guide asks for exists in the three languages, and none is left over", () => {
   const lessons = source("guide-lessons.js");
   const words = source("i18n.js");
-  const keysIn = (code) => [...code.matchAll(/"((?:guide|reader|bookmark|offline)\.[\w.]+)"/g)].map((match) => match[1]);
+  const keysIn = (code) => [...code.matchAll(/"((?:guide|reader|bookmark|offline|chat)\.[\w.]+)"/g)].map((match) => match[1]);
   const elsewhere = ["guide.js", "app.js", "index.html"].flatMap((name) => keysIn(source(name)));
   const listed = [...lessons.matchAll(/\{ id: "(\w+)"/g)].map((match) => `guide.${match[1]}`);
   const used = new Set([...keysIn(lessons), ...listed, ...elsewhere.filter((key) => key.startsWith("guide."))]);
@@ -24,14 +24,17 @@ test("every label the guide asks for exists in the three languages, and none is 
   assert.deepEqual([...new Set(leftOver)], []);
 });
 
-// The guide used to press the page's buttons, and left the visitor on another page.
-test("the guide presses nothing on the page and stores only that it was offered and read", () => {
+// An explanation may open what it speaks of, and closes it again: the page's own parts are opened by the app
+// (static/app.js) or by these presses alone, none of which saves anything.
+test("the guide presses only what opens and closes a view, and stores only that it was offered and read", () => {
   const code = source("guide.js") + source("guide-lessons.js");
 
   const stored = [...code.matchAll(/setItem\(([\w.]+)/g)].map((match) => match[1]);
 
   assert.deepEqual([...new Set(stored)].sort(), ["options.keys.seen", "options.keys.tried"]);
-  assert.doesNotMatch(code, /\.click\(|dispatchEvent|removeItem/);
+  const pressed = [...code.matchAll(/(\w+|byId\("[\w-]+"\))\.click\(/g)].map((match) => match[1]);
+  assert.deepEqual([...new Set(pressed)].sort(), ['byId("settings-btn")', "passage", "toggle"]);
+  assert.doesNotMatch(code, /dispatchEvent|removeItem/);
 });
 
 // The page shows only "⋯" of its buttons, so a lesson that shows the menu open explains "⋯" first.

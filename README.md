@@ -582,7 +582,7 @@ The server never calls an AI model and holds no AI key. The browser asks
 `POST /api/analyze/prompt` for the exact prompt (`ai.build_prompt`, pure),
 then sends it to the vendor itself with the visitor's own key, using
 `modeldispatcher-browser-agent` (`frontend/src/browserAi.ts`). The chat button in the header, beside the apps menu,
-opens the same dialog without a search first (with no key saved, the AI settings' key picker appears inside the chat, and "Try again" resends the question): `POST /api/chat/prompt`
+opens the same dialog without a search first (with no key saved it says so before the first question, with a button to the keys in the settings, which open over the chat; a question that failed keeps that button, and "Try again" resends it): `POST /api/chat/prompt`
 (`ai.build_chat_prompt`, pure) puts the open page, and any passage the visitor
 selected, in the prompt as background. A line of the answer that starts with
 `SEARCH:` becomes a button that runs that search. A conversation can be kept with "שמירת השיחה" in the chat dialog: it is stored in the same IndexedDB `saved` store as a `chat` item (`data`: `turns`, `groups`, `page`, `selection`), updated after every later reply, listed under "שיחות שמורות" in the dialog as a row per chat (its first question, date and length; the open chat is marked; as many rows as the "rows to show" setting says, then "show more"; ✕ needs a second tap to delete; the save button only says "נשמר ✓" once kept), and synced to Drive like the other kinds (`validSyncedChat` rebuilds it). A tap on a message offers copy, share (the OS share sheet, or a copy where there is none) and "select more"; "בחירה" picks several messages or all of them; "AI חיצוני ↗" sends the picked messages, or the whole chat, to an outside AI app with no key (the saved favourite opens with the text copied, otherwise the list of apps shows) (a single message is copied as it is, several carry who said what). So neither
@@ -615,9 +615,10 @@ A key a visitor adds:
   any field it doesn't know (`extra="forbid"` on `AnalyzeBody` in
   `app/main.py`), so a stale tab still sending keys gets a 422 and the key
   is never used or stored.
-- If every one of the visitor's own providers fails (a bad key, a local
-  Ollama that isn't running), the app says their key didn't work and points
-  to AI settings and the external-AI links.
+- If every one of the visitor's own providers fails, the app says why as far as
+  the providers' own words tell (`frontend/src/failureCause.ts`: the key was
+  refused, its questions ran out, the service is busy or was not reached) and
+  points to AI settings and the external-AI links.
 
 A local Ollama works the same way, since it's the browser calling it; Ollama
 has to be started with `OLLAMA_ORIGINS` allowing this site.

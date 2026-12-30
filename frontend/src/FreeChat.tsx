@@ -23,7 +23,10 @@ interface Texts {
   /** What to press, with a chat chosen or without. */
   readonly next: (name: string | null) => string;
   readonly withKey: string;
-  readonly whatKey: string;
+  /** The folded explanation of a key and a model: its row, and [question, answer] pairs. */
+  readonly explain: string;
+  readonly answers: readonly (readonly [string, string])[];
+  readonly more: string;
   readonly keyNote: string;
 }
 
@@ -41,7 +44,16 @@ const TEXTS: Record<Locale, Texts> = {
         ? `נבחר ${name}. בשיחה עם ה-AI שולחים שאלה, ואז לוחצים למעלה על ״AI\u00a0↗״.`
         : "בשיחה עם ה-AI שולחים שאלה, לוחצים למעלה על ״AI\u00a0↗״ ובוחרים צ'אט.",
     withKey: "יש לך מפתח? התשובות יופיעו כאן",
-    whatKey: "מפתח הוא קוד אישי ששירות AI נותן לך, ויש גם בחינם.",
+    explain: "מה זה מפתח, וכמה זה עולה?",
+    answers: [
+      [
+        "מה זה מפתח?",
+        "קוד אישי שמקבלים מהאתר של שירות AI, כמו Google. איתו ש״ס רדאר שואל את ה-\u2060AI בשמך, והתשובה מופיעה כאן.",
+      ],
+      ["כמה זה עולה?", "ל-Google Gemini ול-Groq יש מפתח חינמי, עם מגבלה על מספר השאלות."],
+      ["ומה זה מודל?", "הגרסה של ה-\u2060AI שעונה לך. כבר נבחרה אחת, ולא חייבים לשנות."],
+    ],
+    more: "עוד מילים מעולם ה-AI, באתר אחר ↗",
     keyNote: "המפתח נשמר רק בדפדפן הזה, ונשלח רק לשירות שלו.",
   },
   en: {
@@ -58,7 +70,22 @@ const TEXTS: Record<Locale, Texts> = {
         ? `${name} is chosen. In the chat with the AI send a question, then tap “AI\u00a0↗” at its top.`
         : "In the chat with the AI send a question, tap “AI\u00a0↗” at its top and choose a chat.",
     withKey: "Have a key? The answers will be here",
-    whatKey: "A key is a personal code that an AI service gives you. Some are free.",
+    explain: "What is a key, and what does it cost?",
+    answers: [
+      [
+        "What is a key?",
+        "A personal code from the site of an AI service, such as Google. With it Shas Radar asks the AI for you, and the answer is shown here.",
+      ],
+      [
+        "What does it cost?",
+        "Google Gemini and Groq have a free key, with a limit on the number of questions.",
+      ],
+      [
+        "And a model?",
+        "The version of the AI that answers you. One is already chosen, and you can leave it.",
+      ],
+    ],
+    more: "More AI words, on another site ↗",
     keyNote: "The key is kept only in this browser, and is sent only to its own service.",
   },
   fr: {
@@ -75,7 +102,22 @@ const TEXTS: Record<Locale, Texts> = {
         ? `${name} est choisi. Dans le chat avec l’IA, envoyez une question, puis appuyez en haut sur «\u00a0IA\u00a0↗\u00a0».`
         : "Dans le chat avec l’IA, envoyez une question, appuyez en haut sur «\u00a0IA\u00a0↗\u00a0» et choisissez un chat.",
     withKey: "Vous avez une clé\u00a0? Les réponses seront ici",
-    whatKey: "Une clé est un code personnel donné par un service d’IA. Certaines sont gratuites.",
+    explain: "Qu’est-ce qu’une clé, et combien ça coûte\u00a0?",
+    answers: [
+      [
+        "Qu’est-ce qu’une clé\u00a0?",
+        "Un code personnel donné par le site d’un service d’IA, comme Google. Avec elle, Shas Radar interroge l’IA pour vous, et la réponse s’affiche ici.",
+      ],
+      [
+        "Combien ça coûte\u00a0?",
+        "Google Gemini et Groq ont une clé gratuite, avec un nombre limité de questions.",
+      ],
+      [
+        "Et un modèle\u00a0?",
+        "La version de l’IA qui vous répond. Une est déjà choisie, inutile de la changer.",
+      ],
+    ],
+    more: "D’autres mots de l’IA, sur un autre site ↗",
     keyNote: "La clé reste dans ce navigateur, et n’est envoyée qu’à son propre service.",
   },
 };
@@ -134,12 +176,36 @@ export function FreeChat({
   );
 }
 
+const GLOSSARY_URL = "https://joka-7.github.io/ModelDispatcher/ai-glossary.html";
+
 export function WhyKey({ locale }: { readonly locale: Locale }): JSX.Element {
+  return <h4 className="with-key">{TEXTS[locale].withKey}</h4>;
+}
+
+/** What a key and a model are, folded, beside the steps that ask for a key. */
+export function KeyExplained({ locale }: { readonly locale: Locale }): JSX.Element {
+  const texts = TEXTS[locale];
   return (
-    <>
-      <h4 className="with-key">{TEXTS[locale].withKey}</h4>
-      <p className="with-key-what">{TEXTS[locale].whatKey}</p>
-    </>
+    <details className="key-explained">
+      <summary>
+        <span className="key-explained-sign" aria-hidden="true">
+          ?
+        </span>
+        <span>{texts.explain}</span>
+        <span className="md-chevron" aria-hidden="true" />
+      </summary>
+      <dl>
+        {texts.answers.map(([question, answer]) => (
+          <div key={question}>
+            <dt>{question}</dt>
+            <dd>{answer}</dd>
+          </div>
+        ))}
+      </dl>
+      <a href={GLOSSARY_URL} target="_blank" rel="noopener noreferrer">
+        {texts.more}
+      </a>
+    </details>
   );
 }
 

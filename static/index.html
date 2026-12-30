@@ -387,7 +387,7 @@
     <button type="button" class="footer-feedback" id="footer-feedback" data-i18n="footer.sendFeedback">שלח משוב</button>
   </footer>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
 
   <!--
     Native <dialog> rather than a hand-rolled overlay: focus trapping,
@@ -553,6 +553,7 @@
               <button type="button" class="settings-act" id="drive-sync" data-i18n="drive.syncNow">סנכרון עכשיו</button>
               <button type="button" class="settings-act" id="drive-disconnect" data-i18n="drive.disconnect">ניתוק</button>
             </span>
+            <small class="drive-moment" id="drive-moment" data-i18n="drive.moment">מדי פעם נפתח לרגע מסך של Google ונסגר לבד. זה תקין: כך הסנכרון ממשיך.</small>
           </div>
         </div>
       </section>
@@ -746,6 +747,7 @@
   <script src="/guide.js"></script>
   <script src="/guide-lessons.js"></script>
   <script src="/install-offer.js"></script>
+  <script src="/fresh-copy.js"></script>
   <script src="/router.js"></script>
   <script src="/learned-mishnayot.js"></script>
   <script src="/app.js"></script>
