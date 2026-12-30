@@ -1111,6 +1111,7 @@
     document.body.appendChild(script);
   }
 
+  // From the top each time: a window opens where it was last scrolled to. Who wants a part of it scrolls there next.
   function openAiSettings() {
     if (drive) drive.preload();
     ensureModelPickerLoaded();
@@ -1120,6 +1121,7 @@
     } else {
       aiDialog.setAttribute("open", ""); // very old browser: falls back to non-modal
     }
+    aiDialog.scrollTop = 0;
   }
 
   settingsBtn.addEventListener("click", openAiSettings);
@@ -1793,7 +1795,7 @@
     showChatDialog();
   }
 
-  function showChatDialog() {
+  function showChatDialog(untouched) {
     exitChatSelect();
     chatExternalWrap.hidden = true;
     chatOpen = true;
@@ -1808,10 +1810,11 @@
       chatDialog.setAttribute("open", "");
     }
     scrollChatToEnd();
-    chatInput.focus();
+    if (!untouched) chatInput.focus(); // a phone opens its keyboard for it
   }
 
-  chatDialog.addEventListener("close", function () { chatOpen = false; });
+  // The event comes late, when the window may be open again.
+  chatDialog.addEventListener("close", function () { chatOpen = chatDialog.open; });
 
   // Said before the first question, and not only once it failed.
   function chatNoKeyNote() {
@@ -9342,8 +9345,23 @@
     };
   }
 
+  // The guide can be reached from the settings that the chat opened: the chat makes room for it, with what was
+  // written in it, and comes back when the guide ends.
+  var chatWaits = false;
+
+  function putChatAway() {
+    if (!chatDialog.open) return null;
+    chatWaits = true;
+    chatDialog.close();
+    return function () {
+      chatWaits = false;
+      showChatDialog(true);
+    };
+  }
+
   window.GuideLessons.create({
     page: guidePage,
+    putAway: putChatAway,
     view: guideView,
     showTimes: guideTimes,
     showResult: guideResult,
@@ -9352,7 +9370,10 @@
     showDownloads: function () { return guideWindow(offlineDialog, openOfflineDialog); },
     showChat: function () {
       var unit = readerPageEl.querySelector(READER_UNIT);
-      return guideWindow(chatDialog, function () { openFreeChat(unit ? aiPassage(unit) : ""); });
+      return guideWindow(chatDialog, function () {
+        if (chatWaits) showChatDialog(true); // a new chat would take the place of the one that waits
+        else openFreeChat(unit ? aiPassage(unit) : "");
+      });
     },
     storage: function () { return localStorage; },
     // "tour-seen" is from the first of these guides: who saw one is not asked again.

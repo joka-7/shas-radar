@@ -33,7 +33,8 @@
   // the printed page is shown, where that can be set; noteLabel, the key of the notes button; week,
   // whether there is a weekly portion; install {hidden, text}: whether there is nothing to install, and
   // the key of how it is done; menuPicture(label) -> the "⋯" menu as it looks open, with that button
-  // marked; atHome() -> whether the visitor came to no particular page.
+  // marked; putAway() closes a window that stood open under the settings and returns what opens it again, or
+  // nothing; atHome() -> whether the visitor came to no particular page.
   function create(options) {
     var text = options.text;
     var guide = root.Guide.create({ text: text });
@@ -324,10 +325,25 @@
       }
     }
 
+    // What stood open under the settings comes back once the visitor left the list, or a lesson in its middle.
+    var bringBack = null;
+    var reading = false;
+
+    function left() {
+      var back = bringBack;
+      bringBack = null;
+      if (back) back();
+    }
+
     // Read to its end, it goes on to `next`; closed in the middle, the visitor is back on the page.
     function start(lesson, next) {
+      reading = true;
       function done(completed) {
-        if (!completed) return;
+        reading = false;
+        if (!completed) {
+          left();
+          return;
+        }
         rememberTried(lesson.id);
         if (next) next();
       }
@@ -368,8 +384,12 @@
     dialog.addEventListener("click", function (event) {
       if (event.target === dialog) dialog.close();
     });
+    dialog.addEventListener("close", function () {
+      if (!reading && !dialog.open) left();
+    });
     byId("settings-guide").addEventListener("click", function () {
       settings.close();
+      bringBack = options.putAway ? options.putAway() : null;
       openMenu();
     });
 
