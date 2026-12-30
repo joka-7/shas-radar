@@ -11,7 +11,7 @@ name = "shas-radar"
 # here.
 languages  = ["python", "javascript"]
 frameworks = []
-practices  = ["testing", "git-commits", "security", "architecture", "documentation", "verification"]
+practices  = ["coding", "testing", "git-commits", "security", "architecture", "documentation", "verification"]
 
 [tools]
 targets = ["claude", "cursor", "gemini", "copilot"]
