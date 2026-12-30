@@ -12,12 +12,15 @@
 import {
   AllProvidersExhaustedError,
   NoProviderConfiguredError,
+  applyModelReplacement,
   complete,
   isConfigReady,
+  loadConfig,
+  saveConfig,
   type AgentConfig,
   type ChatMessage,
+  type ModelReplacement,
 } from "modeldispatcher-browser-agent";
-import { loadCurrentConfig } from "./currentConfig";
 import { isModelGone, refreshModels } from "./modelDiscovery";
 
 /** The localStorage key the picker (main.tsx) writes the visitor's config to. */
@@ -83,17 +86,23 @@ function toBrowserAiError(err: unknown): BrowserAiError {
 /**
  * Builds the bridge over a config source, so it can be exercised without localStorage. `repairConfig`
  * is asked for a fixed config when every provider failed because a model is gone; the call is then
- * tried once more with it.
+ * tried once more with it. `keepReplacement` is told when a retired model was answered by its closest
+ * successor, so that it is not looked up again on every call.
  */
 export function createBrowserAi(
   readConfig: () => AgentConfig,
   repairConfig?: (config: AgentConfig) => Promise<AgentConfig | null>,
+  keepReplacement?: (replacement: ModelReplacement) => void,
 ): BrowserAi {
   return {
     hasOwnKey: () => isConfigReady(readConfig()),
     async complete(prompt) {
       const { system, messages } = parsePrompt(prompt);
-      const options = { systemInstruction: system, maxTokens: MAX_TOKENS };
+      const options = {
+        systemInstruction: system,
+        maxTokens: MAX_TOKENS,
+        ...(keepReplacement && { onModelReplaced: keepReplacement }),
+      };
       try {
         return await complete(readConfig(), messages, options);
       } catch (err) {
@@ -113,9 +122,12 @@ export function createBrowserAi(
   };
 }
 
+const readConfig = () => loadConfig(undefined, CONFIG_KEYS);
 const browserAi = createBrowserAi(
-  () => loadCurrentConfig(CONFIG_KEYS),
+  readConfig,
   (config) => refreshModels(config, CONFIG_KEYS),
+  (replacement) =>
+    saveConfig(applyModelReplacement(readConfig(), replacement), undefined, CONFIG_KEYS),
 );
 
 /** True when the visitor configured a provider this browser can call. */

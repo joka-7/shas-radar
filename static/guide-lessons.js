@@ -60,10 +60,16 @@
       };
     }
 
+    function gathered() { return byId("reader").classList.contains("is-tidy"); }
+
+    // What the page shows of its buttons is only "⋯", so that is explained before the menu is shown open.
+    function menuSteps() {
+      return gathered() && visible(menu) ? [inView("read", function () { return menu; }, { text: words("guide.menuOpens") })] : [];
+    }
+
     // A button of the reader: in the "⋯" menu, shown open with the button marked, or on the page for who
     // chose to show the buttons there. From another view the menu is only named.
     function toolStep(button, label, key) {
-      function gathered() { return byId("reader").classList.contains("is-tidy"); }
       return inView("read", function () { return gathered() ? menu : button; }, {
         text: words(key),
         lead: function () { return gathered() && !visible(menu) && text("guide.inMenu", { name: text(label) }); },
@@ -84,7 +90,9 @@
     function basics() {
       return [
         inView("read", function () { return firstVisible(".reader-page " + options.unitSelector); }, { text: words("guide.basics.unit"), passage: true }),
-        inView("read", function () { return visible(menu) ? menu : byId("reader-tools"); }, { text: words("guide.basics.more") }),
+        inView("read", function () { return visible(menu) ? menu : byId("reader-tools"); }, {
+          text: function () { return text(gathered() ? "guide.basics.menu" : "guide.basics.more"); },
+        }),
         { text: words("guide.basics.views"), target: function () { return byId("view-tabs"); } },
         { text: words("guide.basics.settings"), target: function () { return byId("settings-btn"); } },
       ];
@@ -115,7 +123,7 @@
         inView("read", function () { return options.tabs; }, { text: words("guide.study.tab") }),
       ] : [], commentaries.hidden ? [] : [
         inView("read", function () { return commentaries; }, { text: words("guide.study.choose") }),
-      ], [
+      ], menuSteps(), [
         toolStep(byId("reader-note-summary"), options.noteLabel, "guide.study.note"),
         inView("read", function () { return byId("reader-done"); }, { text: words("guide.study.done", "reader.done") }),
       ]);
@@ -134,17 +142,17 @@
     }
 
     function saved() {
-      return [
+      return menuSteps().concat([
         toolStep(byId("reader-save"), "reader.save", "guide.saved.page"),
         toolStep(byId("reader-saved").querySelector("summary"), "reader.savedList", "guide.saved.list"),
-      ];
+      ]);
     }
 
     function offline() {
-      return [
+      return menuSteps().concat([
         toolStep(byId("reader-offline"), "offline.readerButton", "guide.offline.choose"),
         settingsStep("guide.offline.books"),
-      ];
+      ]);
     }
 
     function install() {
@@ -156,7 +164,7 @@
     }
 
     function ai() {
-      return [toolStep(byId("reader-ai-toggle"), "reader.aiToggle", "guide.ai.passage"), settingsStep("guide.ai.key")];
+      return menuSteps().concat([toolStep(byId("reader-ai-toggle"), "reader.aiToggle", "guide.ai.passage"), settingsStep("guide.ai.key")]);
     }
 
     function settingsTour() {
