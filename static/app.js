@@ -5666,12 +5666,13 @@
 
   // Short titles above each mishnah, and above each subject on a page of Gemara, off until the visitor
   // asks for them in the settings. static/mishnah-titles.json maps a tractate's English name to its
-  // chapters, and each chapter to the title of every mishnah by its number. static/gemara-titles.json maps
-  // a tractate to its pages ("2a"), and each page to the titles by the paragraph a subject begins at.
-  // A tractate with no titles is shown without.
+  // chapters, and each chapter to the title of every mishnah by its number. The Gemara has a file for each
+  // tractate, static/gemara-titles/<its English name>.json, which maps a page ("2a") to its titles by the
+  // paragraph a subject begins at. A tractate with no titles is shown without.
   var PASSAGE_TITLES_KEY = "shas-radar:mishnah-titles";
-  var PASSAGE_TITLE_FILES = { mishnah: "/mishnah-titles.json", gemara: "/gemara-titles.json" };
-  var passageTitles = {}; // each file, once it is needed and has loaded
+  var MISHNAH_TITLES_FILE = "/mishnah-titles.json";
+  var TITLED_GEMARA = ["Berakhot", "Shabbat"]; // the tractates with a file in static/gemara-titles
+  var passageTitles = {}; // each file by its address, once it is needed and has loaded
   var passageTitlesLoading = {};
   var passageTitlesBox = document.getElementById("show-mishnah-titles");
 
@@ -5683,17 +5684,21 @@
     }
   }
 
-  function loadPassageTitles(kind) {
-    if (passageTitlesLoading[kind]) return;
-    passageTitlesLoading[kind] = true;
-    fetch(PASSAGE_TITLE_FILES[kind]).then(function (response) {
-      if (!response.ok) throw new Error(kind + " titles " + response.status);
+  function gemaraTitlesFile(tractateEn) {
+    return TITLED_GEMARA.indexOf(tractateEn) === -1 ? null : "/gemara-titles/" + encodeURIComponent(tractateEn) + ".json";
+  }
+
+  function loadPassageTitles(file) {
+    if (passageTitles[file] || passageTitlesLoading[file]) return;
+    passageTitlesLoading[file] = true;
+    fetch(file).then(function (response) {
+      if (!response.ok) throw new Error(file + " " + response.status);
       return response.json();
-    }).then(function (tractates) {
-      passageTitles[kind] = tractates;
+    }).then(function (titles) {
+      passageTitles[file] = titles;
       drawPassageTitles();
     }).catch(function () { /* the page is read without titles; tried again on the next one */ })
-      .finally(function () { passageTitlesLoading[kind] = false; });
+      .finally(function () { passageTitlesLoading[file] = false; });
   }
 
   // The words sit in a span of their own: the colour is behind them and not across the page.
@@ -5707,10 +5712,12 @@
   function drawPassageTitles() {
     readerPageEl.querySelectorAll(".passage-title, .passage-titles-note").forEach(function (old) { old.remove(); });
     if (!readerData || !showPassageTitles()) return;
-    var kind = isMishnahData(readerData) ? "mishnah" : "gemara";
-    if (!passageTitles[kind]) loadPassageTitles(kind);
-    else if (kind === "mishnah") drawMishnahTitles(passageTitles.mishnah);
-    else drawGemaraTitles(passageTitles.gemara);
+    var mishnah = isMishnahData(readerData);
+    var file = mishnah ? MISHNAH_TITLES_FILE : gemaraTitlesFile(readerData.tractate.en);
+    if (!file) return;
+    if (!passageTitles[file]) loadPassageTitles(file);
+    else if (mishnah) drawMishnahTitles(passageTitles[file]);
+    else drawGemaraTitles(passageTitles[file]);
   }
 
   function drawMishnahTitles(tractates) {
@@ -5725,10 +5732,9 @@
   }
 
   // The titles are Hebrew, so they are not put over the English translation.
-  function drawGemaraTitles(tractates) {
-    var pages = tractates[readerData.tractate.en];
+  function drawGemaraTitles(pages) {
     var rows = Array.from(readerPageEl.querySelectorAll("[data-line]"));
-    if (!pages || !rows.length || textLang() !== "he") return;
+    if (!rows.length || textLang() !== "he") return;
     var titles = pages[readerData.daf + readerData.amud] || {};
     var lines = Object.keys(titles).map(Number);
     var before = pages[readerData.amud === "b" ? readerData.daf + "a" : readerData.daf - 1 + "b"];
@@ -5751,12 +5757,22 @@
       localStorage.setItem(PASSAGE_TITLES_KEY, passageTitlesBox.checked ? "1" : "0");
     } catch (err) { /* not remembered */ }
     drawPassageTitles();
-    // Both are fetched as it is turned on, so the titles are kept for later with no connection.
+    // Fetched as it is turned on, so the titles are kept for later with no connection.
     if (!passageTitlesBox.checked) return;
-    Object.keys(PASSAGE_TITLE_FILES).forEach(function (kind) {
-      if (!passageTitles[kind]) loadPassageTitles(kind);
-    });
+    loadPassageTitles(MISHNAH_TITLES_FILE);
+    if (offlineStore) loadSavedTractatesTitles();
   });
+
+  // The titles of every Gemara tractate saved for reading with no connection.
+  function loadSavedTractatesTitles() {
+    Promise.all([offlineStore.units(), offlineTractates(READER_BOOK)]).then(function (loaded) {
+      var saved = Object.keys(loaded[0]).map(offlinePartFromId).filter(function (choice) { return choice.part.indexOf("bavli-") === 0; });
+      loaded[1].tractates.forEach(function (tractate) {
+        var file = gemaraTitlesFile(tractate.en);
+        if (file && saved.some(function (choice) { return !choice.tractate || choice.tractate === tractate.he; })) loadPassageTitles(file);
+      });
+    }).catch(function () { /* loaded when the tractate is opened */ });
+  }
 
   var TEXT_LANG_KEY = "shas-radar:text-lang";
 
@@ -8663,7 +8679,10 @@
         if (choice.tractate ? tractate.he !== choice.tractate : covered && !covered[tractate.he]) return;
         paths = paths.concat(offlinePartPaths(choice.part, tractate));
       });
-      return offlineStore.save(offlineUnit(choice.part, choice.tractate), paths, { onProgress: onProgress });
+      return offlineStore.save(offlineUnit(choice.part, choice.tractate), paths, { onProgress: onProgress }).then(function (saved) {
+        if (showPassageTitles()) loadSavedTractatesTitles();
+        return saved;
+      });
     });
   }
 

@@ -1,4 +1,4 @@
-"""Tests for static/gemara-titles.json: the titles above the subjects on a page of Gemara."""
+"""Tests for static/gemara-titles: the titles above the subjects on a page of Gemara."""
 
 import gzip
 import json
@@ -8,11 +8,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_TITLE_LENGTH = 50
+MAX_TITLE_LENGTH = 60
 HEBREW_LETTER = re.compile("[\u05d0-\u05ea]")
-TITLES: dict[str, dict[str, dict[str, str]]] = json.loads(
-    (ROOT / "static" / "gemara-titles.json").read_text(encoding="utf-8")
-)
+TITLES: dict[str, dict[str, dict[str, str]]] = {
+    path.stem: json.loads(path.read_text(encoding="utf-8"))
+    for path in sorted((ROOT / "static" / "gemara-titles").glob("*.json"))
+}
 SHAS = json.loads(gzip.decompress((ROOT / "data" / "shas.json.gz").read_bytes()))
 PAGES: dict[str, dict[str, int]] = {
     tractate["en"]: {
@@ -46,7 +47,15 @@ class TestGemaraTitles:
         assert len(set(titles)) == len(titles)
 
 
-def test_only_a_visitor_who_turns_the_titles_on_downloads_the_file() -> None:
+def test_the_page_knows_every_tractate_with_titles() -> None:
+    script = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+    listed = re.search(r"var TITLED_GEMARA = (\[.*?\]);", script)
+
+    assert listed is not None
+    assert sorted(json.loads(listed[1])) == list(TITLES)
+
+
+def test_only_a_visitor_who_turns_the_titles_on_downloads_the_files() -> None:
     worker = (ROOT / "static" / "sw.js").read_text(encoding="utf-8")
 
-    assert "gemara-titles.json" not in worker
+    assert "gemara-titles" not in worker

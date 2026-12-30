@@ -220,6 +220,9 @@ shas-radar/
 │   │   ├── e48ed53ba920bb79.woff2
 │   │   ├── ee611cb35f14bb2f.woff2
 │   │   └── fonts.css
+│   ├── gemara-titles/
+│   │   ├── Berakhot.json
+│   │   └── Shabbat.json
 │   ├── icons/
 │   │   ├── app-icon.png
 │   │   ├── app-icon.svg
@@ -271,7 +274,6 @@ shas-radar/
 │   ├── device-answer.mjs
 │   ├── device-search.mjs
 │   ├── drive-sync.js
-│   ├── gemara-titles.json
 │   ├── guide-lessons.js
 │   ├── guide.js
 │   ├── i18n.js
@@ -329,7 +331,7 @@ shas-radar/
 │   ├── test_device_search.py          # The search that runs on the device (static/device-search.mjs) answers as the server does.
 │   ├── test_feedback.py               # Tests for app/feedback.py and POST /api/feedback.
 │   ├── test_gemara_search.py          # Tests for app/gemara_search.py and /api/search?lang=en, on a small archive and the real one.
-│   ├── test_gemara_titles.py          # Tests for static/gemara-titles.json: the titles above the subjects on a page of Gemara.
+│   ├── test_gemara_titles.py          # Tests for static/gemara-titles: the titles above the subjects on a page of Gemara.
 │   ├── test_gemara_translation.py     # Tests for app/gemara_translation.py and /api/daf/translation, on the real archive.
 │   ├── test_health.py                 # Tests for app/health.py and the health routes that report memory.
 │   ├── test_hebcalcycles.py           # Tests for app/hebcalcycles.py and its endpoints: Perek Yomi, Daf-a-Week and Amud Yomi.
