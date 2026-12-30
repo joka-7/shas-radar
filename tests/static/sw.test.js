@@ -54,6 +54,15 @@ test("a hung network shows the saved copy after the wait, then serves later file
   assert.deepEqual(await Promise.race([script.answer, new Promise((resolve) => setImmediate(() => resolve("waited")))]), { body: "script" });
 });
 
+test("a network that answered is not taken as slow when the wait runs out later", async () => {
+  const fresh = { ok: false, status: 404 };
+  const worker = loadWorker({ "/app.js": { body: "old script" } }, async () => fresh);
+  assert.equal(await worker.request("/app.js").answer, fresh);
+  await worker.advance(4000);
+
+  assert.equal(await worker.request("/app.js").answer, fresh);
+});
+
 test("the API is never taken over by the worker", () => {
   const worker = loadWorker({});
   assert.equal(worker.request("/api/search").handled, false);

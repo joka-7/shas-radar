@@ -67,9 +67,8 @@ shas-radar/
 │   └── STRUCTURE.md
 ├── frontend/
 │   ├── src/
-│   │   ├── WithoutKey.tsx
+│   │   ├── FreeChat.tsx
 │   │   ├── browserAi.ts
-│   │   ├── currentConfig.ts
 │   │   ├── main.tsx
 │   │   ├── modelDiscovery.ts
 │   │   ├── modelName.ts
@@ -258,7 +257,7 @@ shas-radar/
 │   │   │   └── daf-renderer.umd.js
 │   │   └── model-picker/
 │   │       ├── browser-ai.js
-│   │       ├── chunk-currentConfig.js
+│   │       ├── chunk-config.js
 │   │       ├── main.css
 │   │       └── main.js
 │   ├── app.js

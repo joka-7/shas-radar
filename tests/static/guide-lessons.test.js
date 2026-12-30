@@ -33,3 +33,11 @@ test("the guide presses nothing on the page and stores only that it was offered 
   assert.deepEqual([...new Set(stored)].sort(), ["options.keys.seen", "options.keys.tried"]);
   assert.doesNotMatch(code, /\.click\(|dispatchEvent|removeItem/);
 });
+
+// The page shows only "⋯" of its buttons, so a lesson that shows the menu open explains "⋯" first.
+test("every lesson on a button of the reader starts from the button that opens the menu", () => {
+  const lessons = source("guide-lessons.js").split(/\n    function /).filter((code) => /toolStep\(byId/.test(code));
+
+  assert.equal(lessons.length, 4);
+  lessons.forEach((code) => assert.match(code.slice(0, code.indexOf("toolStep(byId")), /menuSteps\(\)/));
+});
