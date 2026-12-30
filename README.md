@@ -188,7 +188,7 @@ has only one of the two opens that one (`syncPrintedPageTab` in `static/app.js`)
   `manuscripts.sefaria.org/vilna-romm/` (the National Library of Israel's scan, which it records as
   public domain, served by Sefaria; the address is built in `scanUrl` in `static/app.js`). Tapping
   the image opens it full size; the dropdown is hidden. Niddah has no scan, so its
-  tab opens the PDF; a page whose image is missing shows a message with a link to the PDF. The image is the one place the page loads from a
+  tab opens the PDF; Kinnim and Middot are shown from the Bomberg print (`manuscripts.sefaria.org/bomberg/`); a page whose image is missing shows a message with a link to the PDF. The image is the one place the page loads from a
   host other than this app's.
 - **ללא ניקוד** (the page layout, צורת הדף): the Gemara
   without niqqud as one running text in the middle, with Rashi and, if ticked, Tosafot wrapped
@@ -213,6 +213,18 @@ tab only (`sessionStorage`) and drops it from the address; while it is kept the 
 `window.KAVANU_BASE` (`static/config.js`, a fixed address, never one taken from a link) with
 `#done=<track>&day=<date>`. A link whose track or day is not well formed is ignored. The way back is offered only on the page (or the dapim its link names) Az Kavanu sent the visitor to. Learned marks are synced by Google Drive when it is connected. Under every page, a folded "עוד ללימוד באפליקציות ובאתרים" lists apps and sites that go further with the same text, as external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): for a Mishnah chapter the Kehati and Steinsaltz Mishnah/Tanakh apps, for a daf the two Daf Yomi app and site links; both also list Sefaria's site and app. The settings dialog also lists the author's other apps (Ot va-Ot and Az Kavanu) as links that open in a new tab; their addresses are in `static/index.html`. Above a search's results, "Search the Tanakh too" and "Search halakhah and thought too" open Ot va-Ot (`#t=<term>`) and Helech va-Ruach (`#q=<term>`) in a new tab, which run the search on arrival (addresses: `OT_VA_OT_BASE`, `HELECH_BASE` in `static/config.js`); only the first of several comma-separated terms is carried over. In a search's results the count of matches with a prefix letter is a button: it opens those matches below the exact ones (they come after every exact match, often past the first page), as a list with its own "show more", and the main list stops short of them. A grid button in the header opens a menu of the author's other apps, copied from the settings dialog's list (`#settings-apps`) each time it opens.
 
+### Shekalim, Kinnim and Middot, and Nazir 33b
+
+The Daf Yomi reads three tractates that have no Bavli: Shekalim (Yerushalmi), and Kinnim and Middot (Mishnah
+alone). The printed Shas gives them dafim, so the reader's tractate list has them too, each after the tractate it
+follows in print. Their pages are in `data/printed-dafim.json.gz`, which `python -m scripts.build_printed_dafim`
+lays out from the Yerushalmi's and the Mishnah's datasets (the script says where the division into pages is from).
+A page that begins inside a mishnah or a segment shows it whole, so it is on both pages. Kinnim and Middot
+have the Mishnah's commentaries and titles; Shekalim has text only, and no scan. A search finds
+their words in the Mishnah and the Yerushalmi, where the same text is, and not in the Bavli.
+
+Nazir 33b is all Tosafot in the Vilna print. It opens as a page that says so, with a button to 34a.
+
 ### The calendar: Daf Yomi, Mishna Yomi, Yerushalmi Yomi and three more cycles
 
 The **לוח שנה** tab shows a month of one of the worldwide cycles, chosen with a **גמרא | משנה | ירושלמי** toggle
@@ -224,9 +236,8 @@ month names come from the browser's own calendar data, so they need no server.
 
 - **Gemara, Daf Yomi** (`app/dafyomi.py`, `GET /api/dafyomi`): one daf a day from the cycle's fixed
   start date, checked against `@hebcal/learning` over a whole cycle. A day shows done once both sides
-  of its daf are marked with the reader's done button. Kinnim and Middot have no Gemara, so a day of theirs opens the
-  mishnayot printed on its daf (`static/mishnah-dafim.js`); Shekalim is the Yerushalmi's, so its days
-  have no page to open.
+  of its daf are marked with the reader's done button. The cycle also reads Shekalim, Kinnim and
+  Middot, which have no Bavli; they open by daf like the rest (see "Shekalim, Kinnim and Middot" above).
 - **Mishnah, Mishna Yomi** (`app/mishnayomi.py`, `GET /api/mishnayomi`): two mishnayot a day for 2,096
   days, from Berakhot 1:1 on 2021-12-25, the same cycle since at least 2017. Its table
   (`data/mishnayomi.json`) is the cycle's own: it counts some chapters' mishnayot differently from the

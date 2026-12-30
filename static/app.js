@@ -2702,6 +2702,7 @@
   // GET /api/tractates for the Bavli, loaded the first time the reader opens
   // (the search filter's list is for whichever book is selected there).
   var readerTractates = null;
+  var readerCommentariesShown = ""; // the ids of the commentaries the menu lists now
   var readerBookShown = null; // the book whose tractates the picker lists now
   var readerMishnah = null; // /api/tractates of the chapter books (Mishnah, Tosefta, Yerushalmi), each tractate with its book; none where the server has none
   var readerPosition = null; // {tractate, daf, amud} being shown
@@ -2822,11 +2823,25 @@
 
   // The ticked commentaries of the book being read.
   function activeCommentaryChoice() {
-    return isMishnahPosition(readerPosition) ? readerMishnahChoice : readerCommentaryChoice;
+    return readsMishnah() ? readerMishnahChoice : readerCommentaryChoice;
+  }
+
+  // A chapter, or a daf whose text is the Mishnah's (Kinnim, Middot): the Mishnah's commentaries are beside it.
+  function readsMishnah() {
+    return isMishnahPosition(readerPosition) || !!printedDaf();
+  }
+
+  // The daf on screen, or while it loads its tractate, when the print has it and the Bavli does not
+  // (withPrintedDafim); each lists the commentaries beside it. Null for any other page.
+  function printedDaf() {
+    if (!readerPosition || isMishnahPosition(readerPosition)) return null;
+    var here = readerData && readerData.tractate.he === readerPosition.tractate;
+    var found = here ? readerData : readerTractateInfo(readerPosition.tractate);
+    return found && (found.places || found.after) ? found : null;
   }
 
   function setActiveCommentaryChoice(ids) {
-    if (isMishnahPosition(readerPosition)) {
+    if (readsMishnah()) {
       readerMishnahChoice = ids;
       try {
         localStorage.setItem(READER_MISHNAH_COMMENTARIES_KEY, JSON.stringify(ids));
@@ -3147,24 +3162,16 @@
       return day.mishnayot.map(function (ref) { return { tractate: ref.tractate.he, chapter: ref.chapter }; });
     }
     var second = secondDayPosition(book, day);
-    return aheadMishnayot(dayMishnayot(day)).concat(aheadSides(day), second && isMishnahPosition(second) ? aheadMishnayot(second) : second || []);
+    return sidesOfDaf(day.tractate.he, day.daf).concat(second ? sidesOfDaf(second.tractate, second.daf) : []);
   }
 
-  function aheadMishnayot(range) {
-    if (!range) return [];
-    return Array.from({ length: range.to.chapter - range.chapter + 1 }, function (_, index) {
-      return { tractate: range.tractate, chapter: range.chapter + index };
-    });
-  }
-
-  function aheadSides(day) {
-    if (!day.inBavli) return [];
+  function sidesOfDaf(tractateHe, daf) {
     // A tractate can end on the first side of its last daf (Arakhin 34a). The tractate list is known
     // only once the reader has opened; before that both sides are asked for, and skipMissingPage drops the one missing.
-    var info = readerTractateInfo(day.tractate.he);
+    var info = readerTractateInfo(tractateHe);
     return ["a", "b"]
-      .filter(function (amud) { return !(info && info.pageRange) || pageInRange(info, day.daf, amud); })
-      .map(function (amud) { return { tractate: day.tractate.he, daf: day.daf, amud: amud }; });
+      .filter(function (amud) { return !(info && info.pageRange) || pageInRange(info, daf, amud); })
+      .map(function (amud) { return { tractate: tractateHe, daf: daf, amud: amud }; });
   }
 
   // The Mishnah and the coming months' dafim are also files served with the page (scripts/build_pages.py):
@@ -3498,7 +3505,7 @@
   // {learned, set(learned) -> whether it was written}; null for any other page.
   function partialDay() {
     var day = activeReaderDay();
-    if (day && (readerDay.book === "mishnah" || readerDay.book === "yerushalmi" || isDafOfMishnayot(readerDay.book, day.position))) {
+    if (day && (readerDay.book === "mishnah" || readerDay.book === "yerushalmi")) {
       var book = readerDay.book;
       return {
         key: CALENDAR_DONE_KEY,
@@ -4212,7 +4219,9 @@
     // A chapter has no second side, and the tractate search is the Bavli's alone.
     var chaptered = !!readerData && isMishnahData(readerData);
     if (chaptered) findScope = "page";
-    syncScopeMenu(chaptered ? ["daf", "tractate"] : []);
+    var printed = !!readerData && !!readerData.places; // read by daf, but searched in the book its text is from
+    if (printed && findScope === "tractate") findScope = "page";
+    syncScopeMenu(chaptered ? ["daf", "tractate"] : printed ? ["tractate"] : []);
   }
 
   function syncSaveButton() {
@@ -5005,6 +5014,8 @@
   // The Steinsaltz tab exists only where the server has Steinsaltz; without it that
   // saved choice reads as the plain vocalized view.
   function effectiveReaderView() {
+    var printed = printedDaf();
+    if (printed && (readerView === "page" || (readerView === "scan" && !scannedTractate(printed)))) return "vocalized";
     return readerView === "steinsaltz" && !steinsaltzListed() ? "vocalized" : readerView;
   }
 
@@ -5012,10 +5023,17 @@
     return readerCommentaryList().some(function (commentary) { return commentary.id === "steinsaltz"; });
   }
 
+  // Neither of the prints scanned (scanUrl) has Shekalim. `item` is a page or a listed tractate.
+  function scannedTractate(item) {
+    return (item.places ? item.tractate.en : item.en) !== "Shekalim";
+  }
+
   function syncReaderViewButtons() {
     var shown = effectiveReaderView();
     readerViewGroup.querySelectorAll("button").forEach(function (button) {
       if (button.dataset.view === "steinsaltz") button.hidden = !steinsaltzListed();
+      // The page layout sets Rashi and Tosafot around the text, and these dafim have neither here.
+      if (button.dataset.view === "page") button.hidden = !!printedDaf();
       button.setAttribute("aria-pressed", button.dataset.view === shown ? "true" : "false");
     });
   }
@@ -5177,7 +5195,7 @@
   // A saved page or a note is listed by its name in the UI language. What is stored is the Hebrew
   // citation; the page data (or, for a note, its position and the tractate list) names it in the others.
   function tractateNameEn(he) {
-    var list = lastTractates ? lastTractates.tractates : [];
+    var list = lastTractates ? withPrintedDafim(lastTractates).tractates : [];
     var found = list.find(function (tr) { return tr.he === he; });
     return found ? found.en : null;
   }
@@ -5379,7 +5397,8 @@
     var mishnah = isMishnahPosition(readerPosition);
     var changedBook = readerEl.classList.contains("reader-mishnah") !== mishnah;
     readerEl.classList.toggle("reader-mishnah", mishnah);
-    if (changedBook) syncReaderCommentaries(); // the menu lists the commentaries of this book
+    var commentaries = readerCommentaryList().map(function (commentary) { return commentary.id; }).join();
+    if (changedBook || commentaries !== readerCommentariesShown) syncReaderCommentaries(); // the menu lists the commentaries of this book
     readerTractateSelect.value = (mishnah ? "m:" : "") + readerPosition.tractate;
     readerDafSelect.setAttribute("aria-label", t(locale, mishnah ? "reader.chapter" : "reader.daf"));
     readerDafSelect.textContent = "";
@@ -5433,8 +5452,11 @@
     var asImage = effectiveReaderView() === "scan" ||
       (data && !pdf) ||
       (printedPageChoice() === "image" && (!data || !!scanUrl(data)));
-    readerViewGroup.querySelector('[data-view="scan"]').hidden = !asImage;
-    readerPrintLink.hidden = !!asImage;
+    var printed = printedDaf();
+    var neither = !!printed && !scannedTractate(printed);
+    readerViewGroup.querySelector('[data-view="scan"]').hidden = neither || !asImage;
+    readerPrintLink.hidden = neither || !!asImage;
+    readerViewGroup.classList.toggle("single-view", neither); // one tab is no choice
     if (pdf) readerPrintLink.href = pdf;
     else readerPrintLink.removeAttribute("href");
   }
@@ -5473,6 +5495,8 @@
   function readerCommentaryList() {
     var mishnah = isMishnahPosition(readerPosition);
     var host = bookById(positionBook(readerPosition));
+    var printed = printedDaf();
+    if (printed) return printed.commentaries;
     if (!host) return readerOfflineList;
     if (Array.isArray(host.commentaries)) return host.commentaries;
     return !mishnah && host.commentary ? [{ id: host.commentary, he: "רש״י", en: "Rashi" }] : [];
@@ -5506,6 +5530,7 @@
     readerCommentariesEl.hidden =
       !list.length || (!mishnah && ["steinsaltz", "scan"].indexOf(effectiveReaderView()) !== -1);
     readerCommentariesPanel.textContent = "";
+    readerCommentariesShown = list.map(function (commentary) { return commentary.id; }).join();
     // The page layout is the printed page, which has Rashi and Tosafot and no other commentary.
     var printed = !mishnah && effectiveReaderView() === "page";
     list.forEach(function (commentary) {
@@ -5641,11 +5666,20 @@
         insertNote(view.notes[index], noteDetails(summary, commentary, here, order), order);
       });
     }
-    view.credit.textContent = !comments.length
-      ? commentaryText("commentary.none", commentary.id)
-      : loaded.license
-        ? commentaryText("commentary.credit", commentary.id, { license: loaded.license })
-        : "";
+    view.credit.textContent = readsMishnah()
+      ? mishnahCommentaryCredit(commentary, comments.length, loaded.license)
+      : !comments.length
+        ? commentaryText("commentary.none", commentary.id)
+        : loaded.license
+          ? commentaryText("commentary.credit", commentary.id, { license: loaded.license })
+          : "";
+  }
+
+  // The line under the text for one of the Mishnah's commentaries: its license, or that it has nothing here.
+  function mishnahCommentaryCredit(commentary, count, license) {
+    var name = commentaryName(commentary);
+    if (!count) return t(locale, isMishnahPosition(readerPosition) ? "reader.mishnahCommentaryNone" : "reader.mishnahCommentaryNoneDaf", { name: name });
+    return license ? t(locale, "reader.mishnahCommentaryCredit", { name: name, license: license }) : "";
   }
 
   // The Steinsaltz view: his commentary alone, a paragraph at a time, with the Gemara
@@ -5760,10 +5794,12 @@
     readerPageEl.querySelectorAll(".passage-title, .passage-titles-note").forEach(function (old) { old.remove(); });
     if (!readerData || !showPassageTitles()) return;
     var mishnah = isMishnahData(readerData);
-    var file = mishnah ? MISHNAH_TITLES_FILE : gemaraTitlesFile(readerData.tractate.en);
+    var dafOfMishnah = !!readerData.source && readerData.source.book === "mishnah";
+    var file = mishnah || dafOfMishnah ? MISHNAH_TITLES_FILE : gemaraTitlesFile(readerData.tractate.en);
     if (!file) return;
     if (!passageTitles[file]) loadPassageTitles(file);
     else if (mishnah) drawMishnahTitles(passageTitles[file]);
+    else if (dafOfMishnah) drawTitlesByPlace(passageTitles[file][readerData.source.en] || {});
     else drawGemaraTitles(passageTitles[file]);
   }
 
@@ -5775,6 +5811,15 @@
       // Hidden with its mishnah where only a day's mishnayot are shown (markMishnahRange).
       title.classList.toggle("reader-range-outside", row.classList.contains("reader-range-outside"));
       row.before(title);
+    });
+  }
+
+  // On a daf of Kinnim or Middot, each mishnah's title from its chapter.
+  function drawTitlesByPlace(chapters) {
+    readerPageEl.querySelectorAll(".reader-segment[data-line]").forEach(function (row) {
+      var place = readerData.places[Number(row.dataset.line) - 1];
+      var words = (chapters[place[0]] || {})[place[1]];
+      if (words) row.before(passageTitle(words));
     });
   }
 
@@ -5902,6 +5947,25 @@
     }).catch(function () { /* the Hebrew stays, as it came with the page */ });
   }
 
+  // A side the print gives wholly to Tosafot (Nazir 33b): it says so, and the Gemara goes on from the next side.
+  function renderSideWithoutGemara(data) {
+    var text = el("div", "reader-text");
+    text.appendChild(el("p", "attribution", t(locale, "reader.noGemara")));
+    var next = el("button", "copy", t(locale, "reader.noGemaraNext", { page: dafLabel(data.next.daf) + amudSuffix({ side: data.next.amud }) }));
+    next.type = "button";
+    next.addEventListener("click", function () { goToReaderPage(data.next); });
+    text.appendChild(next);
+    return text;
+  }
+
+  // "ב:א", over the first paragraph of each mishnah or halakhah on a daf that is not the Bavli's.
+  function placeLabel(data, index) {
+    var place = data.places[index];
+    var before = data.places[index - 1];
+    if (before && before[0] === place[0] && before[1] === place[1]) return null;
+    return el("b", "mishnah-number", chapterLabel(place[0]) + ":" + chapterLabel(place[1]) + " ");
+  }
+
   function renderParagraphs(data, request) {
     var text = el("div", "reader-text");
     var top = el("div", "reader-notes");
@@ -5909,6 +5973,8 @@
     var notes = data.segments.map(function (segment, index) {
       var paragraph = hebrewSpan("p", "reader-segment", segment);
       paragraph.dataset.line = String(index + 1);
+      var place = data.places ? placeLabel(data, index) : null;
+      if (place) paragraph.insertBefore(place, paragraph.firstChild);
       text.appendChild(paragraph);
       var container = el("div", "reader-notes");
       text.appendChild(container);
@@ -5926,7 +5992,11 @@
         data,
         request,
         function (loaded) { showCommentary(commentary, order, loaded, view); },
-        function () { credit.textContent = commentaryText("commentary.error", commentary.id); }
+        function () {
+          credit.textContent = readsMishnah()
+            ? t(locale, "reader.mishnahCommentaryError", { name: commentaryName(commentary) })
+            : commentaryText("commentary.error", commentary.id);
+        }
       );
     });
     return text;
@@ -6076,9 +6146,17 @@
   // and a page can lack one: the image then gives way to a message.
   var SCAN_BASE = "https://manuscripts.sefaria.org/vilna-romm/";
 
+  // Kinnim and Middot are not in that scan. The Bomberg print has them, in one volume whose images are
+  // numbered on from its first page.
+  var BOMBERG_SCAN_BASE = "https://manuscripts.sefaria.org/bomberg/masekhet_04_";
+  var BOMBERG_TRACTATES = ["Kinnim", "Middot"];
+
   function scanUrl(data) {
     var name = data.tractate.en;
-    if (name === "Niddah") return null;
+    if (name === "Niddah" || name === "Shekalim") return null;
+    if (BOMBERG_TRACTATES.indexOf(name) !== -1) {
+      return BOMBERG_SCAN_BASE + String(data.daf * 2 + (data.amud === "b" ? 3 : 2)).padStart(4, "0") + ".jpg";
+    }
     if (!/^[A-Za-z ]+$/.test(name) || !/^[ab]$/.test(data.amud) || !Number.isInteger(data.daf)) return null;
     return SCAN_BASE + name.replace(/ /g, "_") + "_" + data.daf + data.amud + ".jpg";
   }
@@ -6118,7 +6196,7 @@
     link.rel = "noopener noreferrer";
     link.appendChild(image);
     wrapper.appendChild(link);
-    wrapper.appendChild(el("p", "attribution", t(locale, "reader.scanCredit")));
+    wrapper.appendChild(el("p", "attribution", t(locale, BOMBERG_TRACTATES.indexOf(data.tractate.en) === -1 ? "reader.scanCredit" : "reader.scanCreditBomberg")));
     return wrapper;
   }
 
@@ -6284,12 +6362,14 @@
       })));
     }
     // A server that predates plainSegments gets the vocalized view, not a blank page.
-    if (effectiveReaderView() === "page" && Array.isArray(data.plainSegments)) {
+    if (effectiveReaderView() === "page" && data.segments.length && Array.isArray(data.plainSegments)) {
       readerPageEl.appendChild(renderPrintLayout(data, readerRequest));
-    } else if (effectiveReaderView() === "steinsaltz") {
+    } else if (effectiveReaderView() === "steinsaltz" && data.segments.length) {
       readerPageEl.appendChild(renderSteinsaltz(data, readerRequest));
     } else if (effectiveReaderView() === "scan") {
       readerPageEl.appendChild(renderScan(data));
+    } else if (!data.segments.length) {
+      readerPageEl.appendChild(renderSideWithoutGemara(data));
     } else {
       readerPageEl.appendChild(renderParagraphs(data, readerRequest));
     }
@@ -6437,11 +6517,7 @@
             var comments = mishnah.comments.map(function (comment) { return { text: comment }; });
             insertNote(notes[mishnah.section], noteDetails(name, commentary, comments, order), order);
           });
-          credit.textContent = !loaded.mishnayot.length
-            ? t(locale, "reader.mishnahCommentaryNone", { name: name })
-            : loaded.license
-              ? t(locale, "reader.mishnahCommentaryCredit", { name: name, license: loaded.license })
-              : "";
+          credit.textContent = mishnahCommentaryCredit(commentary, loaded.mishnayot.length, loaded.license);
           credit.hidden = !credit.textContent;
         },
         function () { credit.textContent = t(locale, "reader.mishnahCommentaryError", { name: name }); }
@@ -6557,6 +6633,17 @@
     });
   }
 
+  // The Bavli's tractates with the ones only the print has, each after the tractate it follows there:
+  // Shekalim (Yerushalmi), and Kinnim and Middot (Mishnah alone). The search has them in their own books.
+  function withPrintedDafim(list) {
+    var printed = list.printedDafim || [];
+    return {
+      tractates: [].concat.apply([], list.tractates.map(function (tractate) {
+        return [tractate].concat(printed.filter(function (item) { return item.after === tractate.en; }));
+      })),
+    };
+  }
+
   // GET /api/books, asked once: the search's book picker and the reader both need it.
   var booksRequest = null;
   function loadBooks() {
@@ -6599,7 +6686,7 @@
     });
     return fetchTractates(READER_BOOK)
       .then(function (data) {
-        readerTractates = data;
+        readerTractates = withPrintedDafim(data);
         fillReaderPickers();
         return chapterLists;
       })
@@ -7387,19 +7474,15 @@
     }
   }
 
-  // The mishnayot of a day of a Bavli cycle that reaches Kinnim or Middot, which have no Gemara; null for any other day.
-  function dayMishnayot(day) {
-    return day.inBavli ? null : MishnahDafim.positionOf(day.tractate.en, day.daf);
-  }
+  // The Daf Yomi names a day by one daf, but on two days the next tractate begins on the same printed daf
+  // and is learned too: Kinnim 22 with Meilah 22, and Tamid 25b with Kinnim 25.
+  var ALSO_ON_DAF = {
+    "Meilah|22": { tractate: "קנים", daf: 22, amud: "a" },
+    "Kinnim|25": { tractate: "תמיד", daf: 25, amud: "b" },
+  };
 
-  // The start of the next tractate, where a day of a Bavli cycle reads that too; null for any other day.
   function secondDayPosition(book, day) {
-    return CALENDARS[book].book === "bavli" ? MishnahDafim.secondPositionOf(day.tractate.en, day.daf) : null;
-  }
-
-  // Whether a day of a cycle opened as mishnayot although the cycle is the Bavli's.
-  function isDafOfMishnayot(book, position) {
-    return CALENDARS[book].book === "bavli" && isMishnahPosition(position);
+    return (book === "bavli" && ALSO_ON_DAF[day.tractate.en + "|" + day.daf]) || null;
   }
 
   function bavliSides(day) {
@@ -7408,7 +7491,7 @@
 
   function dayIsDone(day, readerDone) {
     if (readCalendarDone()[calendarBook + "|" + day.date]) return true;
-    return calendarBook === "bavli" && day.inBavli && bavliSides(day).every(function (key) { return readerDone[key]; });
+    return calendarBook === "bavli" && bavliSides(day).every(function (key) { return readerDone[key]; });
   }
 
   // The calendar's own mark for a day of one cycle: true when it was written.
@@ -7428,14 +7511,13 @@
   // A calendar day that is part of a chapter: the day, and in the Mishnah its mishnayot too.
   function markPartialDay(book, date, position, learned) {
     var marked = markCalendarDay(book, date, learned);
-    var inMishnah = book === "mishnah" || isDafOfMishnayot(book, position);
-    return (!inMishnah || setDayMishnayot(position, learned)) && marked;
+    return (book !== "mishnah" || setDayMishnayot(position, learned)) && marked;
   }
 
   function setDayDone(day, learned) {
     var when = new Date().toISOString();
     var readerDone = readDone();
-    if (calendarBook === "bavli" && day.inBavli) {
+    if (calendarBook === "bavli") {
       bavliSides(day).forEach(function (key) {
         if (learned && !readerDone[key]) {
           readerDone[key] = when;
@@ -7453,9 +7535,8 @@
       flashFailed(document.getElementById("calendar-day-done"), "reader.saveFailed", renderCalendarDay);
       return;
     }
-    var position = calendarDayPosition(calendarBook, day);
-    var marked = calendarBook === "mishnah" || isDafOfMishnayot(calendarBook, position)
-      ? markPartialDay(calendarBook, day.date, position, learned)
+    var marked = calendarBook === "mishnah"
+      ? markPartialDay(calendarBook, day.date, mishnahDayPosition(day), learned)
       : markCalendarDay(calendarBook, day.date, learned);
     if (!marked) {
       flashFailed(document.getElementById("calendar-day-done"), "reader.saveFailed", renderCalendarDay);
@@ -7470,7 +7551,6 @@
   function dafyomiDayCell(day, done, today) {
     var cell = el("button", "dafyomi-day");
     cell.type = "button";
-    if (CALENDARS[calendarBook].book === "bavli" && !calendarDayPosition(calendarBook, day)) cell.title = t(locale, "dafyomi.notInBavli");
     if (day.date === today) cell.classList.add("today");
     if (day.date === calendarSelected) cell.classList.add("selected");
     var isDone = dayIsDone(day, done);
@@ -7669,9 +7749,7 @@
     var when = hebrewDayLabel(hebrew.day) + " " + hebrew.month + " · " +
       date.toLocaleDateString(dafyomiLocale(), { weekday: "long", day: "numeric", month: "long" });
     document.getElementById("calendar-day-title").textContent = calendarDayLearning(selected) + " — " + when;
-    var open = document.getElementById("calendar-day-open");
-    open.hidden = CALENDARS[calendarBook].book === "bavli" && !calendarDayPosition(calendarBook, selected);
-    open.textContent = t(locale, "calendar.open");
+    document.getElementById("calendar-day-open").textContent = t(locale, "calendar.open");
     var second = secondDayPosition(calendarBook, selected);
     var openSecond = document.getElementById("calendar-day-open-second");
     openSecond.hidden = !second;
@@ -8327,20 +8405,15 @@
       ensureReaderTractates().catch(function () { /* no list: the day opens on Sefaria */ }).then(function () { openYerushalmiDay(day); });
       return;
     }
-    openCalendarDay(day, calendarDayPosition(calendarBook, day));
+    var position = calendarDayPosition(calendarBook, day);
+    startReaderDay(calendarBook, day, position);
+    openLastRead(position, true);
   });
 
   document.getElementById("calendar-day-open-second").addEventListener("click", function () {
     var day = dafyomiData.days.filter(function (candidate) { return candidate.date === calendarSelected; })[0];
-    if (day) openCalendarDay(day, secondDayPosition(calendarBook, day));
+    if (day) openLastRead(secondDayPosition(calendarBook, day), true);
   });
-
-  function openCalendarDay(day, position) {
-    // Read as mishnayot, the day would otherwise turn the next visit's calendar to Mishna Yomi (loadCalendarBook).
-    if (isDafOfMishnayot(calendarBook, position)) rememberCalendarCycle();
-    startReaderDay(calendarBook, day, position);
-    openLastRead(position, true);
-  }
 
   // --- Repeat the day before ---------------------------------------------------
   // A page opened from the calendar offers one button: the study of the day before, and then back to
@@ -8354,7 +8427,7 @@
     if (book === "mishnah") return mishnahDayPosition(day);
     if (CALENDARS[book].chapters) return { tractate: day.tractate.he, chapter: day.chapter, mishnah: 1, to: { chapter: day.lastChapter, mishnah: 999 } };
     if (book === "yerushalmi") return yerushalmiDayPosition(day);
-    return day.inBavli ? { tractate: day.tractate.he, daf: day.daf, amud: day.side || "a" } : dayMishnayot(day);
+    return { tractate: day.tractate.he, daf: day.daf, amud: day.side || "a" };
   }
 
   // The nearest earlier day of the cycle that has a page; null when the server cannot say.
@@ -8449,17 +8522,13 @@
     }
     showDafyomi();
   });
-  function rememberCalendarCycle() {
+  function chooseCalendarCycle(key) {
+    calendarBook = key;
     try {
       localStorage.setItem(CALENDAR_BOOK_KEY, calendarBook);
     } catch (err) {
       /* the choice holds until the page is reloaded */
     }
-  }
-
-  function chooseCalendarCycle(key) {
-    calendarBook = key;
-    rememberCalendarCycle();
     showDafyomi();
   }
 
@@ -8672,7 +8741,7 @@
     return networkFetch("/api/tractates?book=" + encodeURIComponent(book), {}).then(function (response) {
       if (!response.ok) throw new Error("tractates " + response.status);
       return response.json();
-    }).then(function (list) { offlineLists[book] = list; return list; });
+    }).then(function (list) { return (offlineLists[book] = book === READER_BOOK ? withPrintedDafim(list) : list); });
   }
 
   function loadOfflineSizes() {
@@ -8734,8 +8803,13 @@
       var kind = part.slice("bavli-".length);
       bavliPages(tractate.pageRange).forEach(function (page) {
         var base = { book: READER_BOOK, tractate: tractate.he, daf: String(page.daf), amud: page.amud };
-        if (kind === "text") paths.push("/api/daf?" + new URLSearchParams(base));
-        else if (kind === "english") paths.push("/api/daf/translation?" + new URLSearchParams({ tractate: tractate.he, daf: String(page.daf), amud: page.amud }));
+        if (kind === "text") {
+          paths.push("/api/daf?" + new URLSearchParams(base));
+          // Kinnim's and Middot's commentaries have no row of their own by daf, so they go with the text.
+          (tractate.commentaries || []).forEach(function (commentary) {
+            paths.push("/api/commentary?" + new URLSearchParams(Object.assign({}, base, { commentary: commentary.id })));
+          });
+        } else if (kind === "english") paths.push("/api/daf/translation?" + new URLSearchParams({ tractate: tractate.he, daf: String(page.daf), amud: page.amud }));
         else paths.push("/api/commentary?" + new URLSearchParams(Object.assign(base, { commentary: kind })));
       });
       return paths;

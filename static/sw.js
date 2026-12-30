@@ -42,7 +42,6 @@ var SHELL = [
   "/config.js",
   "/router.js",
   "/learned-mishnayot.js",
-  "/mishnah-dafim.js",
   "/offline-store.js",
   "/saved-first.js",
   "/vendor/daf-renderer/daf-renderer.umd.js",

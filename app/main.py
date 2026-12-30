@@ -36,7 +36,7 @@ from .books import DEFAULT_BOOK, BookLibrary, UnknownBookError
 from .client_errors import ClientErrorReport, log_client_error
 from .commentary import NoCommentaryError, UnknownTractateError, commentary_for_page
 from .commentary_store import CommentaryStores, UnknownCommentaryError
-from .corpus import Corpus
+from .corpus import Corpus, Tractate
 from .dafyomi import FIRST_SUPPORTED_DAY, month_days
 from .feedback import (
     FeedbackConfig,
@@ -67,6 +67,12 @@ from .mishnah_commentary import (
 from .mishnayomi import FIRST_SUPPORTED_DAY as MISHNA_FIRST_DAY
 from .mishnayomi import month_days as mishna_month_days
 from .operator_token import operator_token_from_environ, presents_operator_token
+from .printed_dafim import (
+    PrintedDafim,
+    PrintedTractate,
+    commentaries_on_printed,
+    mishnah_commentary_on_page,
+)
 from .rate_limit import (
     RateLimitConfig,
     RateLimiter,
@@ -84,6 +90,7 @@ from .reader import (
     page_json,
     page_range,
     page_text,
+    tractate_page,
 )
 from .search import (
     DEFAULT_CONTEXT,
@@ -119,6 +126,7 @@ mishnah_commentary_stores = MishnahCommentaryStores.from_environ(os.environ, mem
 library = BookLibrary.from_environ(os.environ, memory_guard)
 operator_token = operator_token_from_environ(os.environ)
 gemara_translation = GemaraTranslation()
+printed_dafim = PrintedDafim()
 english_index = EnglishSearchIndex()
 
 
@@ -485,11 +493,12 @@ def commentary_endpoint(
     ),
 ) -> dict[str, Any]:
     """A commentary (Rashi, unless another is named) on one page of a book."""
+    ref = (daf, 0 if amud == "a" else 1)
     try:
-        page = commentary_for_page(
-            library, commentary_stores, book, tractate, daf, 0 if amud == "a" else 1, commentary
-        )
-    except UnknownCommentaryError:
+        if commentary and (printed := printed_tractate(book, tractate)):
+            return mishnah_commentary_on_page(printed, mishnah_commentary_stores, commentary, ref)
+        page = commentary_for_page(library, commentary_stores, book, tractate, *ref, commentary)
+    except (UnknownCommentaryError, UnknownMishnahCommentaryError):
         raise HTTPException(
             status_code=400, detail=error("unknown_commentary", "הפירוש המבוקש אינו קיים")
         ) from None
@@ -508,6 +517,11 @@ def commentary_endpoint(
     return page.as_dict()
 
 
+def printed_tractate(book: str, tractate_he: str) -> PrintedTractate | None:
+    """The tractate the Bavli's print has and its dataset does not, or ``None`` for any other."""
+    return printed_dafim.by_name(tractate_he) if book == DEFAULT_BOOK else None
+
+
 @app.get("/api/daf")
 def daf_endpoint(
     tractate: str = Query(..., description="Tractate of the book, by Hebrew name"),
@@ -516,8 +530,16 @@ def daf_endpoint(
     book: str = Query(DEFAULT_BOOK, description="The book to read; see /api/books"),
 ) -> dict[str, Any]:
     """The text of one page of a book, for reading it straight through."""
+    ref = (daf, 0 if amud == "a" else 1)
     try:
-        page = page_text(library, book, tractate, daf, 0 if amud == "a" else 1)
+        if printed := printed_tractate(book, tractate):
+            page = tractate_page(library.book(book), printed.tractate, *ref)
+            return {
+                **page.as_dict(),
+                **printed.source_json(ref),
+                "commentaries": commentaries_on_printed(printed, mishnah_commentary_stores),
+            }
+        page = page_text(library, book, tractate, *ref)
     except UnknownBookError:
         raise HTTPException(
             status_code=400, detail=error("unknown_book", "הספר המבוקש אינו קיים")
@@ -552,6 +574,8 @@ def daf_translation_endpoint(
             status_code=400, detail=error("unknown_book", "הספר המבוקש אינו קיים")
         ) from None
     if found is None:
+        if printed_tractate(book, tractate):
+            return {"license": None, "segments": []}
         raise HTTPException(
             status_code=400, detail=error("unknown_tractate", "המסכת המבוקשת אינה קיימת")
         )
@@ -611,24 +635,41 @@ def tractates_endpoint(
             ],
             "searchBy": "tractate",
         }
-    return {
-        "tractates": [
+    listed: dict[str, Any] = {"tractates": [tractate_json(t) for t in corpus.tractates]}
+    if book == DEFAULT_BOOK:
+        # Apart from the others: the reader opens them, but they are not in the book's search.
+        listed["printedDafim"] = [
             {
-                "he": t.he,
-                "en": t.en,
-                "sederHe": t.seder_he,
-                "sederEn": t.seder_en,
-                "words": len(t),
-                "chapters": len(chapter_numbers(t)) or None,
-                "pageRange": (
-                    {"first": page_json(pages[0]), "last": page_json(pages[1])}
-                    if (pages := page_range(t))
-                    else None
-                ),
+                **tractate_json(printed.tractate),
+                "words": printed.words,
+                "after": printed.after,
+                "commentaries": commentaries_on_printed(printed, mishnah_commentary_stores),
             }
-            for t in corpus.tractates
+            for printed in printed_dafim.tractates
         ]
+    return listed
+
+
+def tractate_json(tractate: Tractate) -> dict[str, Any]:
+    """One tractate as ``GET /api/tractates`` lists it."""
+    pages = page_range(tractate)
+    return {
+        "he": tractate.he,
+        "en": tractate.en,
+        "sederHe": tractate.seder_he,
+        "sederEn": tractate.seder_en,
+        "words": len(tractate),
+        "chapters": len(chapter_numbers(tractate)) or None,
+        "pageRange": (
+            {"first": page_json(pages[0]), "last": page_json(pages[1])} if pages else None
+        ),
     }
+
+
+def has_dafim(tractate_he: str) -> bool:
+    """Whether the reader has the dafim of a tractate of the Daf Yomi cycle."""
+    bavli = library.corpus(DEFAULT_BOOK)
+    return (bavli.tractate_by_name(tractate_he) or printed_dafim.by_name(tractate_he)) is not None
 
 
 @app.get("/api/dafyomi")
@@ -646,7 +687,6 @@ def dafyomi_endpoint(
             status_code=400,
             detail=error("month_out_of_range", f"החישוב זמין מ-{FIRST_SUPPORTED_DAY}"),
         ) from None
-    bavli = library.corpus(DEFAULT_BOOK)
     return {
         "month": month,
         "days": [
@@ -654,8 +694,7 @@ def dafyomi_endpoint(
                 "date": day.date.isoformat(),
                 "tractate": {"he": day.tractate.he, "en": day.tractate.en},
                 "daf": day.daf,
-                # Shekalim, Kinnim and Middot are in the cycle but are not Bavli pages here.
-                "inBavli": bavli.tractate_by_name(day.tractate.he) is not None,
+                "inBavli": has_dafim(day.tractate.he),
             }
             for day in days
         ],
@@ -751,7 +790,6 @@ def bavli_cycle_response(cycle: str, month: str, with_side: bool) -> dict[str, A
         days = bavli_cycle_month(cycle, year, number)
     except ValueError:
         raise _hebcal_month_range_error() from None
-    bavli = library.corpus(DEFAULT_BOOK)
     return {
         "month": month,
         "days": [
@@ -759,7 +797,7 @@ def bavli_cycle_response(cycle: str, month: str, with_side: bool) -> dict[str, A
                 "date": day.date.isoformat(),
                 "tractate": {"he": day.tractate.he, "en": day.tractate.en},
                 "daf": day.daf,
-                "inBavli": bavli.tractate_by_name(day.tractate.he) is not None,
+                "inBavli": has_dafim(day.tractate.he),
                 **({"side": day.side} if with_side else {}),
             }
             for day in days
