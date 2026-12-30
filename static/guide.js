@@ -82,6 +82,7 @@
   }
 
   function swallow(event) {
+    if (!event.isTrusted) return; // the guide's own press, that opens what the next explanation is about
     event.preventDefault();
     event.stopImmediatePropagation();
   }
@@ -94,6 +95,28 @@
 
     function redraw() {
       if (open) open.draw();
+    }
+
+    // What a step opened to show its subject, closed again before the next one and when the guide ends.
+    var staged = null; // {step, undo}
+
+    function unstage() {
+      if (!staged) return;
+      var ended = staged;
+      staged = null;
+      watcher.disconnect();
+      watcher.observe(document.body);
+      ended.undo();
+    }
+
+    function stage(step) {
+      if (staged && staged.step === step) return;
+      unstage();
+      scrollPage(open.scroll);
+      staged = { step: step, undo: (step.stage && step.stage()) || function () {} };
+      // A window opened by the step is above the overlay: the overlay goes back on top of it.
+      overlay.close();
+      overlay.showModal();
     }
 
     function scrollPage(top) {
@@ -116,6 +139,7 @@
       if (!open) return;
       var ended = open;
       open = null;
+      unstage();
       watcher.disconnect();
       if (!stayPut) scrollPage(ended.scroll);
       if (overlay.open) overlay.close();
@@ -138,9 +162,21 @@
     // The page notes the line in view when it is hidden, so it is back in its place by then.
     root.addEventListener("visibilitychange", function () {
       if (!open) return;
-      if (document.visibilityState === "hidden") scrollPage(open.scroll);
-      else redraw();
+      if (document.visibilityState === "hidden") {
+        unstage();
+        scrollPage(open.scroll);
+      } else redraw();
     }, true);
+
+    // Several things explained at once: [[name, what it does]], each on a line of its own.
+    function namedLines(entries) {
+      return entries.map(function (entry) {
+        var line = element("span", "guide-named");
+        line.append(element("b", ""), entry[1]);
+        line.firstChild.textContent = entry[0];
+        return line;
+      });
+    }
 
     // The card's own line on top, its words, and its buttons [{label, action, main}].
     function card(title, words, buttons, onClose) {
@@ -155,7 +191,8 @@
       said.setAttribute("role", "status");
       words.filter(Boolean).forEach(function (line) {
         var paragraph = element("p", "");
-        paragraph.textContent = line;
+        if (Array.isArray(line)) paragraph.append.apply(paragraph, namedLines(line));
+        else paragraph.textContent = line;
         said.appendChild(paragraph);
       });
       var row = element("div", "guide-actions");
@@ -166,47 +203,80 @@
       return node;
     }
 
-    // What to put a ring around: `target`, or its first lines if it is a long text, and never more than
-    // there is room for above the card.
-    function markOf(target, passage, room) {
-      var box = target.getBoundingClientRect();
+    // The box around one element or several.
+    function boxOf(targets) {
+      var boxes = targets.map(function (target) { return target.getBoundingClientRect(); });
+      return {
+        top: Math.min.apply(null, boxes.map(function (box) { return box.top; })),
+        bottom: Math.max.apply(null, boxes.map(function (box) { return box.bottom; })),
+        left: Math.min.apply(null, boxes.map(function (box) { return box.left; })),
+        right: Math.max.apply(null, boxes.map(function (box) { return box.right; })),
+      };
+    }
+
+    // What to put a ring around: the targets, or the first lines of a long text, and never more than
+    // there is room for between `top` and `room`.
+    function markOf(targets, passage, top, room) {
+      var box = boxOf(targets);
       var end;
       if (passage) {
         var range = document.createRange();
-        range.selectNodeContents(target);
+        range.selectNodeContents(targets[0]);
         end = thirdLineEnd(Array.from(range.getClientRects()));
       }
-      var bottom = end || Math.min(box.bottom, box.top + room - 2 * MARGIN);
-      return { top: box.top, bottom: bottom, left: box.left, right: box.right, cut: !!end };
+      var inWindow = targets[0].closest("dialog");
+      var most = inWindow ? room - RING : box.top + room - 2 * MARGIN; // a window is already above the card
+      return { top: inWindow ? Math.max(box.top, top) : box.top, bottom: end || Math.min(box.bottom, most), left: box.left, right: box.right, cut: !!end };
     }
 
-    // Puts the card in the overlay, always at the bottom of the screen, and a ring around `target` in the
+    // What scrolls inside the window that a target stands in; nothing for a target of the page itself.
+    function scrollerOf(target) {
+      if (!target.closest("dialog")) return null;
+      for (var node = target.parentElement; node; node = node.parentElement) {
+        if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node;
+        if (node.tagName === "DIALOG") return null;
+      }
+      return null;
+    }
+
+    // Puts the card in the overlay, always at the bottom of the screen, and a ring around the targets in the
     // room above it. `picture` stands right under the target; `passage` says that the target is a text.
-    function put(node, target, picture, passage) {
+    function put(node, targets, picture, passage, fromTop) {
       overlay.textContent = "";
       overlay.appendChild(node);
       overlay.setAttribute("aria-label", options.text("guide.title"));
-      overlay.classList.toggle("is-dim", !target);
+      overlay.classList.toggle("is-dim", !targets.length);
+      document.documentElement.style.setProperty("--guide-card", node.offsetHeight + "px"); // a window stands above it
       node.focus({ preventScroll: true });
-      if (!target) return;
+      if (!targets.length) return;
       var room = root.innerHeight - node.offsetHeight;
       var below = 0;
       if (picture) {
         overlay.appendChild(picture);
-        picture.style.maxHeight = Math.max(LEAST_PICTURE, room - 2 * MARGIN - target.offsetHeight - UNDER) + "px";
+        picture.style.maxHeight = Math.max(LEAST_PICTURE, room - 2 * MARGIN - targets[0].offsetHeight - UNDER) + "px";
         below = UNDER + picture.offsetHeight;
         var marked = picture.querySelector(".is-explained");
         if (marked) picture.scrollTop = marked.offsetTop - (picture.clientHeight - marked.offsetHeight) / 2;
       }
-      scrollPage(open.scroll);
-      var mark = markOf(target, passage, room);
-      root.scrollBy({
-        top: scrollFor({ top: mark.top, bottom: mark.bottom + below + (mark.cut ? MORE_TEXT : 0) }, room), behavior: "instant",
-      });
-      mark = markOf(target, passage, room);
+      var top = 0;
+      var scroller = scrollerOf(targets[0]);
+      var inWindow = targets[0].closest("dialog");
+      if (inWindow) {
+        var head = scroller && inWindow.querySelector(".ai-settings-head"); // stays in place while the rest scrolls
+        top = head ? head.getBoundingClientRect().bottom : 0;
+      } else scrollPage(fromTop ? 0 : open.scroll);
+      var mark = markOf(targets, passage, top, room);
+      if (scroller) {
+        scroller.scrollTop += boxOf(targets).top - top - MARGIN;
+        mark = markOf(targets, passage, top, room);
+      }
+      var by = scroller ? 0 : scrollFor({ top: mark.top - top, bottom: mark.bottom - top + below + (mark.cut ? MORE_TEXT : 0) }, room - top);
+      if (!inWindow) root.scrollBy({ top: by, behavior: "instant" });
+      mark = markOf(targets, passage, top, room);
       var ring = element("div", "guide-ring");
-      ring.style.cssText = "top:" + (mark.top - RING) + "px;left:" + (mark.left - RING) + "px;width:"
-        + (mark.right - mark.left + 2 * RING) + "px;height:" + (mark.bottom - mark.top + 2 * RING) + "px";
+      var left = Math.max(2, mark.left - RING);
+      ring.style.cssText = "top:" + (mark.top - RING) + "px;left:" + left + "px;width:"
+        + (Math.min(root.innerWidth - 2, mark.right + RING) - left) + "px;height:" + (mark.bottom - mark.top + 2 * RING) + "px";
       overlay.prepend(ring);
       if (!picture) return;
       // From the side of the button that has room for it.
@@ -216,9 +286,9 @@
     }
 
     return {
-      // steps: [{text() -> the words, target() -> what they are about, or nothing, lead() -> a line before
-      // them, or nothing, picture() -> an element to show under the target, or nothing,
-      // passage: whether the target is a text}]; done(completed) when it ends, however it ends.
+      // steps: [{text() -> the words, or a list of [name, words], stage() -> opens what they are about and returns what closes it, or
+      // nothing, target() -> what to ring, one element or a list, lead() -> a line before the words, or nothing, picture() -> an element to show under the target, or nothing,
+      // passage: whether the target is a text, fromTop: whether the page is shown from its top}]; done(completed) when it ends, however it ends.
       run: function (steps, done) {
         var index = 0;
         var shownAt = 0;
@@ -231,13 +301,18 @@
         }
         show(function () {
           var step = steps[index];
+          var fresh = !staged || staged.step !== step;
+          stage(step);
+          var targets = [].concat(step.target()).filter(visible);
           var last = index === steps.length - 1;
           var buttons = [{ label: options.text(last ? "guide.done" : "guide.next"), action: function () { go(1); }, main: true }];
           if (index > 0) buttons.unshift({ label: options.text("guide.previous"), action: function () { go(-1); } });
           put(card(
             steps.length > 1 ? options.text("guide.step", { n: index + 1, total: steps.length }) : options.text("guide.title"),
             [step.lead && step.lead(), step.text()], buttons, function () { finish(false); }
-          ), visible(step.target()), step.picture && step.picture(), step.passage);
+          ), targets, step.picture && step.picture(), step.passage, step.fromTop);
+          // A window fills up after it opens.
+          if (fresh && targets.length) targets.forEach(function (target) { watcher.observe(target); });
         }, done);
       },
       // A question before the guide; done(yes).
@@ -246,7 +321,7 @@
           put(card(options.text("guide.title"), [words], [
             { label: no, action: function () { finish(false); } },
             { label: yes, action: function () { finish(true); }, main: true },
-          ]), null);
+          ]), []);
         }, done);
       },
       // The name of every button given ({node, name}), beside it on the page, until the next tap.

@@ -53,6 +53,7 @@ COVERED_BY = {
     "shas-radar:done-mishnayot": STUDY,
     "shas-radar:calendar-done": STUDY,
     "shas-radar:reader-position": STUDY,
+    "shas-radar:resume": STUDY,
     "shas-radar:ai-config": AI,
     "shas-radar:ai-external-chat-favorite": AI,
     "shas-radar:drive-on": DRIVE,

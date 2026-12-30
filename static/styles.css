@@ -777,6 +777,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
   transition: opacity .2s ease, transform .2s ease;
   z-index: 10;
 }
+.toast[popover] { inset-block-start: auto; border: 0; }
 .toast.show { opacity: 1; transform: translateY(0); }
 
 /* --- Footer --- */
@@ -961,6 +962,7 @@ button.settings-row:hover, summary.settings-row:hover { background: var(--surfac
 .settings-wrap .settings-words { flex: 1 1 8rem; }
 .drive-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .drive-actions [hidden] { display: none; }
+.drive-moment { flex: 1 0 100%; font-size: .88rem; color: var(--text-soft); }
 .settings-danger { color: var(--danger); }
 .settings-danger .settings-icon { stroke: var(--danger); }
 .settings-save .offline-hint { margin: 0; }
@@ -1046,19 +1048,30 @@ button.settings-row:hover, summary.settings-row:hover { background: var(--surfac
 .free-chats button[aria-pressed="true"]::before { content: "✓ "; }
 .free-chats button:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 .ai-keys:not(.has-key) .md-picker > .md-lead:first-child, .ai-keys .md-picker > .md-disclosure:has(+ .md-glossary-link) { display: none; }
+/* What a key is, folded beside the steps; the picker's own link to a page of AI words is inside it. */
+#ai-model-picker-root .md-glossary-link { display: none; }
+.key-explained { margin: 0 0 .75rem; border: 1px solid var(--line); border-radius: .875rem; background: var(--accent-soft); }
+.key-explained summary { display: flex; align-items: center; gap: .6rem; min-height: 48px; padding: .35rem .9rem; font-weight: 600; list-style: none; cursor: pointer; }
+.key-explained summary::-webkit-details-marker { display: none; }
+.key-explained summary > :nth-child(2) { flex: 1; }
+.key-explained-sign { flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; font-weight: 700; color: var(--surface); background: var(--accent-text); border-radius: 50%; }
+.key-explained[open] .md-chevron { rotate: 180deg; }
+.key-explained dl { margin: 0; padding: 0 .9rem; }
+.key-explained dt { font-weight: 700; }
+.key-explained dd { margin: .1rem 0 .7rem; line-height: 1.5; }
+.key-explained a { display: block; padding: .5rem .9rem .8rem; font-size: .9rem; color: var(--accent-text); }
 /* With a key: the saved ones first, adding another folded under a row, and the free chat last. */
 .has-key { display: flex; flex-direction: column; gap: .75rem; reading-flow: flex-visual; }
 .has-key > * { margin: 0; }
 .has-key > .md-picker { display: contents; }
 .has-key .md-picker > .md-heading:first-child, .has-key:not(.is-adding) .md-key-form { display: none; }
 .has-key > .add-key { order: 1; padding: 0 .9rem; border: 1px solid var(--line); border-radius: .875rem; }
-.has-key > .ai-key-note, .has-key .md-key-form { order: 2; }
+.has-key > .ai-key-note, .has-key > .key-explained, .has-key .md-key-form { order: 2; }
 .has-key .md-key-form ~ .md-disclosure { order: 3; }
 #ai-model-picker-root .has-key .md-disclosure-btn { color: var(--text); }
 .has-key .md-picker > .md-disclosure > .md-disclosure-btn { padding: .45rem 0; }
 .has-key .md-picker > .md-disclosure > .md-disclosure-btn > :first-child::after { content: var(--model-in-use); display: block; font-size: .88rem; color: var(--text-soft); }
 .has-key > .free-chat { order: 4; margin-top: .35rem; }
-.has-key .md-glossary-link { order: 5; }
 /* In a large font the badge goes under the name, not the name and the end of the key into pieces. */
 .has-key .md-key-row { flex-wrap: wrap; }
 .has-key .md-key-detail { white-space: nowrap; }
@@ -1208,7 +1221,18 @@ button.settings-row:hover, summary.settings-row:hover { background: var(--surfac
   border: 1px solid var(--line);
   color: var(--text);
 }
-.ai-chat-bubble-error .connections-settings-link { display: block; margin-top: .4rem; }
+/* The way to the keys, before a first question with no key and under a failed one. */
+.ai-chat-nokey { padding: .8rem .9rem; border-radius: .875rem; background: var(--accent-soft); }
+.ai-chat-nokey p, .ai-chat-withoutkey { margin: 0; line-height: 1.5; }
+.ai-chat-error-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
+.ai-chat-withoutkey { margin-top: .7rem; font-size: .9rem; color: var(--text-soft); }
+.ai-chat-nokey .connections-settings-link, .ai-chat-error-actions button {
+  min-height: 44px; padding: .4rem 1rem; font-size: .9rem; border-radius: .625rem;
+}
+.ai-chat-nokey .connections-settings-link, .ai-chat-error-actions .connections-settings-link {
+  color: var(--seg-on-text); background: var(--accent-text); text-decoration: none;
+}
+.ai-chat-nokey .connections-settings-link { margin: .6rem 0; }
 .ai-chat-detail { margin: .4rem 0 0; font-size: .78rem; color: var(--text-soft); overflow-wrap: anywhere; text-align: start; }
 
 .ai-chat-composer { display: flex; gap: .5rem; margin-top: .75rem; }
@@ -1678,6 +1702,8 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 /* The end of the page can be scrolled above the card. */
 .guide-open { overflow: hidden; }
 .guide-open body { padding-bottom: 60vh; }
+/* A window that an explanation shows stands above the card. */
+.guide-open dialog[open]:not(.guide-overlay) { margin-block: 12px auto; max-height: calc(100dvh - var(--guide-card, 14rem) - 32px); }
 .guide-overlay {
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
   overflow: hidden; color: #fff; background: transparent; border: 0; touch-action: none;
@@ -1705,6 +1731,8 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .guide-count { font-size: .95rem; font-weight: 600; }
 .guide-card .guide-stop { min-height: 40px; padding: 0 .25rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .guide-words p { white-space: pre-line; margin: 0 0 .65rem; font-size: 1.08rem; font-weight: 600; line-height: 1.45; }
+.guide-named { display: block; margin-top: .4rem; }
+.guide-named b { display: inline-block; margin-inline-end: .45rem; padding: .05rem .5rem; font-weight: 700; color: var(--guide-dark); background: #fff; border-radius: .4rem; }
 .guide-words p + p { margin-top: -.45rem; }
 .guide-actions { display: flex; gap: .6rem; }
 .guide-card .guide-main, .guide-card .guide-other { min-height: 44px; padding: .35rem 1rem; border: 2px solid #fff; border-radius: 12px; }

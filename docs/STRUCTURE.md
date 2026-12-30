@@ -71,6 +71,7 @@ shas-radar/
 │   ├── src/
 │   │   ├── FreeChat.tsx
 │   │   ├── browserAi.ts
+│   │   ├── failureCause.ts
 │   │   ├── main.tsx
 │   │   ├── modelDiscovery.ts
 │   │   ├── modelName.ts
@@ -287,6 +288,7 @@ shas-radar/
 │   ├── device-answer.mjs
 │   ├── device-search.mjs
 │   ├── drive-sync.js
+│   ├── fresh-copy.js
 │   ├── guide-lessons.js
 │   ├── guide.js
 │   ├── i18n.js
@@ -311,6 +313,8 @@ shas-radar/
 │   ├── static/
 │   │   ├── bookmarks.test.js
 │   │   ├── drive-sync.test.js
+│   │   ├── failure-cause.test.js
+│   │   ├── fresh-copy.test.js
 │   │   ├── guide-lessons.test.js
 │   │   ├── guide.test.js
 │   │   ├── install-offer.test.js

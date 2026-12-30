@@ -24,8 +24,12 @@
   }
 
   // options: storage() -> localStorage; keys {seen, tried}: storage names; text(key, vars) -> label;
-  // unitSelector, a passage; calendar {view, grid}: its tab, and the selector of its days; tabs, the
-  // choice between the forms of a page, where there are several; pageForm, the key of the words on how
+  // unitSelector, a passage; view(name) shows that view and returns what brings back the one before;
+  // page() -> a promise that a page of the reader is loaded, or could not be; showResult(), showSaved(),
+  // showDownloads(), showChat() show an example result, the saved list, the downloads of the book and the
+  // chat, and return what closes them; showTimes(), where a page can be marked as learned several times,
+  // shows that count; hasKey(): whether an AI key is saved; calendar {view, day(), cycle(), reminder}: its
+  // tab and its parts; tabs, the choice between the forms of a page, where there are several; pageForm, the key of the words on how
   // the printed page is shown, where that can be set; noteLabel, the key of the notes button; week,
   // whether there is a weekly portion; install {hidden, text}: whether there is nothing to install, and
   // the key of how it is done; menuPicture(label) -> the "⋯" menu as it looks open, with that button
@@ -39,137 +43,238 @@
     var settings = byId("settings-guide").closest("dialog");
 
     // --- Steps ---
+    // Each one shows what it speaks of: it opens the view or the window, and what it returns closes it again.
 
     function words(key, name) {
       return function () { return text(key, name && { name: text(name) }); };
     }
 
-    // Something in one of the views. While another view is open it points at the tab that leads there.
-    function inView(view, find, step) {
-      var tab = byId("view-tabs").querySelector('[data-view="' + view + '"]');
-      function elsewhere() { return !tab.classList.contains("active"); }
-      return {
-        text: step.text,
-        passage: step.passage,
-        target: function () { return elsewhere() ? tab : find(); },
-        picture: function () { return !elsewhere() && step.picture ? step.picture() : null; },
-        lead: function () {
-          return [elsewhere() && text("guide.inTab", { name: tab.textContent.trim() }), step.lead && step.lead()]
-            .filter(Boolean).join("\n");
+    function gathered() { return byId("reader").classList.contains("is-tidy"); }
+
+    // `stage` after `view`; undone in the opposite order.
+    function inView(view, step) {
+      return Object.assign({ fromTop: view !== "read" }, step, {
+        stage: function () {
+          var leave = options.view(view);
+          var close = step.stage && step.stage();
+          return function () {
+            if (close) close();
+            leave();
+          };
         },
+      });
+    }
+
+    function unfold(details) {
+      return function () {
+        var was = details.open;
+        details.open = true;
+        return function () { details.open = was; };
       };
     }
 
-    function gathered() { return byId("reader").classList.contains("is-tidy"); }
-
-    // What the page shows of its buttons is only "⋯", so that is explained before the menu is shown open.
+    // What the page shows of its buttons is only "⋯", so that comes first, before the menu is shown open.
     function menuSteps() {
-      return gathered() && visible(menu) ? [inView("read", function () { return menu; }, { text: words("guide.menuOpens") })] : [];
+      return gathered() ? [inView("read", { text: words("guide.menuOpens"), target: function () { return menu; } })] : [];
     }
 
     // A button of the reader: in the "⋯" menu, shown open with the button marked, or on the page for who
-    // chose to show the buttons there. From another view the menu is only named.
+    // chose to show the buttons there.
     function toolStep(button, label, key) {
-      return inView("read", function () { return gathered() ? menu : button; }, {
-        text: words(key),
-        lead: function () { return gathered() && !visible(menu) && text("guide.inMenu", { name: text(label) }); },
+      return inView("read", {
+        text: function () {
+          return text(gathered() ? "guide.menuTap" : "guide.tap", { name: text(label) }) + (key ? "\n" + text(key) : "");
+        },
+        target: function () { return gathered() ? menu : button; },
         picture: function () { return gathered() ? options.menuPicture(label) : null; },
       });
     }
 
-    function settingsStep(key) {
+    // In the settings, opened at the part that has `node`.
+    function settingsStep(key, node, fold) {
       return {
         text: words(key),
-        target: function () { return byId("settings-btn"); },
-        lead: words("guide.inSettings"),
+        stage: function () {
+          var close = fold && unfold(fold)();
+          byId("settings-btn").click();
+          return function () {
+            settings.close();
+            if (close) close();
+          };
+        },
+        target: function () { return node; },
       };
     }
 
+    function rowOf(id) { return byId(id).closest(".settings-row"); }
+    function cardOf(id) { return byId(id).closest(".settings-card"); }
+
     // --- Lessons ---
+
+    // Opens the row of the first passage, or closes it.
+    function tapPassage() {
+      var passage = firstVisible(".reader-page " + options.unitSelector);
+      if (passage) passage.click();
+    }
 
     function basics() {
       return [
-        inView("read", function () { return firstVisible(".reader-page " + options.unitSelector); }, { text: words("guide.basics.unit"), passage: true }),
-        inView("read", function () { return visible(menu) ? menu : byId("reader-tools"); }, {
-          text: function () { return text(gathered() ? "guide.basics.menu" : "guide.basics.more"); },
+        inView("read", {
+          text: words("guide.basics.unit"),
+          stage: function () {
+            return function () {
+              if (document.querySelector(".copy-row")) tapPassage();
+            };
+          },
+          target: function () {
+            // The page may be drawn again while it loads, and the row goes with it.
+            if (!firstVisible(".copy-row")) tapPassage();
+            return firstVisible(".copy-row");
+          },
         }),
-        { text: words("guide.basics.views"), target: function () { return byId("view-tabs"); } },
-        { text: words("guide.basics.settings"), target: function () { return byId("settings-btn"); } },
-      ];
+      ].concat(menuSteps(), [
+        inView("read", {
+          text: function () { return text(gathered() ? "guide.basics.menu" : "guide.basics.more"); },
+          target: function () { return gathered() ? menu : byId("reader-tools"); },
+          picture: function () { return gathered() ? options.menuPicture() : null; },
+        }),
+        { text: words("guide.basics.views"), fromTop: true, target: function () { return byId("view-tabs"); } },
+        settingsStep("guide.basics.settings", cardOf("text-size-switch")),
+      ]);
     }
 
     function search() {
-      function openLink() {
-        return Array.prototype.filter.call(document.querySelectorAll("#results a.copy"), function (link) {
-          return link.textContent === text("reader.openInReader");
-        })[0];
-      }
       return [
-        inView("search", function () { return firstVisible("#search-form .input"); }, { text: words("guide.search.try") }),
-        inView("search", function () { return openLink() || firstVisible("#search-form [type=submit]"); }, {
+        inView("search", {
+          text: words("guide.search.try"),
+          target: function () { return firstVisible("#search-form .field"); },
+        }),
+        inView("search", {
           text: words("guide.search.open", "reader.openInReader"),
+          stage: options.showResult,
+          target: function () { return firstVisible("#results .card"); },
         }),
       ];
     }
 
     function study() {
       var commentaries = byId("reader-commentaries");
-      // Not every book has more than one form. Before the reader is opened its buttons are not drawn.
-      var forms = options.tabs && (byId("reader").hidden || visible(options.tabs));
-      function choice() { return firstVisible("#reader-book-panel, .reader .reader-controls .reader-row"); }
-      return [
-        inView("read", choice, { text: words("guide.study.page") }),
-      ].concat(forms ? [
-        inView("read", function () { return options.tabs; }, { text: words("guide.study.tab") }),
-      ] : [], commentaries.hidden ? [] : [
-        inView("read", function () { return commentaries; }, { text: words("guide.study.choose") }),
-      ], menuSteps(), [
-        toolStep(byId("reader-note-summary"), options.noteLabel, "guide.study.note"),
-        inView("read", function () { return byId("reader-done"); }, { text: words("guide.study.done", "reader.done") }),
-      ]);
+      var note = byId("reader-note-box");
+      var steps = [inView("read", {
+        text: words("guide.study.page"),
+        target: function () { return firstVisible("#reader-book-panel, .reader .reader-controls .reader-row"); },
+      })];
+      if (options.tabs && visible(options.tabs)) { // not every book has more than one form
+        steps.push(inView("read", { text: words("guide.study.tab"), target: function () { return options.tabs; } }));
+      }
+      if (!commentaries.hidden) {
+        steps.push(inView("read", {
+          text: words("guide.study.choose"),
+          stage: unfold(commentaries),
+          target: function () { return [commentaries, byId("reader-commentaries-panel")]; },
+        }));
+      }
+      return steps.concat(menuSteps(), [
+        toolStep(byId("reader-note-summary"), options.noteLabel),
+        inView("read", { text: words("guide.study.note"), stage: unfold(note), target: function () { return note; } }),
+        inView("read", { text: words("guide.study.done", "reader.done"), target: function () { return byId("reader-done"); } }),
+      ], options.showTimes ? [inView("read", {
+        text: words("guide.study.times"),
+        stage: options.showTimes,
+        target: function () { return [byId("reader-done"), byId("reader-done-times")]; },
+      })] : []);
     }
 
     function week() {
       return ["guide.week.day", "guide.week.done"].map(function (key) {
-        return inView("week", function () { return firstVisible(".week-day a"); }, { text: words(key) });
+        return inView("week", { text: words(key), target: function () { return firstVisible(".week-day a"); } });
       });
     }
 
     function calendar() {
-      return ["guide.calendar.day", "guide.calendar.cycle"].map(function (key) {
-        return inView(options.calendar.view, function () { return firstVisible(options.calendar.grid); }, { text: words(key) });
-      });
+      return [
+        inView(options.calendar.view, { text: words("guide.calendar.day"), target: options.calendar.day }),
+        inView(options.calendar.view, { text: words("guide.calendar.cycle"), target: options.calendar.cycle }),
+        inView(options.calendar.view, {
+          text: words("guide.calendar.reminder"),
+          stage: unfold(options.calendar.reminder),
+          target: function () { return options.calendar.reminder; },
+        }),
+      ];
     }
 
     function saved() {
       return menuSteps().concat([
         toolStep(byId("reader-save"), "reader.save", "guide.saved.page"),
-        toolStep(byId("reader-saved").querySelector("summary"), "reader.savedList", "guide.saved.list"),
+        inView("read", {
+          text: words("guide.saved.list", "reader.savedList"),
+          stage: options.showSaved,
+          target: function () { return byId("reader-saved-panel"); },
+        }),
       ]);
     }
 
     function offline() {
       return menuSteps().concat([
-        toolStep(byId("reader-offline"), "offline.readerButton", "guide.offline.choose"),
-        settingsStep("guide.offline.books"),
+        toolStep(byId("reader-offline"), "offline.readerButton"),
+        inView("read", {
+          text: words("guide.offline.choose"),
+          stage: options.showDownloads,
+          target: function () { return byId("offline-dialog"); },
+        }),
+        settingsStep("guide.offline.books", byId("offline-section")),
       ]);
     }
 
     function install() {
-      return [settingsStep(options.install.text)];
+      return [settingsStep(options.install.text, document.querySelector("#ai-settings-dialog [data-install-row]"))];
     }
 
     function sync() {
-      return [settingsStep("guide.sync.connect")];
+      return [settingsStep("guide.sync.connect", byId("drive-section")), settingsStep("guide.sync.moment", byId("drive-moment"))];
     }
 
+    // The buttons at the top of the chat: [its name, what it does].
+    var CHAT_BUTTONS = [
+      ["chat.save", "guide.ai.save"],
+      ["chat.savedList", "guide.ai.saved"],
+      ["chat.select", "guide.ai.select"],
+      ["chat.external", "guide.ai.external"],
+    ];
+
     function ai() {
-      return menuSteps().concat([toolStep(byId("reader-ai-toggle"), "reader.aiToggle", "guide.ai.passage"), settingsStep("guide.ai.key")]);
+      return menuSteps().concat([
+        toolStep(byId("reader-ai-toggle"), "reader.aiToggle"),
+        inView("read", {
+          text: words("guide.ai.passage"),
+          stage: function () {
+            var toggle = byId("reader-ai-toggle");
+            var was = toggle.getAttribute("aria-pressed") === "true";
+            if (!was) toggle.click();
+            return function () { if (!was) toggle.click(); };
+          },
+          target: function () { return firstVisible(".reader-page .seg-ai"); },
+        }),
+        inView("read", {
+          text: words("guide.ai.chat"),
+          stage: options.showChat,
+          target: function () { return byId("ai-chat-dialog"); },
+        }),
+        inView("read", {
+          text: function () {
+            return CHAT_BUTTONS.map(function (entry) { return entry.map(function (key) { return text(key); }); });
+          },
+          stage: options.showChat,
+          target: function () { return byId("ai-chat-save").parentElement; },
+        }),
+        settingsStep(options.hasKey() ? "guide.ai.keys" : "guide.ai.key", byId("ai-section"), byId("ai-section")),
+      ]);
     }
 
     function settingsTour() {
-      return [settingsStep("guide.settings.look")]
-        .concat(options.pageForm ? [settingsStep(options.pageForm)] : [], [settingsStep("guide.settings.rest")]);
+      return [settingsStep("guide.settings.look", cardOf("text-size-switch"))]
+        .concat(options.pageForm ? [settingsStep(options.pageForm, rowOf("printed-page-switch"))] : [],
+          [settingsStep("guide.settings.rest", cardOf("recent-limit"))]);
     }
 
     function labelButtons(done) {
@@ -183,19 +288,20 @@
 
     // --- The list ---
 
-    // In the order of the list. steps() are shown by the guide, or start(done) shows something else;
+    // In the order of the list. steps() are shown by the guide, or start(done) shows something else; `page`
+    // where they show a page of the reader;
     // `needs` is hidden where the browser or the server does not offer it.
     var LESSONS = [
-      { id: "basics", steps: basics },
+      { id: "basics", steps: basics, page: true },
       { id: "search", steps: search },
-      { id: "study", steps: study },
+      { id: "study", steps: study, page: true },
       { id: "week", steps: week, left: !options.week },
       { id: "calendar", steps: calendar },
-      { id: "saved", steps: saved },
-      { id: "offline", steps: offline, needs: byId("reader-offline") },
+      { id: "saved", steps: saved, page: true },
+      { id: "offline", steps: offline, page: true, needs: byId("reader-offline") },
       { id: "install", steps: install, needs: options.install },
       { id: "sync", steps: sync, needs: byId("drive-section") },
-      { id: "ai", steps: ai },
+      { id: "ai", steps: ai, page: true },
       { id: "settings", steps: settingsTour },
       { id: "buttons", start: labelButtons },
     ];
@@ -226,6 +332,7 @@
         if (next) next();
       }
       if (lesson.start) lesson.start(done);
+      else if (lesson.page) options.page().then(function () { guide.run(lesson.steps(), done); });
       else guide.run(lesson.steps(), done);
     }
 
@@ -245,7 +352,8 @@
           mark.textContent = "✓ " + text("guide.tried");
           button.appendChild(mark);
         }
-        button.addEventListener("click", function () {
+        button.addEventListener("click", function (event) {
+          event.stopPropagation(); // the page takes a tap outside for one that closes what is open
           dialog.close();
           start(lesson, openMenu);
         });

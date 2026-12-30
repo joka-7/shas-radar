@@ -21,6 +21,7 @@ import {
   type ChatMessage,
   type ModelReplacement,
 } from "modeldispatcher-browser-agent";
+import { failureCause } from "./failureCause";
 import { isModelGone, refreshModels } from "./modelDiscovery";
 
 /** The localStorage key the picker (main.tsx) writes the visitor's config to. */
@@ -78,7 +79,10 @@ function toBrowserAiError(err: unknown): BrowserAiError {
   if (err instanceof NoProviderConfiguredError)
     return new BrowserAiError("no_credential", err.message);
   if (err instanceof AllProvidersExhaustedError) {
-    return new BrowserAiError("all_providers_exhausted", err.message);
+    return new BrowserAiError(
+      failureCause(err.attempts.map((attempt) => attempt.error)),
+      err.message,
+    );
   }
   return new BrowserAiError("provider_error", err instanceof Error ? err.message : String(err));
 }

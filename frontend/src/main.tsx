@@ -25,7 +25,7 @@ import {
 } from "modeldispatcher-browser-agent";
 import { ModelPicker, type Locale } from "modeldispatcher-react-ui";
 import { modelInUse, watchModelNames } from "./names";
-import { AddKeyRow, FreeChat, KeyNote, WhyKey } from "./FreeChat";
+import { AddKeyRow, FreeChat, KeyExplained, KeyNote, WhyKey } from "./FreeChat";
 import "modeldispatcher-react-ui/styles.css";
 
 const CONFIG_KEYS = { config: "shas-radar:ai-config" };
@@ -102,7 +102,12 @@ function Picker(): JSX.Element {
           <WhyKey locale={locale} />
         </>
       )}
-      {(!hasKey || isAdding) && <KeyNote locale={locale} />}
+      {(!hasKey || isAdding) && (
+        <>
+          <KeyExplained locale={locale} />
+          <KeyNote locale={locale} />
+        </>
+      )}
       <ModelPicker
         config={config}
         onConfigChange={handleConfigChange}

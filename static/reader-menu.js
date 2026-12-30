@@ -111,7 +111,7 @@
         copy.inert = true;
         copy.className = "reader-more-picture";
         Array.prototype.forEach.call(copy.children, function (entry) {
-          entry.classList.toggle("is-explained", entry.lastElementChild.textContent === options.text(label));
+          entry.classList.toggle("is-explained", !!label && entry.lastElementChild.textContent === options.text(label));
         });
         return copy;
       },
