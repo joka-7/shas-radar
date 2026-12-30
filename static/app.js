@@ -5616,8 +5616,12 @@
       request,
       function (loaded) {
         loaded.comments.forEach(function (comment) {
-          text.insertBefore(commentParagraph(commentary, comment), status);
+          var paragraph = commentParagraph(commentary, comment);
+          // Where he does not line up with the page's paragraphs, a title could land on the wrong one.
+          if (loaded.aligned !== false) paragraph.dataset.line = String(comment.ref[2]);
+          text.insertBefore(paragraph, status);
         });
+        drawPassageTitles();
         status.textContent = !loaded.comments.length
           ? commentaryText("commentary.none", commentary.id)
           : loaded.license
@@ -5660,29 +5664,36 @@
   });
   syncShowNumbers();
 
-  // A short title above each mishnah, off until the visitor asks for it in the settings.
-  // static/mishnah-titles.json maps a tractate's English name to its chapters, and each chapter to the
-  // title of every mishnah by its number. A tractate with no titles is shown without.
-  var MISHNAH_TITLES_KEY = "shas-radar:mishnah-titles";
-  var mishnahTitles = null; // the file, once it is needed and has loaded
-  var mishnahTitlesBox = document.getElementById("show-mishnah-titles");
+  // Short titles above each mishnah, and above each subject on a page of Gemara, off until the visitor
+  // asks for them in the settings. static/mishnah-titles.json maps a tractate's English name to its
+  // chapters, and each chapter to the title of every mishnah by its number. static/gemara-titles.json maps
+  // a tractate to its pages ("2a"), and each page to the titles by the paragraph a subject begins at.
+  // A tractate with no titles is shown without.
+  var PASSAGE_TITLES_KEY = "shas-radar:mishnah-titles";
+  var PASSAGE_TITLE_FILES = { mishnah: "/mishnah-titles.json", gemara: "/gemara-titles.json" };
+  var passageTitles = {}; // each file, once it is needed and has loaded
+  var passageTitlesLoading = {};
+  var passageTitlesBox = document.getElementById("show-mishnah-titles");
 
-  function showMishnahTitles() {
+  function showPassageTitles() {
     try {
-      return localStorage.getItem(MISHNAH_TITLES_KEY) === "1";
+      return localStorage.getItem(PASSAGE_TITLES_KEY) === "1";
     } catch (err) {
       return false; // storage blocked: the default stands
     }
   }
 
-  function loadMishnahTitles() {
-    fetch("/mishnah-titles.json").then(function (response) {
-      if (!response.ok) throw new Error("mishnah titles " + response.status);
+  function loadPassageTitles(kind) {
+    if (passageTitlesLoading[kind]) return;
+    passageTitlesLoading[kind] = true;
+    fetch(PASSAGE_TITLE_FILES[kind]).then(function (response) {
+      if (!response.ok) throw new Error(kind + " titles " + response.status);
       return response.json();
     }).then(function (tractates) {
-      mishnahTitles = tractates;
-      drawMishnahTitles();
-    }).catch(function () { /* the chapter is read without titles; tried again on the next chapter */ });
+      passageTitles[kind] = tractates;
+      drawPassageTitles();
+    }).catch(function () { /* the page is read without titles; tried again on the next one */ })
+      .finally(function () { passageTitlesLoading[kind] = false; });
   }
 
   // The words sit in a span of their own: the colour is behind them and not across the page.
@@ -5692,15 +5703,18 @@
     return title;
   }
 
-  // Put the titles over the open chapter, or take them away.
-  function drawMishnahTitles() {
-    readerPageEl.querySelectorAll(".passage-title").forEach(function (title) { title.remove(); });
-    if (!isMishnahData(readerData) || !showMishnahTitles()) return;
-    if (!mishnahTitles) {
-      loadMishnahTitles();
-      return;
-    }
-    var titles = (mishnahTitles[readerData.tractate.en] || {})[readerData.chapter] || {};
+  // Put the titles over the open page, or take them away.
+  function drawPassageTitles() {
+    readerPageEl.querySelectorAll(".passage-title, .passage-titles-note").forEach(function (old) { old.remove(); });
+    if (!readerData || !showPassageTitles()) return;
+    var kind = isMishnahData(readerData) ? "mishnah" : "gemara";
+    if (!passageTitles[kind]) loadPassageTitles(kind);
+    else if (kind === "mishnah") drawMishnahTitles(passageTitles.mishnah);
+    else drawGemaraTitles(passageTitles.gemara);
+  }
+
+  function drawMishnahTitles(tractates) {
+    var titles = (tractates[readerData.tractate.en] || {})[readerData.chapter] || {};
     readerPageEl.querySelectorAll(".reader-segment[data-mishnah]").forEach(function (row) {
       if (!titles[row.dataset.mishnah]) return;
       var title = passageTitle(titles[row.dataset.mishnah]);
@@ -5710,14 +5724,38 @@
     });
   }
 
-  mishnahTitlesBox.checked = showMishnahTitles();
-  mishnahTitlesBox.addEventListener("change", function () {
+  // The titles are Hebrew, so they are not put over the English translation.
+  function drawGemaraTitles(tractates) {
+    var pages = tractates[readerData.tractate.en];
+    var rows = Array.from(readerPageEl.querySelectorAll("[data-line]"));
+    if (!pages || !rows.length || textLang() !== "he") return;
+    var titles = pages[readerData.daf + readerData.amud] || {};
+    var lines = Object.keys(titles).map(Number);
+    var before = pages[readerData.amud === "b" ? readerData.daf + "a" : readerData.daf - 1 + "b"];
+    if (!titles[1] && before) {
+      rows[0].before(passageTitle(t("he", "reader.titleContinued", { title: Object.values(before).pop() })));
+    }
+    lines.forEach(function (line, index) {
+      // Steinsaltz does not comment on every paragraph: the title goes over the first one he does
+      // comment on, unless that is already the next title's.
+      var row = rows.find(function (candidate) { return Number(candidate.dataset.line) >= line; });
+      if (!row || Number(row.dataset.line) >= lines[index + 1]) return;
+      row.before(passageTitle(titles[line]));
+    });
+    readerPageEl.querySelector(".reader-text").appendChild(el("p", "attribution passage-titles-note", t(locale, "reader.titlesByAi")));
+  }
+
+  passageTitlesBox.checked = showPassageTitles();
+  passageTitlesBox.addEventListener("change", function () {
     try {
-      localStorage.setItem(MISHNAH_TITLES_KEY, mishnahTitlesBox.checked ? "1" : "0");
+      localStorage.setItem(PASSAGE_TITLES_KEY, passageTitlesBox.checked ? "1" : "0");
     } catch (err) { /* not remembered */ }
-    drawMishnahTitles();
-    // Fetched as it is turned on, so the titles are kept for later with no connection.
-    if (mishnahTitlesBox.checked && !mishnahTitles && !isMishnahData(readerData)) loadMishnahTitles();
+    drawPassageTitles();
+    // Both are fetched as it is turned on, so the titles are kept for later with no connection.
+    if (!passageTitlesBox.checked) return;
+    Object.keys(PASSAGE_TITLE_FILES).forEach(function (kind) {
+      if (!passageTitles[kind]) loadPassageTitles(kind);
+    });
   });
 
   var TEXT_LANG_KEY = "shas-radar:text-lang";
@@ -5805,8 +5843,10 @@
     var text = el("div", "reader-text");
     var top = el("div", "reader-notes");
     text.appendChild(top);
-    var notes = data.segments.map(function (segment) {
-      text.appendChild(hebrewSpan("p", "reader-segment", segment));
+    var notes = data.segments.map(function (segment, index) {
+      var paragraph = hebrewSpan("p", "reader-segment", segment);
+      paragraph.dataset.line = String(index + 1);
+      text.appendChild(paragraph);
       var container = el("div", "reader-notes");
       text.appendChild(container);
       return container;
@@ -6190,6 +6230,7 @@
     } else {
       readerPageEl.appendChild(renderParagraphs(data, readerRequest));
     }
+    drawPassageTitles();
     appendCreditAndSefaria(data);
     bookmarks.refresh();
     syncReaderNav(data);
@@ -6308,7 +6349,7 @@
     text.appendChild(credits);
     readerPageEl.appendChild(text);
     markMishnahRange(data, text);
-    drawMishnahTitles();
+    drawPassageTitles();
     syncLearnedMishnayot();
     showMishnahCommentaries(data, notes, credits);
     appendCreditAndSefaria(data);
