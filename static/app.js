@@ -7048,7 +7048,7 @@
     reader: readerEl,
     menu: document.getElementById("reader-more"),
     panel: document.getElementById("reader-more-panel"),
-    hide: document.getElementById("reader-hide-buttons"),
+    arrow: document.getElementById("reader-arrow"),
     setting: document.getElementById("show-reader-buttons"),
     entries: [
       { button: document.getElementById("reader-save"), label: "reader.save" },

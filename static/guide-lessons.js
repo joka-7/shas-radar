@@ -16,7 +16,7 @@
   }
 
   function visible(node) {
-    return !!node && node.getClientRects().length > 0;
+    return !!node && node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden";
   }
 
   function firstVisible(selector) {
