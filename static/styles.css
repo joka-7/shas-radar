@@ -1033,19 +1033,36 @@ button.settings-row:hover, summary.settings-row:hover { background: var(--surfac
 .ai-key-note { margin: 0 0 .7rem; padding: .6rem .8rem; font-size: .92rem; line-height: 1.5; color: var(--text); background: var(--gold-soft); border-radius: 10px; }
 .settings-inside > .settings-explain { margin-bottom: .6rem; }
 /* For whoever has no key: green, which nothing else on this screen is, and before the steps
-   (frontend/src/WithoutKey.tsx). What it replaces in the picker is hidden. */
-.no-key { margin: 0 0 1.1rem; padding: .85rem .8rem; color: var(--text); background: var(--installed-bg); border: 2px solid var(--installed); border-radius: var(--radius); }
-.no-key h4, .with-key { margin: 0 0 .35rem; font-size: 1.1rem; font-weight: 700; line-height: 1.4; }
-.no-key h4 { color: var(--installed); text-wrap: balance; }
-.no-key p, .with-key-what { margin: 0 0 .6rem; font-size: 1rem; line-height: 1.5; }
-.no-key #no-key-choose { margin-bottom: .4rem; font-weight: 700; }
-.no-key .no-key-next { margin: .7rem 0 0; font-weight: 600; }
-.no-key-chats { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: .5rem; }
-.no-key-chats button { min-width: 0; min-height: 44px; padding: .35rem .3rem; font: 600 .95rem var(--font); color: var(--text); background: var(--surface); border: 1.5px solid var(--installed); border-radius: 10px; cursor: pointer; }
-.no-key-chats button[aria-pressed="true"] { color: var(--surface); background: var(--installed); }
-.no-key-chats button[aria-pressed="true"]::before { content: "✓ "; }
-.no-key-chats button:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
-.without-key .md-picker > .md-lead:first-child, .without-key .md-picker > .md-disclosure { display: none; }
+   (frontend/src/FreeChat.tsx). What it replaces in the picker is hidden. */
+.free-chat { margin: 0 0 1.1rem; padding: .85rem .8rem; color: var(--text); background: var(--installed-bg); border: 2px solid var(--installed); border-radius: var(--radius); }
+.free-chat h4, .with-key { margin: 0 0 .35rem; font-size: 1.1rem; font-weight: 700; line-height: 1.4; }
+.free-chat h4 { color: var(--installed); text-wrap: balance; }
+.free-chat p, .with-key-what { margin: 0 0 .6rem; font-size: 1rem; line-height: 1.5; }
+.free-chat .free-chat-choose { margin-bottom: .4rem; font-weight: 700; }
+.free-chat .free-chat-next { margin: .7rem 0 0; font-weight: 600; }
+.free-chats { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: .5rem; }
+.free-chats button { min-width: 0; min-height: 44px; padding: .35rem .3rem; font: 600 .95rem var(--font); color: var(--text); background: var(--surface); border: 1.5px solid var(--installed); border-radius: 10px; cursor: pointer; }
+.free-chats button[aria-pressed="true"] { color: var(--surface); background: var(--installed); }
+.free-chats button[aria-pressed="true"]::before { content: "✓ "; }
+.free-chats button:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.ai-keys:not(.has-key) .md-picker > .md-lead:first-child, .ai-keys .md-picker > .md-disclosure:has(+ .md-glossary-link) { display: none; }
+/* With a key: the saved ones first, adding another folded under a row, and the free chat last. */
+.has-key { display: flex; flex-direction: column; gap: .75rem; reading-flow: flex-visual; }
+.has-key > * { margin: 0; }
+.has-key > .md-picker { display: contents; }
+.has-key .md-picker > .md-heading:first-child, .has-key:not(.is-adding) .md-key-form { display: none; }
+.has-key > .add-key { order: 1; padding: 0 .9rem; border: 1px solid var(--line); border-radius: .875rem; }
+.has-key > .ai-key-note, .has-key .md-key-form { order: 2; }
+.has-key .md-key-form ~ .md-disclosure { order: 3; }
+#ai-model-picker-root .has-key .md-disclosure-btn { color: var(--text); }
+.has-key .md-picker > .md-disclosure > .md-disclosure-btn { padding: .45rem 0; }
+.has-key .md-picker > .md-disclosure > .md-disclosure-btn > :first-child::after { content: var(--model-in-use); display: block; font-size: .88rem; color: var(--text-soft); }
+.has-key > .free-chat { order: 4; margin-top: .35rem; }
+.has-key .md-glossary-link { order: 5; }
+/* In a large font the badge goes under the name, not the name and the end of the key into pieces. */
+.has-key .md-key-row { flex-wrap: wrap; }
+.has-key .md-key-detail { white-space: nowrap; }
+.has-key .md-key-actions { flex: none; }
 .install-help-dialog { width: min(92vw, 22rem); }
 .install-help-steps {
   margin: .9rem 0 0;

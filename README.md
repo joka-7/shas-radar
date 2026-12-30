@@ -604,9 +604,10 @@ it's shown) opens the same `<ModelPicker>` settings screen every app on
 as a small React island (see "Frontend build step" below) -- a visitor can
 add their own key for Gemini, OpenAI, Anthropic or Groq (several per vendor
 if they like, tried in order), point it at a local Ollama, and pick a
-favorite free AI app as their no-key fallback. While there is no key, a box above
-the steps offers that choice first (`frontend/src/WithoutKey.tsx`). Models are
-listed by readable names (`frontend/src/names.ts`); their ids are what is saved.
+favorite free AI app as their no-key fallback (`frontend/src/FreeChat.tsx`): in a
+box above the steps while there is no key, and under the keys once there is one,
+when the steps are folded. Models are listed by readable names
+(`frontend/src/names.ts`); their ids are what is saved.
 
 A key a visitor adds:
 
@@ -639,7 +640,7 @@ The rest of `static/` stays plain ES2020 with no build step (see Quick
 start above); the one exception is the AI settings dialog's provider/model/key
 picker, which is [`frontend/`](frontend/) — a small Vite + React + TypeScript
 project whose only output is `static/vendor/model-picker/` (`main.js`,
-`main.css`, `browser-ai.js` and a shared `chunk-currentConfig.js`), committed like
+`main.css`, `browser-ai.js` and a shared `chunk-config.js`), committed like
 any other static asset. `static/app.js` never
 statically imports it and knows nothing about React; the two sides only agree
 on the `shas-radar:ai-config` `localStorage` key and a
@@ -735,7 +736,7 @@ so the suite never makes a network call or needs an API key.
 
 shas-radar, helech-va-ruach and ot-va-ot copy some files from one another byte for
 byte: the Drive sync (`static/drive-sync.js`), the model picker's logic
-(`frontend/src/currentConfig.ts`, `modelDiscovery.ts`), the rate limiter
+(`frontend/src/modelDiscovery.ts`), the rate limiter
 (`app/rate_limit.py`) and others. `shared-files.sha256` lists them with their SHA-256.
 To change one, make the same change in every app that lists it, then run
 `python scripts/check_shared_files.py --write` in each and commit the list with the
