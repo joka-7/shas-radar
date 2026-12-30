@@ -1119,6 +1119,7 @@
   function openAiSettings() {
     if (drive) drive.preload();
     ensureModelPickerLoaded();
+    showKeyCount();
     if (typeof aiDialog.showModal === "function") {
       aiDialog.showModal();
     } else {
@@ -1128,11 +1129,36 @@
 
   settingsBtn.addEventListener("click", openAiSettings);
 
-  var explainToggle = document.getElementById("settings-explain-toggle");
-  explainToggle.addEventListener("click", function () {
-    var shown = aiDialog.classList.toggle("show-explain");
-    explainToggle.setAttribute("aria-expanded", shown ? "true" : "false");
+  document.getElementById("settings-explain-toggle").addEventListener("change", function (event) {
+    aiDialog.classList.toggle("show-explain", event.target.checked);
   });
+
+  var aiSection = document.getElementById("ai-section");
+
+  // From a place that lacks a key: straight to where one is added.
+  function openAiKeys() {
+    openAiSettings();
+    aiSection.open = true;
+    aiSection.scrollIntoView({ block: "start" });
+  }
+
+  // How many keys are saved, or the free chat chosen instead, beside the folded screen. That screen is the island's and saves by itself,
+  // so they are counted when the dialog opens and when the screen is folded or opened.
+  function showKeyCount() {
+    var count = 0;
+    try {
+      JSON.parse(localStorage.getItem("shas-radar:ai-config")).providers.forEach(function (provider) {
+        count += provider.provider === "ollama" ? 1 : provider.apiKeys.length;
+      });
+    } catch (err) {
+      /* nothing saved, or storage blocked */
+    }
+    var free = loadExternalChatFavorite();
+    var key = count > 1 ? "aiSettings.keysMany" : count ? "aiSettings.keysOne" : free ? "aiSettings.keysFree" : "aiSettings.keysNone";
+    document.getElementById("ai-keys-count").textContent = t(locale, key, { n: count, name: free && free.name });
+  }
+  aiSection.addEventListener("toggle", showKeyCount);
+  window.addEventListener(LOCALE_CHANGED_EVENT, showKeyCount);
 
   // --- External AI fallback ------------------------------------------------
   //
@@ -1160,7 +1186,7 @@
       buildUrl: function (q) { return "https://claude.ai/new?" + new URLSearchParams({ q: q }); },
     },
     {
-      id: "gemini", nameKey: "external.googleAiMode", homeUrl: "https://www.google.com/",
+      id: "gemini", name: "Google AI Mode", homeUrl: "https://www.google.com/",
       buildUrl: function (q) { return "https://www.google.com/search?" + new URLSearchParams({ q: q, udm: "50" }); },
     },
     {
@@ -1229,7 +1255,7 @@
     EXTERNAL_CHAT_PROVIDERS.forEach(function (provider) {
       var link = document.createElement("a");
       link.className = "external-link";
-      link.textContent = provider.nameKey ? t(locale, provider.nameKey) : provider.name;
+      link.textContent = provider.name;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.href = (question && provider.buildUrl) ? provider.buildUrl(question) : provider.homeUrl;
@@ -1263,12 +1289,11 @@
     var actions = el("div", "connections-noprovider-actions");
     var settingsBtn = el("button", "connections-settings-link", t(locale, "aiSettings.openButton"));
     settingsBtn.type = "button";
-    settingsBtn.addEventListener("click", openAiSettings);
+    settingsBtn.addEventListener("click", openAiKeys);
     actions.appendChild(settingsBtn);
 
     if (favorite) {
-      var favoriteName = favorite.nameKey ? t(locale, favorite.nameKey) : favorite.name;
-      var askBtn = el("button", "connections-ask-favorite-btn", t(locale, "connections.noProvider.askFavorite", { favorite: favoriteName }));
+      var askBtn = el("button", "connections-ask-favorite-btn", t(locale, "connections.noProvider.askFavorite", { favorite: favorite.name }));
       askBtn.type = "button";
       askBtn.addEventListener("click", function () {
         copyToClipboard(question);
@@ -1340,7 +1365,7 @@
     var linksRow = el("div", "connections-links");
     var settingsLink = el("button", "connections-settings-link", t(locale, "connections.settingsLink"));
     settingsLink.type = "button";
-    settingsLink.addEventListener("click", openAiSettings);
+    settingsLink.addEventListener("click", openAiKeys);
     linksRow.appendChild(settingsLink);
 
     var externalToggle = el("button", "connections-settings-link", t(locale, "connections.orExternal"));
@@ -2849,43 +2874,53 @@
 
   var COUNT_PRESETS = [5, 10, 20, 50];
 
-  // A count to set: type a whole number into the box, or tap one of the usual counts beside it.
+  // A count to set: tap one of the usual counts, or "other" and type a whole number into the box.
   // `choose(count)` runs only with a valid whole number; anything else is flagged and not saved.
   function mountCountSetting(field, current, choose) {
-    var row = document.createElement("div");
-    row.className = "count-setting";
-    field.replaceWith(row);
-    row.appendChild(field);
-    var presets = COUNT_PRESETS.map(function (count) {
-      var button = el("button", "copy count-preset", String(count));
+    var row = el("div", "lang-switch");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", field.getAttribute("aria-label"));
+    row.dataset.i18nAriaLabel = field.dataset.i18nAriaLabel;
+    field.before(row);
+
+    function choice(label, onClick) {
+      var button = el("button", "lang-btn", label);
       button.type = "button";
-      button.addEventListener("click", function () {
-        field.value = String(count);
-        field.setCustomValidity("");
-        commit(count);
-      });
+      button.addEventListener("click", onClick);
       row.appendChild(button);
       return button;
-    });
-
-    function showPressed() {
-      presets.forEach(function (button) {
-        button.setAttribute("aria-pressed", button.textContent === field.value ? "true" : "false");
-      });
     }
 
-    function commit(count) {
-      showPressed();
-      choose(count);
+    var presets = COUNT_PRESETS.map(function (count) {
+      return choice(String(count), function () {
+        field.value = String(count);
+        field.setCustomValidity("");
+        showChosen(false);
+        choose(count);
+      });
+    });
+    var other = choice(t(locale, "settings.countOther"), function () {
+      showChosen(true);
+      field.focus();
+    });
+    other.dataset.i18n = "settings.countOther";
+
+    function showChosen(typed) {
+      typed = typed || presets.every(function (button) { return button.textContent !== field.value; });
+      presets.concat(other).forEach(function (button) {
+        var chosen = button === other ? typed : !typed && button.textContent === field.value;
+        button.classList.toggle("active", chosen);
+        button.setAttribute("aria-pressed", chosen ? "true" : "false");
+      });
+      field.hidden = !typed;
     }
 
     field.value = String(current);
-    showPressed();
+    showChosen(false);
     field.addEventListener("change", function () {
       var count = Number(field.value);
       var valid = field.value !== "" && Number.isInteger(count) && count >= COUNT_MIN && count <= COUNT_MAX;
       field.setCustomValidity(valid ? "" : t(locale, "settings.countCustomLabel"));
-      showPressed();
       if (valid) choose(count);
       else field.reportValidity();
     });
@@ -8817,8 +8852,8 @@
     ]).then(function (loaded) {
       renderOfflineSettings(loaded[0]);
       renderOfflineDialog(loaded[0]);
-      document.getElementById("offline-keep-ahead-label").textContent = t(locale, "offline.keepAhead")
-        + (offlineSizes ? " (" + aboutSize(offlineSizes.ahead) + ")" : "");
+      document.getElementById("offline-keep-ahead-hint").textContent = (offlineSizes ? aboutSize(offlineSizes.ahead) + ". " : "")
+        + t(locale, "offline.keepAheadHint");
     });
   }
 
@@ -8869,6 +8904,7 @@
       return refreshOfflineSettings();
     };
     offlineDeleteAll.addEventListener("click", function () {
+      if (!window.confirm(t(locale, "offline.deleteConfirm"))) return;
       Promise.all([
         offlineStore.removeAll(),
         canSaveSearch ? loadSavedSearch().then(function (search) { return search.removeAll(); }) : null,

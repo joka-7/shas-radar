@@ -1,6 +1,6 @@
 /*
- * The short guide: one explanation at a time, in a card of its own colour that points at the thing it
- * explains. It is only read: "next", "previous" and "close" are all there is to tap.
+ * The short guide: one explanation at a time, in a card of its own colour at the bottom of the screen,
+ * and a ring around the thing it explains. It is only read: "next", "previous" and "close" are all there is to tap.
  *
  * Everything stands in a modal dialog over the whole screen, so nothing of the page can be tapped
  * meanwhile. The page may be scrolled to show what is explained, and goes back when the guide ends; its
@@ -12,8 +12,10 @@
   "use strict";
 
   var GAP = 6; // between two labels
-  var EDGE = 24; // from the edge of the screen
-  var REACH = 32; // from what is explained to the card: room for the ring and the arrow
+  var EDGE = 24; // from the side of the screen
+  var MARGIN = 20; // from what is explained to the top of the screen and to the card
+  var LONG_TEXT = 4; // lines; of a longer text only the first three are marked
+  var MORE_TEXT = 76; // of the text after them, left in view
   var RING = 8;
   var UNDER = 16; // from the ringed button to the picture under it
   var LEAST_PICTURE = 96;
@@ -38,19 +40,23 @@
     return placed;
   }
 
-  // How far to scroll so that the box {top, bottom} is on the screen with the card under it, as little as
-  // possible; the top of a box too tall for that stays on the screen.
-  function scrollFor(box, viewHeight, cardHeight) {
-    if (box.top < EDGE) return box.top - EDGE;
-    var missing = Math.ceil(box.bottom + REACH + cardHeight + EDGE - viewHeight); // the page scrolls by whole pixels
-    return Math.max(0, Math.min(missing, box.top - EDGE));
+  // How far to scroll so that the box {top, bottom} is in the room above the card, as little as possible.
+  function scrollFor(box, room) {
+    if (box.top < MARGIN) return box.top - MARGIN;
+    return Math.max(0, Math.min(Math.ceil(box.bottom + MARGIN - room), box.top - MARGIN)); // the page scrolls by whole pixels
   }
 
-  // The top of the card, and the side of the box it is on: "over" where there is no room beside it.
-  function cardPlace(box, viewHeight, cardHeight) {
-    if (box.bottom + REACH + cardHeight + EDGE <= viewHeight) return { top: box.bottom + REACH, side: "below" };
-    if (box.top - REACH - cardHeight >= EDGE) return { top: box.top - REACH - cardHeight, side: "above" };
-    return { top: Math.max(0, viewHeight - EDGE - cardHeight), side: "over" };
+  // Where the third line of a long text ends; nothing for a text short enough to be marked whole.
+  // rects: the boxes {top, bottom, width, height} of its pieces, in the order of reading.
+  function thirdLineEnd(rects) {
+    var ends = [];
+    rects.forEach(function (rect) {
+      if (!rect.width) return;
+      var last = ends.length - 1;
+      if (last < 0 || rect.top > ends[last] - rect.height / 3) ends.push(rect.bottom);
+      else ends[last] = Math.max(ends[last], rect.bottom);
+    });
+    return ends.length > LONG_TEXT ? ends[2] : undefined;
   }
 
   function element(tag, className) {
@@ -160,56 +166,59 @@
       return node;
     }
 
-    // Puts the card in the overlay, beside `target` with a ring around it, or low on the screen without one.
-    // `picture` stands right under the target, and the card under both.
-    function put(node, target, picture) {
+    // What to put a ring around: `target`, or its first lines if it is a long text, and never more than
+    // there is room for above the card.
+    function markOf(target, passage, room) {
+      var box = target.getBoundingClientRect();
+      var end;
+      if (passage) {
+        var range = document.createRange();
+        range.selectNodeContents(target);
+        end = thirdLineEnd(Array.from(range.getClientRects()));
+      }
+      var bottom = end || Math.min(box.bottom, box.top + room - 2 * MARGIN);
+      return { top: box.top, bottom: bottom, left: box.left, right: box.right, cut: !!end };
+    }
+
+    // Puts the card in the overlay, always at the bottom of the screen, and a ring around `target` in the
+    // room above it. `picture` stands right under the target; `passage` says that the target is a text.
+    function put(node, target, picture, passage) {
       overlay.textContent = "";
       overlay.appendChild(node);
       overlay.setAttribute("aria-label", options.text("guide.title"));
       overlay.classList.toggle("is-dim", !target);
       node.focus({ preventScroll: true });
-      if (!target) {
-        node.style.top = cardPlace({ top: 0, bottom: root.innerHeight }, root.innerHeight, node.offsetHeight).top + "px";
-        return;
-      }
+      if (!target) return;
+      var room = root.innerHeight - node.offsetHeight;
       var below = 0;
       if (picture) {
         overlay.appendChild(picture);
-        var room = root.innerHeight - 2 * EDGE - REACH - node.offsetHeight - target.offsetHeight - UNDER;
-        picture.style.maxHeight = Math.max(LEAST_PICTURE, room) + "px";
+        picture.style.maxHeight = Math.max(LEAST_PICTURE, room - 2 * MARGIN - target.offsetHeight - UNDER) + "px";
         below = UNDER + picture.offsetHeight;
         var marked = picture.querySelector(".is-explained");
         if (marked) picture.scrollTop = marked.offsetTop - (picture.clientHeight - marked.offsetHeight) / 2;
       }
-      function reach(box) { return { top: box.top, bottom: box.bottom + below }; }
       scrollPage(open.scroll);
+      var mark = markOf(target, passage, room);
       root.scrollBy({
-        top: scrollFor(reach(target.getBoundingClientRect()), root.innerHeight, node.offsetHeight), behavior: "instant",
+        top: scrollFor({ top: mark.top, bottom: mark.bottom + below + (mark.cut ? MORE_TEXT : 0) }, room), behavior: "instant",
       });
-      var box = target.getBoundingClientRect();
-      var place = cardPlace(reach(box), root.innerHeight, node.offsetHeight);
-      node.style.top = place.top + "px";
+      mark = markOf(target, passage, room);
       var ring = element("div", "guide-ring");
-      ring.style.cssText = "top:" + (box.top - RING) + "px;left:" + (box.left - RING) + "px;width:"
-        + (box.width + 2 * RING) + "px;height:" + (box.height + 2 * RING) + "px";
+      ring.style.cssText = "top:" + (mark.top - RING) + "px;left:" + (mark.left - RING) + "px;width:"
+        + (mark.right - mark.left + 2 * RING) + "px;height:" + (mark.bottom - mark.top + 2 * RING) + "px";
       overlay.prepend(ring);
-      if (picture) {
-        // From the side of the button that has room for it.
-        var fits = box.left + picture.offsetWidth + EDGE <= root.innerWidth;
-        picture.style.left = (fits ? box.left : box.right - picture.offsetWidth) + "px";
-        picture.style.top = box.bottom + UNDER + "px";
-        return;
-      }
-      if (place.side === "over") return;
-      var arrow = element("i", "guide-arrow is-" + place.side);
-      arrow.style.left = box.left + box.width / 2 + "px";
-      arrow.style.top = (place.side === "below" ? place.top : place.top + node.offsetHeight) + "px";
-      overlay.appendChild(arrow);
+      if (!picture) return;
+      // From the side of the button that has room for it.
+      var fits = mark.left + picture.offsetWidth + EDGE <= root.innerWidth;
+      picture.style.left = (fits ? mark.left : mark.right - picture.offsetWidth) + "px";
+      picture.style.top = mark.bottom + UNDER + "px";
     }
 
     return {
       // steps: [{text() -> the words, target() -> what they are about, or nothing, lead() -> a line before
-      // them, or nothing, picture() -> an element to show under the target, or nothing}]; done(completed) when it ends, however it ends.
+      // them, or nothing, picture() -> an element to show under the target, or nothing,
+      // passage: whether the target is a text}]; done(completed) when it ends, however it ends.
       run: function (steps, done) {
         var index = 0;
         var shownAt = 0;
@@ -228,7 +237,7 @@
           put(card(
             steps.length > 1 ? options.text("guide.step", { n: index + 1, total: steps.length }) : options.text("guide.title"),
             [step.lead && step.lead(), step.text()], buttons, function () { finish(false); }
-          ), visible(step.target()), step.picture && step.picture());
+          ), visible(step.target()), step.picture && step.picture(), step.passage);
         }, done);
       },
       // A question before the guide; done(yes).
@@ -277,7 +286,7 @@
     };
   }
 
-  var api = { create: create, stack: stack, scrollFor: scrollFor, cardPlace: cardPlace };
+  var api = { create: create, stack: stack, scrollFor: scrollFor, thirdLineEnd: thirdLineEnd };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Guide = api;
 })(typeof window !== "undefined" ? window : globalThis);
