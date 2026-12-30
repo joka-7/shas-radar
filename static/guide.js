@@ -73,8 +73,10 @@
     return node;
   }
 
+  // Not what is folded inside a closed part, nor a hidden button that keeps its room in the line.
   function visible(node) {
-    return node && node.getClientRects().length ? node : null;
+    if (!node || !node.getClientRects().length || getComputedStyle(node).visibility === "hidden") return null;
+    return !node.checkVisibility || node.checkVisibility() ? node : null;
   }
 
   function muffle(event) {
