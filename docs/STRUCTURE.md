@@ -42,6 +42,7 @@ shas-radar/
 │   ├── mishnah_commentary.py  # Commentaries shown under each mishna but never searched: Bartenura, Rambam, Tosafot Yom Tov.
 │   ├── mishnayomi.py          # The Mishna Yomi calendar: the two mishnayot the worldwide cycle reaches on a date.
 │   ├── operator_token.py      # The secret that unlocks the operator-only health figures.
+│   ├── printed_dafim.py       # The dafim of the printed Shas that are not the Bavli's: Shekalim, Kinnim and Middot.
 │   ├── rate_limit.py          # Per-client request limits for the API: a token bucket per client address.
 │   ├── reader.py              # Reading one page of the Bavli, or one chapter of the Mishnah: its text and its neighbours.
 │   ├── search.py              # Talmud search: exact word, attached-prefix, exact phrase, and KWIC context.
@@ -52,6 +53,7 @@ shas-radar/
 │   ├── hebcal-calendars.json
 │   ├── mishnah.json.gz
 │   ├── mishnayomi.json
+│   ├── printed-dafim.json.gz
 │   ├── rambam.zip
 │   ├── rashi.zip
 │   ├── shas.json.gz
@@ -202,6 +204,7 @@ shas-radar/
 │   ├── build_offline_api.py           # Write the answers the Android app gives for the book and tractate lists with no server.
 │   ├── build_offline_sizes.py         # Write ``static/offline/sizes.json``: how much each thing the settings offer to save weighs.
 │   ├── build_pages.py                 # Write the pages the page keeps ready, as files served with it, so they need no server.
+│   ├── build_printed_dafim.py         # Write ``data/printed-dafim.json.gz``: the dafim of the printed Shas that hold no Bavli.
 │   ├── build_sitemap.py               # Write ``static/sitemap.xml``: the home page, the Daf Yomi calendar and every page of the Bavli.
 │   ├── build_yerushalmi_yomi.py       # Write ``data/yerushalmi-yomi.json``: the daf of the Yerushalmi Yomi cycle for every day.
 │   ├── check_shared_files.py          # Check the files these sibling apps copy from one another for drift.
@@ -222,6 +225,15 @@ shas-radar/
 │   │   ├── e48ed53ba920bb79.woff2
 │   │   ├── ee611cb35f14bb2f.woff2
 │   │   └── fonts.css
+│   ├── gemara-titles/
+│   │   ├── Berakhot.json
+│   │   ├── Keritot.json
+│   │   ├── Meilah.json
+│   │   ├── Niddah.json
+│   │   ├── Sanhedrin.json
+│   │   ├── Shabbat.json
+│   │   ├── Tamid.json
+│   │   └── Temurah.json
 │   ├── icons/
 │   │   ├── app-icon.png
 │   │   ├── app-icon.svg
@@ -233,10 +245,11 @@ shas-radar/
 │   ├── offline/
 │   │   └── sizes.json
 │   ├── pages/
-│   │   ├── Arakhin.json
 │   │   ├── Berakhot.json
 │   │   ├── Keritot.json
+│   │   ├── Kinnim.json
 │   │   ├── Meilah.json
+│   │   ├── Middot.json
 │   │   ├── Niddah.json
 │   │   ├── Seder_Kodashim.json
 │   │   ├── Seder_Moed.json
@@ -244,6 +257,7 @@ shas-radar/
 │   │   ├── Seder_Nezikin.json
 │   │   ├── Seder_Tahorot.json
 │   │   ├── Seder_Zeraim.json
+│   │   ├── Shabbat.json
 │   │   ├── Tamid.json
 │   │   ├── Temurah.json
 │   │   └── index.json
@@ -318,6 +332,7 @@ shas-radar/
 │   ├── test_build_dataset.py          # Tests for scripts/build_dataset.py: the pure helpers, not the network fetches.
 │   ├── test_build_gemara_english.py   # Tests for scripts/build_gemara_english.py, on synthetic data (no network).
 │   ├── test_build_pages.py            # Tests for scripts/build_pages.py: the Mishnah and the coming dafim shipped with the page.
+│   ├── test_build_printed_dafim.py    # Tests for scripts/build_printed_dafim.py: laying a text out by the print's pages.
 │   ├── test_build_sitemap.py          # Tests for scripts/build_sitemap.py: the sitemap shipped with the page.
 │   ├── test_build_yerushalmi_yomi.py  # Tests for scripts/build_yerushalmi_yomi.py: reading a day of Sefaria's calendar.
 │   ├── test_check_shared_files.py     # Tests for scripts/check_shared_files.py: drift between the files the sibling apps share.
@@ -331,6 +346,7 @@ shas-radar/
 │   ├── test_device_search.py          # The search that runs on the device (static/device-search.mjs) answers as the server does.
 │   ├── test_feedback.py               # Tests for app/feedback.py and POST /api/feedback.
 │   ├── test_gemara_search.py          # Tests for app/gemara_search.py and /api/search?lang=en, on a small archive and the real one.
+│   ├── test_gemara_titles.py          # Tests for static/gemara-titles: the titles above the subjects on a page of Gemara.
 │   ├── test_gemara_translation.py     # Tests for app/gemara_translation.py and /api/daf/translation, on the real archive.
 │   ├── test_health.py                 # Tests for app/health.py and the health routes that report memory.
 │   ├── test_hebcalcycles.py           # Tests for app/hebcalcycles.py and its endpoints: Perek Yomi, Daf-a-Week and Amud Yomi.
@@ -345,6 +361,7 @@ shas-radar/
 │   ├── test_offline_sizes.py          # The sizes the settings show before anything is saved (scripts/build_offline_sizes.py).
 │   ├── test_operator_token.py         # Tests for app/operator_token.py.
 │   ├── test_pages.py                  # Tests for the addresses of the reader's pages (app/main.py serves the app at them).
+│   ├── test_printed_dafim.py          # Tests for app/printed_dafim.py and its data: Shekalim, Kinnim and Middot read by daf.
 │   ├── test_privacy_page.py           # Tests for static/privacy.html: it names every kind of data the app keeps in the browser.
 │   ├── test_rate_limit.py             # Tests for app/rate_limit.py: per-client token buckets for the API.
 │   ├── test_reader.py                 # Tests for app/reader.py: reading one page of the Bavli, on the real data.

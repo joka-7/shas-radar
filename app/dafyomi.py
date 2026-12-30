@@ -29,8 +29,8 @@ class CycleTractate:
         return self.last_daf - self.first_daf + 1
 
 
-# Shekalim is the Yerushalmi's, and Kinnim and Midot have no Bavli of their own: the cycle
-# reads all three, but only the Bavli's tractates exist as pages in this app.
+# Shekalim is the Yerushalmi's, and Kinnim and Middot have no Bavli of their own: the cycle
+# reads all three, and app/printed_dafim.py has their pages.
 CYCLE: tuple[CycleTractate, ...] = (
     CycleTractate("ברכות", "Berakhot", 2, 64),
     CycleTractate("שבת", "Shabbat", 2, 157),
