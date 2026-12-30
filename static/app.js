@@ -5671,7 +5671,7 @@
   // paragraph a subject begins at. A tractate with no titles is shown without.
   var PASSAGE_TITLES_KEY = "shas-radar:mishnah-titles";
   var MISHNAH_TITLES_FILE = "/mishnah-titles.json";
-  var TITLED_GEMARA = ["Berakhot", "Shabbat"]; // the tractates with a file in static/gemara-titles
+  var TITLED_GEMARA = ["Berakhot", "Shabbat", "Sanhedrin"]; // the tractates with a file in static/gemara-titles
   var passageTitles = {}; // each file by its address, once it is needed and has loaded
   var passageTitlesLoading = {};
   var passageTitlesBox = document.getElementById("show-mishnah-titles");

@@ -222,6 +222,7 @@ shas-radar/
 │   │   └── fonts.css
 │   ├── gemara-titles/
 │   │   ├── Berakhot.json
+│   │   ├── Sanhedrin.json
 │   │   └── Shabbat.json
 │   ├── icons/
 │   │   ├── app-icon.png
