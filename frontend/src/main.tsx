@@ -24,6 +24,7 @@ import {
 } from "modeldispatcher-browser-agent";
 import { loadCurrentConfig } from "./currentConfig";
 import { ModelPicker, type Locale } from "modeldispatcher-react-ui";
+import { KeyNote, WithoutKey } from "./WithoutKey";
 import "modeldispatcher-react-ui/styles.css";
 
 const CONFIG_KEYS = { config: "shas-radar:ai-config" };
@@ -65,14 +66,22 @@ function Picker(): JSX.Element {
     saveExternalChatFavorite(next, undefined, FAVORITE_KEY);
   }
 
+  const hasProvider = config.providers.length > 0; // as the picker itself tells the two states apart
+
   return (
-    <ModelPicker
-      config={config}
-      onConfigChange={handleConfigChange}
-      externalChatFavorite={favorite}
-      onExternalChatFavoriteChange={handleFavoriteChange}
-      locale={locale}
-    />
+    <div className={hasProvider ? undefined : "without-key"}>
+      {!hasProvider && (
+        <WithoutKey locale={locale} favorite={favorite} onFavoriteChange={handleFavoriteChange} />
+      )}
+      <KeyNote locale={locale} />
+      <ModelPicker
+        config={config}
+        onConfigChange={handleConfigChange}
+        externalChatFavorite={favorite}
+        onExternalChatFavoriteChange={handleFavoriteChange}
+        locale={locale}
+      />
+    </div>
   );
 }
 

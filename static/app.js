@@ -1142,7 +1142,7 @@
     aiSection.scrollIntoView({ block: "start" });
   }
 
-  // How many keys are saved, beside the folded screen. That screen is the island's and saves by itself,
+  // How many keys are saved, or the free chat chosen instead, beside the folded screen. That screen is the island's and saves by itself,
   // so they are counted when the dialog opens and when the screen is folded or opened.
   function showKeyCount() {
     var count = 0;
@@ -1153,8 +1153,10 @@
     } catch (err) {
       /* nothing saved, or storage blocked */
     }
-    var key = count > 1 ? "aiSettings.keysMany" : count ? "aiSettings.keysOne" : "aiSettings.keysNone";
-    document.getElementById("ai-keys-count").textContent = t(locale, key, { n: count });
+    var free = loadExternalChatFavorite();
+    var key = count > 1 ? "aiSettings.keysMany" : count ? "aiSettings.keysOne" : free ? "aiSettings.keysFree" : "aiSettings.keysNone";
+    var name = free && (free.nameKey ? t(locale, free.nameKey) : free.name);
+    document.getElementById("ai-keys-count").textContent = t(locale, key, { n: count, name: name });
   }
   aiSection.addEventListener("toggle", showKeyCount);
   window.addEventListener(LOCALE_CHANGED_EVENT, showKeyCount);

@@ -67,6 +67,7 @@ shas-radar/
 │   └── STRUCTURE.md
 ├── frontend/
 │   ├── src/
+│   │   ├── WithoutKey.tsx
 │   │   ├── browserAi.ts
 │   │   ├── currentConfig.ts
 │   │   ├── main.tsx

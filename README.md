@@ -601,7 +601,8 @@ it's shown) opens the same `<ModelPicker>` settings screen every app on
 as a small React island (see "Frontend build step" below) -- a visitor can
 add their own key for Gemini, OpenAI, Anthropic or Groq (several per vendor
 if they like, tried in order), point it at a local Ollama, and pick a
-favorite free AI app as their no-key fallback.
+favorite free AI app as their no-key fallback. While there is no key, a box above
+the steps offers that choice first (`frontend/src/WithoutKey.tsx`).
 
 A key a visitor adds:
 

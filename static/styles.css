@@ -1032,6 +1032,21 @@ button.settings-row:hover, summary.settings-row:hover { background: var(--surfac
 #ai-model-picker-root .md-help-link, #ai-model-picker-root .md-glossary-link, #ai-model-picker-root .md-badge-first, #ai-model-picker-root .md-icon-btn-accent { color: var(--accent-text); }
 .ai-key-note { margin: 0 0 .7rem; padding: .6rem .8rem; font-size: .92rem; line-height: 1.5; color: var(--text); background: var(--gold-soft); border-radius: 10px; }
 .settings-inside > .settings-explain { margin-bottom: .6rem; }
+/* For whoever has no key: green, which nothing else on this screen is, and before the steps
+   (frontend/src/WithoutKey.tsx). What it replaces in the picker is hidden. */
+.no-key { margin: 0 0 1.1rem; padding: .85rem .8rem; color: var(--text); background: var(--installed-bg); border: 2px solid var(--installed); border-radius: var(--radius); }
+.no-key h4, .with-key { margin: 0 0 .35rem; font-size: 1.1rem; font-weight: 700; line-height: 1.4; }
+.no-key h4 { color: var(--installed); text-wrap: balance; }
+.no-key p, .with-key-what { margin: 0 0 .6rem; font-size: 1rem; line-height: 1.5; }
+.no-key #no-key-choose { margin-bottom: .4rem; font-weight: 700; }
+.no-key .no-key-chosen { margin: .7rem 0 0; font-weight: 600; }
+.no-key-chosen:empty { display: none; }
+.no-key-chats { display: flex; flex-wrap: wrap; gap: .5rem; }
+.no-key-chats button { min-height: 44px; padding: .35rem .85rem; font: 600 .95rem var(--font); color: var(--text); background: var(--surface); border: 1.5px solid var(--installed); border-radius: 10px; cursor: pointer; }
+.no-key-chats button[aria-pressed="true"] { color: var(--surface); background: var(--installed); }
+.no-key-chats button[aria-pressed="true"]::before { content: "✓ "; }
+.no-key-chats button:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.without-key .md-picker > .md-lead:first-child, .without-key .md-picker > .md-disclosure { display: none; }
 .install-help-dialog { width: min(92vw, 22rem); }
 .install-help-steps {
   margin: .9rem 0 0;
