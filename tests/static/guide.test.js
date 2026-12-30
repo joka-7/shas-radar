@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { cardPlace, scrollFor, stack } = require("../../static/guide.js");
+const { scrollFor, stack, thirdLineEnd } = require("../../static/guide.js");
 
 test("stack moves a label down only when it would cover an earlier one", () => {
   const box = (x, y) => ({ x, y, width: 50, height: 20 });
@@ -16,23 +16,27 @@ test("stack moves a label down only when it would cover an earlier one", () => {
   }
 });
 
-test("scrollFor brings the box and the card under it onto the screen, as little as possible", () => {
+test("scrollFor brings the box into the room above the card, as little as possible", () => {
   const cases = [
-    ["room under it", { top: 100, bottom: 150 }, 0],
-    ["just fits", { top: 500, bottom: 544 }, 0],
-    ["low on the screen", { top: 580, bottom: 700 }, 156],
-    ["a part of a pixel short", { top: 500, bottom: 544.3 }, 1],
-    ["above the screen", { top: -200, bottom: -150 }, -224],
-    ["taller than the screen", { top: 300, bottom: 2000 }, 276],
+    ["in view", { top: 100, bottom: 150 }, 0],
+    ["just fits", { top: 500, bottom: 580 }, 0],
+    ["behind the card", { top: 580, bottom: 700 }, 120],
+    ["a part of a pixel short", { top: 500, bottom: 580.3 }, 1],
+    ["above the screen", { top: -200, bottom: -150 }, -220],
+    ["taller than the room", { top: 300, bottom: 2000 }, 280],
   ];
-  for (const [name, box, expected] of cases) assert.equal(scrollFor(box, 800, 200), expected, name);
+  for (const [name, box, expected] of cases) assert.equal(scrollFor(box, 600), expected, name);
 });
 
-test("cardPlace puts the card under the box, else over its top, else low on the screen", () => {
+test("thirdLineEnd finds the end of the third line of a long text", () => {
+  const line = (n, height = 20, width = 100) => ({ top: n * 40, bottom: n * 40 + height, width, height });
+  const lines = (count) => Array.from({ length: count }, (_, n) => line(n));
   const cases = [
-    ["under", { top: 100, bottom: 150 }, { top: 182, side: "below" }],
-    ["at the end of the page", { top: 600, bottom: 780 }, { top: 368, side: "above" }],
-    ["no room beside it", { top: 24, bottom: 1700 }, { top: 576, side: "over" }],
+    ["none", [], undefined],
+    ["four lines are marked whole", lines(4), undefined],
+    ["five lines", lines(5), 100],
+    ["two pieces on a line, one taller", [line(0), line(1), line(2), line(2, 26), line(3), line(4)], 106],
+    ["empty pieces do not count", [line(0), line(1), line(2), line(3), line(4, 20, 0)], undefined],
   ];
-  for (const [name, box, expected] of cases) assert.deepEqual(cardPlace(box, 800, 200), expected, name);
+  for (const [name, rects, expected] of cases) assert.equal(thirdLineEnd(rects), expected, name);
 });
