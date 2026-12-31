@@ -262,6 +262,11 @@ month names come from the browser's own calendar data, so they need no server.
   marked in the calendar only. Their months ship as `static/calendar-dafweekly.json`,
   `calendar-amudyomi.json`, `calendar-perekyomi.json` and `calendar-avot.json`; they are not in the service worker's install
   list, so they are kept for offline use once they have been opened.
+- **Gemara with reviews** (`static/talmud-reviews.js`): a daf on every weekday with its reviews built in, in the order
+  Az Kavanu shows (Sanhedrin 2 on 2026-10-11). It is in the list only when it is switched on in the settings
+  (`shas-radar:reviews-cycle`, off by default). The page works its days out itself, so it needs neither the API nor a
+  file of months. A day has several parts (the previous dapim, the new daf, going over it), each on a row of its own
+  with a button that opens it (`#calendar-day-parts`), and one "learned" mark, kept in the calendar only.
 
 **Saved for use with no network, on the visitor's tap.** The settings' "שימוש בלי אינטרנט"
 section lists each kind of content on a row of its own, with its size before it is tapped

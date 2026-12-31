@@ -204,6 +204,7 @@
       <div class="cal-day" id="calendar-day" hidden>
         <p class="cal-day-title" id="calendar-day-title" lang="he" dir="auto"></p>
         <p class="cal-day-learned" id="calendar-day-learned" lang="he" dir="auto" hidden></p>
+        <ul class="cal-parts" id="calendar-day-parts" hidden></ul>
         <div class="cal-day-actions">
           <button type="button" class="copy" id="calendar-day-open" data-i18n="calendar.open">פתח בלימוד</button>
           <button type="button" class="copy" id="calendar-day-open-second" hidden></button>
@@ -471,6 +472,14 @@
         <label class="settings-row">
           <span class="settings-words"><span data-i18n="settings.showNumbers">מקום בספר, גודל וזמן קריאה</span><small class="settings-explain" data-i18n="settings.showNumbersHelp">המספרים מעל הדף: המקום בספר, גודל הדף, זמן קריאה ופס ההתקדמות. כשהם כבויים, גם כפתור המידע (ⓘ) מוסתר.</small></span>
           <input type="checkbox" role="switch" class="settings-switch" id="show-numbers">
+        </label>
+      </div>
+
+      <h3 class="settings-group" data-i18n="settings.calendarHeading">לוח שנה</h3>
+      <div class="settings-card">
+        <label class="settings-row">
+          <span class="settings-words"><span data-i18n="settings.reviewsCycle">גמרא עם חזרות בלוח</span><small data-i18n="settings.reviewsCycleHint">דף חדש בכל יום חול, עם חזרות קבועות</small></span>
+          <input type="checkbox" role="switch" class="settings-switch" id="show-reviews-cycle" autocomplete="off">
         </label>
       </div>
 
@@ -752,6 +761,7 @@
   <script src="/fresh-copy.js"></script>
   <script src="/router.js"></script>
   <script src="/learned-mishnayot.js"></script>
+  <script src="/talmud-reviews.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

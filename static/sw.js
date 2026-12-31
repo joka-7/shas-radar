@@ -42,6 +42,7 @@ var SHELL = [
   "/config.js",
   "/router.js",
   "/learned-mishnayot.js",
+  "/talmud-reviews.js",
   "/offline-store.js",
   "/saved-first.js",
   "/vendor/daf-renderer/daf-renderer.umd.js",

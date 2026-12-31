@@ -45,6 +45,7 @@ COVERED_BY = {
     "shas-radar:printed-page": SETTINGS,
     "shas-radar:calendar-book": SETTINGS,
     "shas-radar:calendar-kind": SETTINGS,
+    "shas-radar:reviews-cycle": SETTINGS,
     "shas-radar:bookmarks": STUDY,
     "shas-radar:places": STUDY,
     "shas-radar:notes": STUDY,
