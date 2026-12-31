@@ -102,7 +102,7 @@ what links a set of results the visitor has selected.
 ```mermaid
 flowchart TD
     Browser["Browser<br/>static/index.html + app.js + i18n.js"]
-    Vercel["Vercel<br/>static/ mirror, proxies /api/*"]
+    Vercel["Vercel<br/>static/ mirror, proxies /api/* and page addresses"]
     Main["app/main.py<br/>FastAPI: routing, CORS, validation, errors"]
     Search["app/search.py<br/>matching + KWIC shaping"]
     Books["app/books.py<br/>which books are enabled and loaded"]

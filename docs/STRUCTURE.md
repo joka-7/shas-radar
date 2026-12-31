@@ -42,6 +42,7 @@ shas-radar/
 │   ├── mishnah_commentary.py  # Commentaries shown under each mishna but never searched: Bartenura, Rambam, Tosafot Yom Tov.
 │   ├── mishnayomi.py          # The Mishna Yomi calendar: the two mishnayot the worldwide cycle reaches on a date.
 │   ├── operator_token.py      # The secret that unlocks the operator-only health figures.
+│   ├── page_meta.py           # The head of the app's page for one reader address, as a search engine first reads it.
 │   ├── printed_dafim.py       # The dafim of the printed Shas that are not the Bavli's: Shekalim, Kinnim and Middot.
 │   ├── rate_limit.py          # Per-client request limits for the API: a token bucket per client address.
 │   ├── reader.py              # Reading one page of the Bavli, or one chapter of the Mishnah: its text and its neighbours.

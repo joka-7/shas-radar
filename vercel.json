@@ -7,10 +7,10 @@
   "ignoreCommand": "case \"$VERCEL_GIT_COMMIT_REF\" in dependabot/*) exit 0 ;; *) exit 1 ;; esac",
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://shas-radar.onrender.com/api/:path*" },
-    { "source": "/daf/:tractate/:daf(\\d+)/:amud([ab][-0-9]*)", "destination": "/index.html" },
-    { "source": "/mishnah/:tractate/:chapter(\\d+)", "destination": "/index.html" },
-    { "source": "/mishnah/:tractate/:chapter(\\d+)/:mishnah([-0-9:]+)", "destination": "/index.html" },
-    { "source": "/dafyomi", "destination": "/index.html" }
+    { "source": "/daf/:tractate/:daf(\\d+)/:amud([ab][-0-9]*)", "destination": "https://shas-radar.onrender.com/daf/:tractate/:daf/:amud" },
+    { "source": "/mishnah/:tractate/:chapter(\\d+)", "destination": "https://shas-radar.onrender.com/mishnah/:tractate/:chapter" },
+    { "source": "/mishnah/:tractate/:chapter(\\d+)/:mishnah([-0-9:]+)", "destination": "https://shas-radar.onrender.com/mishnah/:tractate/:chapter/:mishnah" },
+    { "source": "/dafyomi", "destination": "https://shas-radar.onrender.com/dafyomi" }
   ],
   "headers": [
     {

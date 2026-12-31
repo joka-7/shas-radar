@@ -24,7 +24,7 @@ from typing import Any, Literal
 from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -67,6 +67,7 @@ from .mishnah_commentary import (
 from .mishnayomi import FIRST_SUPPORTED_DAY as MISHNA_FIRST_DAY
 from .mishnayomi import month_days as mishna_month_days
 from .operator_token import operator_token_from_environ, presents_operator_token
+from .page_meta import CHAPTER_BOOKS, PageMeta, daf_meta, mishnah_meta, render_page
 from .printed_dafim import (
     PrintedDafim,
     PrintedTractate,
@@ -1201,44 +1202,68 @@ def memory_pressure_handler(request: Request, exc: MemoryPressureError) -> JSONR
 
 # The reader's pages have clean addresses (static/router.js), so a link or a reload on one must get
 # the app itself. Only addresses the page can parse are answered: anything else under /daf is a
-# real 404, not a soft one a search engine would index. Vercel serves the same set through
-# vercel.json's rewrites.
+# real 404, not a soft one a search engine would index. Vercel sends the same set here through
+# vercel.json's rewrites, so each page arrives with its own head (app/page_meta.py).
 _DAF_SIDE = re.compile(r"[ab](?:-\d+)?")
 _MISHNAH_RANGE = re.compile(r"\d+(?:-\d+:\d+)?")
 
 
-def _app_page() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+def _app_page(meta: PageMeta) -> HTMLResponse:
+    page = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(render_page(page, meta))
 
 
-@app.get("/daf/{tractate}/{daf}/{amud}", include_in_schema=False)
-def daf_page(tractate: str, daf: str, amud: str) -> FileResponse:
+def _known_tractate(book: str, tractate: str) -> str:
+    """``tractate`` if ``book`` has it, else a real 404."""
+    try:
+        corpus = library.corpus(book)
+    except UnknownBookError:
+        raise HTTPException(status_code=404) from None
+    found = corpus.tractate_by_name(tractate) is not None
+    if not found and book == DEFAULT_BOOK:
+        found = printed_dafim.by_name(tractate) is not None
+    if not found:
+        raise HTTPException(status_code=404)
+    return tractate
+
+
+def _chapter_book(tractate: str) -> str:
+    return next((book for prefix, book in CHAPTER_BOOKS.items() if tractate.startswith(prefix)), "")
+
+
+def _page_route(path: str) -> Callable[[Callable[..., HTMLResponse]], Callable[..., HTMLResponse]]:
+    return app.api_route(path, methods=["GET", "HEAD"], include_in_schema=False)
+
+
+@_page_route("/daf/{tractate}/{daf}/{amud}")
+def daf_page(tractate: str, daf: str, amud: str) -> HTMLResponse:
     """Serve the app at the address of one Gemara page, ``/daf/<tractate>/<daf>/<a|b>``."""
     if not daf.isdecimal() or int(daf) < 1 or not _DAF_SIDE.fullmatch(amud):
         raise HTTPException(status_code=404)
-    return _app_page()
+    return _app_page(daf_meta(_known_tractate(DEFAULT_BOOK, tractate), int(daf), amud[0]))
 
 
-@app.get("/mishnah/{tractate}/{chapter}", include_in_schema=False)
-def mishnah_chapter_page(tractate: str, chapter: str) -> FileResponse:
+@_page_route("/mishnah/{tractate}/{chapter}")
+def mishnah_chapter_page(tractate: str, chapter: str) -> HTMLResponse:
     """Serve the app at the address of one Mishnah chapter."""
     if not chapter.isdecimal() or int(chapter) < 1:
         raise HTTPException(status_code=404)
-    return _app_page()
+    known = _known_tractate(_chapter_book(tractate), tractate)
+    return _app_page(mishnah_meta(known, int(chapter)))
 
 
-@app.get("/mishnah/{tractate}/{chapter}/{mishnah}", include_in_schema=False)
-def mishnah_page(tractate: str, chapter: str, mishnah: str) -> FileResponse:
+@_page_route("/mishnah/{tractate}/{chapter}/{mishnah}")
+def mishnah_page(tractate: str, chapter: str, mishnah: str) -> HTMLResponse:
     """Serve the app at the address of one Mishnah, or a range of them."""
-    if not chapter.isdecimal() or int(chapter) < 1 or not _MISHNAH_RANGE.fullmatch(mishnah):
+    if not _MISHNAH_RANGE.fullmatch(mishnah):
         raise HTTPException(status_code=404)
-    return _app_page()
+    return mishnah_chapter_page(tractate, chapter)
 
 
-@app.get("/dafyomi", include_in_schema=False)
-def dafyomi_page() -> FileResponse:
+@_page_route("/dafyomi")
+def dafyomi_page() -> HTMLResponse:
     """Serve the app at the Daf Yomi calendar's address."""
-    return _app_page()
+    return _app_page(PageMeta(path="/dafyomi"))
 
 
 # Mounted last so that /api/* routes win; html=True serves index.html at "/".
