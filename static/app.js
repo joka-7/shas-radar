@@ -5488,28 +5488,23 @@
   });
   syncPrintedPageSwitch();
 
-  // The name of the page before or after `data`, written as its own title would be.
-  function neighborTitle(data, page) {
+  // The page before or after `data`, named without its book: "ברכות ג" for a chapter of the Mishnah.
+  function neighborNames(data, page) {
+    if (!page) return null;
     if (locale !== "he") {
       var place = { tractate: data.tractate.he, chapter: page.chapter, daf: page.daf, amud: page.amud };
-      return positionTitle(place, data.tractate.en);
+      return [positionTitle(place, data.tractate.en.replace(/^(Jerusalem Talmud|Tosefta|Mishnah) /, ""))];
     }
     var number = page.chapter
       ? hebrewNumeral(page.chapter)
       : hebrewNumeral(page.daf) + (page.amud === "b" ? ":" : ".");
-    return data.tractate.he + " " + number;
+    return [shortTractateName(data.tractate.he) + " " + number];
   }
 
-  // The two buttons above the text, and the two at its end that also name the page they open.
+  var readerSteps = ReaderSteps.create(readerEl); // static/reader-steps.js
+
   function syncReaderNav(data) {
-    [["previous", ".reader-prev"], ["next", ".reader-next"]].forEach(function (step) {
-      var page = data && data[step[0]];
-      readerEl.querySelectorAll(step[1]).forEach(function (button) {
-        button.disabled = !page;
-        var place = button.querySelector(".reader-step-place");
-        if (place) place.textContent = page ? neighborTitle(data, page) : "";
-      });
-    });
+    readerSteps.show(data && neighborNames(data, data.previous), data && neighborNames(data, data.next));
   }
 
   // The commentaries the reader can show beside a page: what /api/books lists for the

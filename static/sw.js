@@ -47,6 +47,7 @@ var SHELL = [
   "/vendor/daf-renderer/daf-renderer.umd.js",
   "/bookmarks.js",
   "/reader-menu.js",
+  "/reader-steps.js",
   "/guide.js",
   "/guide-lessons.js",
   "/install-offer.js",
