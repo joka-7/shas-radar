@@ -322,6 +322,7 @@ shas-radar/
 │   │   ├── learned-mishnayot.test.js
 │   │   ├── model-name.test.js
 │   │   ├── offline-store.test.js
+│   │   ├── reader-menu.test.js
 │   │   ├── router.test.js
 │   │   ├── saved-first.test.js
 │   │   ├── saved-search.test.js
