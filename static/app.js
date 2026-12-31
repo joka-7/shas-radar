@@ -7274,8 +7274,10 @@
     amudyomi: { cacheKey: "shas-radar:amudyomi-months", path: "/api/amudyomi", book: "bavli", label: "calendar.amudYomi" },
     perekyomi: { cacheKey: "shas-radar:perekyomi-months", path: "/api/perekyomi", book: "mishnah", label: "calendar.perekYomi", chapters: true },
   };
+  // Its days hold several parts, and its months are worked out here (static/talmud-reviews.js), not asked for.
+  CALENDARS.reviews = { book: "bavli", label: "calendar.reviews", months: window.TalmudReviews.month };
   // The cycles in the order the picker lists them.
-  var CALENDAR_CYCLES = ["bavli", "dafweekly", "amudyomi", "mishnah", "perekyomi", "avot", "yerushalmi"];
+  var CALENDAR_CYCLES = ["bavli", "reviews", "dafweekly", "amudyomi", "mishnah", "perekyomi", "avot", "yerushalmi"];
   CALENDARS.bavli.label = "calendar.dafYomi";
   CALENDARS.mishnah.label = "calendar.mishnaYomi";
   CALENDARS.yerushalmi.label = "calendar.yerushalmiYomi";
@@ -7286,11 +7288,26 @@
   var CALENDAR_CACHE_MONTHS = 14; // how many months of each cycle are kept on the device
   var CALENDAR_PREFETCH = [-1, 1, 2, 3]; // months around the one shown, fetched for the next launch
 
+  // "Gemara with reviews" is offered only to who asks for it in the settings.
+  var REVIEWS_CYCLE_KEY = "shas-radar:reviews-cycle";
+
+  function reviewsCycleOn() {
+    try {
+      return localStorage.getItem(REVIEWS_CYCLE_KEY) === "1";
+    } catch (err) {
+      return false; // storage blocked: the default stands
+    }
+  }
+
+  function cycleOffered(key) {
+    return key !== "reviews" || reviewsCycleOn();
+  }
+
   // The cycle last chosen; before a choice, the book last read.
   function loadCalendarBook() {
     try {
       var stored = localStorage.getItem(CALENDAR_BOOK_KEY);
-      if (CALENDARS[stored]) return stored;
+      if (CALENDARS[stored] && cycleOffered(stored)) return stored;
     } catch (err) {
       /* private browsing: the book last read decides */
     }
@@ -7354,6 +7371,7 @@
 
   // Months already fetched, kept on the device: a cycle is fixed, so a kept month is never stale.
   function readCalendarCache(book) {
+    if (CALENDARS[book].months) return {};
     try {
       var stored = JSON.parse(localStorage.getItem(CALENDARS[book].cacheKey));
       return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
@@ -7396,6 +7414,7 @@
   }
 
   function fetchCalendarMonth(book, month) {
+    if (CALENDARS[book].months) return Promise.resolve(CALENDARS[book].months(month));
     return loadCalendarFile(book).then(function (file) {
       if (file[month]) return file[month];
       return apiFetch(CALENDARS[book].path + "?month=" + month)
@@ -7413,6 +7432,7 @@
   // The months around the one shown, so a later launch finds them without waiting on the server.
   function prefetchCalendarMonths(span) {
     var book = calendarBook;
+    if (CALENDARS[book].months) return;
     var kept = readCalendarCache(book);
     var asked = {};
     [span.first, span.last].forEach(function (edge) {
@@ -7599,6 +7619,92 @@
     return cell;
   }
 
+  // A day of "Gemara with reviews": the tractate over each run of dapim, named again only where it changes.
+  function reviewsDayCell(day, done, today) {
+    var cell = el("button", "dafyomi-day");
+    cell.type = "button";
+    if (day.date === today) cell.classList.add("today");
+    if (day.date === calendarSelected) cell.classList.add("selected");
+    var isDone = dayIsDone(day, done);
+    if (isDone) cell.classList.add("done");
+    var number = dayNumber(day.date);
+    if (isDone) number.appendChild(el("span", "dafyomi-done", " ✓"));
+    cell.appendChild(number);
+    var label = el("span", "dafyomi-daf");
+    day.dapim.forEach(function (run, i) {
+      if (!i || run.tractate.he !== day.dapim[i - 1].tractate.he) label.appendChild(el("span", "dafyomi-line", runTractate(run)));
+      var line = el("span", "dafyomi-line dafyomi-range");
+      runNumerals(run).forEach(function (text) { line.appendChild(el("span", "dafyomi-ref", text)); });
+      label.appendChild(line);
+    });
+    cell.appendChild(label);
+    cell.addEventListener("click", function () { selectCalendarDay(day); });
+    return cell;
+  }
+
+  function runTractate(run) {
+    return locale === "he" ? run.tractate.he : run.tractate.en;
+  }
+
+  // "נ״א", or "מ״ז–" and "נ״א": a narrow cell can break a range only after its dash.
+  function runNumerals(run) {
+    return run.from === run.to ? [dafLabel(run.from)] : [dafLabel(run.from) + "–", dafLabel(run.to)];
+  }
+
+  // "סנהדרין קי״ב–קי״ג, פ״ב–פ״ו": a tractate is named once for the runs that follow it.
+  function dapimLabel(dapim, named) {
+    return dapim.map(function (run) {
+      var name = run.tractate.he === named ? "" : runTractate(run) + " ";
+      named = run.tractate.he;
+      return name + runNumerals(run).join("");
+    }).join(", ");
+  }
+
+  var REVIEW_PART_LABELS = {
+    previous: ["calendar.partPrevious", "calendar.partPreviousMany"],
+    "new": ["calendar.partNew"],
+    again: ["calendar.partAgain"],
+    review: ["calendar.partReview"],
+    weekNew: ["calendar.partAgain", "calendar.partWeekNew"],
+    week: ["calendar.partWeek"],
+  };
+
+  function reviewPartLabel(part) {
+    var one = part.dapim.length === 1 && part.dapim[0].from === part.dapim[0].to;
+    var labels = REVIEW_PART_LABELS[part.role];
+    return t(locale, one ? labels[0] : labels[labels.length - 1]);
+  }
+
+  // The parts of the selected day, each run of dapim on a row with a button that opens it. The day's own study
+  // stands out from what is gone over beside it.
+  function renderReviewParts(day) {
+    var list = document.getElementById("calendar-day-parts");
+    list.textContent = "";
+    list.hidden = !day.parts;
+    (day.parts || []).forEach(function (part) {
+      var own = part.role === "new" || part.role === "review";
+      part.dapim.forEach(function (run) {
+        var row = el("li", "cal-part" + (own ? " cal-part-own" : ""));
+        row.appendChild(el("span", "cal-part-name", reviewPartLabel(part)));
+        row.appendChild(el("b", "cal-part-ref", dapimLabel([run], day.dapim[0].tractate.he)));
+        var open = el("button", "copy", t(locale, "calendar.openPart"));
+        open.type = "button";
+        open.setAttribute("aria-label", t(locale, "calendar.openPart") + ": " + dapimLabel([run]));
+        open.addEventListener("click", function () { openReviewRun(run); });
+        row.appendChild(open);
+        list.appendChild(row);
+      });
+    });
+  }
+
+  // One part is not the whole day, so the page is opened as any other: its "learned" button is the page's own.
+  function openReviewRun(run) {
+    readerDay = null;
+    var position = { tractate: run.tractate.he, daf: run.from, amud: "a" };
+    if (run.to > run.from) position.toDaf = run.to;
+    openLastRead(position, true);
+  }
+
   function perekParts(day) {
     var name = locale === "he" ? day.tractate.he.replace(/^משנה /, "") : day.tractate.en.replace(/^Mishnah /, "");
     function numeral(n) { return locale === "he" ? hebrewNumeral(n) : String(n); }
@@ -7745,6 +7851,7 @@
       return parts.name + " " + parts.lines.join(" ");
     }
     if (CALENDARS[calendarBook].chapters) return perekParts(day).name + " " + perekParts(day).chapter;
+    if (day.parts) return dapimLabel(day.dapim);
     return (locale === "he" ? day.tractate.he : day.tractate.en) + " " + dafLabel(day.daf) + amudSuffix(day);
   }
 
@@ -7759,6 +7866,8 @@
     var when = hebrewDayLabel(hebrew.day) + " " + hebrew.month + " · " +
       date.toLocaleDateString(dafyomiLocale(), { weekday: "long", day: "numeric", month: "long" });
     document.getElementById("calendar-day-title").textContent = calendarDayLearning(selected) + " — " + when;
+    renderReviewParts(selected);
+    document.getElementById("calendar-day-open").hidden = Boolean(selected.parts);
     document.getElementById("calendar-day-open").textContent = t(locale, "calendar.open");
     var second = secondDayPosition(calendarBook, selected);
     var openSecond = document.getElementById("calendar-day-open-second");
@@ -7779,7 +7888,7 @@
   // The picker of cycles, named in the language on screen.
   function syncCalendarCycles() {
     calendarCycleEl.textContent = "";
-    CALENDAR_CYCLES.forEach(function (key) {
+    CALENDAR_CYCLES.filter(cycleOffered).forEach(function (key) {
       var option = document.createElement("option");
       option.value = key;
       option.textContent = t(locale, CALENDARS[key].label);
@@ -7836,7 +7945,9 @@
       var day = byDate[dafyomiIso(date)];
       if (!day) continue;
       if (!calendarSelected && dafyomiIso(date) === today) calendarSelected = today;
-      var cell = calendarBook === "mishnah" ? mishnahDayCell : CALENDARS[calendarBook].chapters ? perekDayCell : dafyomiDayCell;
+      var cell = calendarBook === "mishnah" ? mishnahDayCell
+        : CALENDARS[calendarBook].chapters ? perekDayCell
+        : day.parts ? reviewsDayCell : dafyomiDayCell;
       dafyomiGridEl.appendChild(cell(day, done, today));
     }
     if (!dafyomiData.days.length) dafyomiGridEl.appendChild(el("p", "dafyomi-none", t(locale, "calendar.noneThisMonth")));
@@ -8543,6 +8654,21 @@
   }
 
   calendarCycleEl.addEventListener("change", function () { chooseCalendarCycle(calendarCycleEl.value); });
+
+  // The switch in the settings. Turned off, the calendar goes back to Daf Yomi; the days marked stay marked.
+  (function () {
+    var box = document.getElementById("show-reviews-cycle");
+    box.checked = reviewsCycleOn();
+    box.addEventListener("change", function () {
+      try {
+        localStorage.setItem(REVIEWS_CYCLE_KEY, box.checked ? "1" : "0");
+      } catch (err) {
+        box.checked = false; // nothing is remembered here, so the cycle cannot be offered
+      }
+      if (cycleOffered(calendarBook)) syncCalendarCycles();
+      else chooseCalendarCycle("bavli");
+    });
+  })();
 
   // Followed as a link, the skip link's "#main" would be read as a route below and send a
   // reader on a page back to search, so it only moves focus.

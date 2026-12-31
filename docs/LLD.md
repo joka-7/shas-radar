@@ -395,6 +395,24 @@ opened from the calendar, or from Az Kavanu, for part of a chapter (`partialDay`
 other way it is the chapter's. The map is one
 of the `marks` Google Drive sync carries; an app from before it ignores it.
 
+## Gemara with reviews — `static/talmud-reviews.js`
+
+`dayOn(date)` gives a date's `dapim` (what names the day) and its `parts` in the order they are studied, each with a
+`role` and its runs of dapim; `month(key)` gives a month in the shape of the other cycles, so the calendar draws it
+through `CALENDARS.reviews.months` with no request. The rules are those of `packages/core/src/talmudReviews.ts` in
+AzKavanu, and a change has to be made in both:
+
+- A block is 20 dapim over four weeks, then a week of review, four dapim a weekday. Every weekday goes over the dapim of
+  the weekday before first.
+- What is left at a tractate's end joins its last 20 dapim. Their review starts on the next weekday and takes the rest
+  of that week and one more, or two more where one would take over four dapim a day.
+- Friday and Shabbat go over the week's dapim. In a week with reviewed dapim each takes half of those, and any new ones
+  are gone over on both.
+- A tractate shorter than 20 dapim is studied as one with the tractate before it. After Niddah comes Berakhot.
+
+A part opened from the calendar is not the whole day, so the reader's "learned" button there is the page's own
+(`openReviewRun`).
+
 ## Shekalim, Kinnim and Middot by daf — `app/printed_dafim.py`
 
 `scripts/build_printed_dafim.py` writes `data/printed-dafim.json.gz`: `PRINTED_TRACTATES` holds where each page

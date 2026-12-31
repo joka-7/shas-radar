@@ -1598,6 +1598,7 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .mishnah-learned[aria-pressed="true"]::after { content: "✓"; }
 .dafyomi-line { display: block; }
 .dafyomi-ref { white-space: nowrap; font-size: .72rem; }
+.dafyomi-range > .dafyomi-ref { display: inline-block; }
 
 /* --- The selected day in the calendar: what it asks for, open it, mark it learned ---- */
 .cal-day { margin: .75rem 0 0; padding: .6rem .8rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -1605,6 +1606,13 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .cal-day-learned { margin: 0 0 .5rem; font-size: .9rem; color: var(--text-faint); }
 .cal-day-learned[hidden] { display: none; }
 .cal-day-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+/* A day of several parts: what each part is, its dapim, and a button that opens them. */
+.cal-parts { margin: 0 0 .6rem; padding: 0; list-style: none; display: grid; gap: .35rem; }
+.cal-parts[hidden] { display: none; }
+.cal-part { display: flex; align-items: center; gap: .6rem; padding: .35rem .6rem; background: var(--surface-2); border-radius: var(--radius-sm); }
+.cal-part-own { background: var(--accent-soft); }
+.cal-part-name { flex: 1; min-width: 0; }
+.cal-part-ref { text-align: end; }
 .cal-day-actions .copy[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .dafyomi-day.selected { box-shadow: 0 0 0 2px var(--accent); }
 

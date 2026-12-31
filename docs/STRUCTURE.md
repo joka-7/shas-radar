@@ -308,6 +308,7 @@ shas-radar/
 │   ├── sitemap.xml
 │   ├── styles.css
 │   ├── sw.js
+│   ├── talmud-reviews.js
 │   ├── telemetry.js
 │   └── theme.js
 ├── tests/
@@ -326,6 +327,7 @@ shas-radar/
 │   │   ├── saved-first.test.js
 │   │   ├── saved-search.test.js
 │   │   ├── sw.test.js
+│   │   ├── talmud-reviews.test.js
 │   │   └── telemetry.test.js
 │   ├── conftest.py                    # Test configuration: every book and commentary is enabled, so the API tests can reach them.
 │   ├── test_access_log.py             # Tests for app/access_log.py: visitors' details stay out of the access log.
