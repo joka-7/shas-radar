@@ -232,13 +232,12 @@
           <label class="reminder-field"><span class="reminder-field-label" data-i18n="daily.reminderAlarm">התראה ביומן</span><select class="select" id="reminder-alarm"></select></label>
           <label class="reminder-field"><span class="reminder-field-label" data-i18n="daily.reminderDetails">פרטים</span><textarea class="select" id="reminder-details" rows="2" maxlength="500"></textarea></label>
         </details>
-        <div class="daily-actions">
-          <button type="button" class="copy reminder-app" id="daily-reminder-app" aria-pressed="false">תזכיר לי באפליקציה</button>
-          <button type="button" class="copy reminder-calendar" id="daily-reminder-save" data-i18n="daily.reminderSave">הוספה ליומן</button>
-        </div>
-        <div class="daily-actions reminder-google" id="reminder-google"></div>
+        <!-- Only the Android app shows this one: a web page cannot remind once it is closed. -->
+        <button type="button" class="copy reminder-app" id="daily-reminder-app" aria-pressed="false" hidden>תזכיר לי באפליקציה</button>
         <p class="reminder-note" id="daily-reminder-state" aria-live="polite"></p>
-        <p class="reminder-note" data-i18n="daily.reminderNote">התזכורת באפליקציה מופיעה רק כשהאפליקציה פתוחה בדפדפן. ביומן היא מופיעה תמיד.</p>
+        <div class="reminder-google" id="reminder-google"></div>
+        <button type="button" class="copy reminder-calendar" id="daily-reminder-save" data-i18n="daily.reminderSave">קובץ ליומן אחר</button>
+        <p class="reminder-note" data-i18n="daily.reminderNote">היומן מזכיר גם כשהאפליקציה סגורה. ביומן גוגל ההתראה קופצת לפי ההגדרות שלכם שם, ואפשר לשנות אותה באירוע.</p>
       </details>
     </section>
 
@@ -284,12 +283,12 @@
         </div>
       </div>
       <div class="reader-nav">
-        <button type="button" class="copy reader-step reader-prev" data-i18n="reader.previous">הקודם</button>
+        <button type="button" class="copy reader-step reader-prev"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg><span class="reader-step-words"><span data-i18n="reader.previous">הקודם</span><span class="reader-step-place"></span></span></button>
         <details class="reader-commentaries" id="reader-commentaries" hidden>
           <summary data-i18n="reader.commentaries">פירושים</summary>
           <div class="reader-commentaries-panel" id="reader-commentaries-panel"></div>
         </details>
-        <button type="button" class="copy reader-step reader-next" data-i18n="reader.next">הבא</button>
+        <button type="button" class="copy reader-step reader-next"><span class="reader-step-words"><span data-i18n="reader.next">הבא</span><span class="reader-step-place"></span></span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
       <div class="reader-card">
         <header class="reader-head">
@@ -338,8 +337,8 @@
           </span>
       </div>
       <div class="reader-nav">
-        <button type="button" class="copy reader-step reader-prev" data-i18n="reader.previous">הקודם</button>
-        <button type="button" class="copy reader-step reader-next" data-i18n="reader.next">הבא</button>
+        <button type="button" class="copy reader-step reader-prev"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg><span class="reader-step-words"><span data-i18n="reader.previous">הקודם</span><span class="reader-step-place"></span></span></button>
+        <button type="button" class="copy reader-step reader-next"><span class="reader-step-words"><span data-i18n="reader.next">הבא</span><span class="reader-step-place"></span></span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
     </section>
   </main>
@@ -755,6 +754,7 @@
   <script src="/saved-first.js"></script>
   <script src="/bookmarks.js"></script>
   <script src="/reader-menu.js"></script>
+  <script src="/reader-steps.js"></script>
   <script src="/guide.js"></script>
   <script src="/guide-lessons.js"></script>
   <script src="/install-offer.js"></script>

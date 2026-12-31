@@ -301,6 +301,7 @@ shas-radar/
 │   ├── offline-store.js
 │   ├── privacy.html
 │   ├── reader-menu.js
+│   ├── reader-steps.js
 │   ├── robots.txt
 │   ├── router.js
 │   ├── saved-first.js
@@ -323,6 +324,8 @@ shas-radar/
 │   │   ├── learned-mishnayot.test.js
 │   │   ├── model-name.test.js
 │   │   ├── offline-store.test.js
+│   │   ├── reader-menu.test.js
+│   │   ├── reader-steps.test.js
 │   │   ├── router.test.js
 │   │   ├── saved-first.test.js
 │   │   ├── saved-search.test.js

@@ -187,8 +187,8 @@
     }
 
     function week() {
-      return ["guide.week.day", "guide.week.done"].map(function (key) {
-        return inView("week", { text: words(key), target: function () { return firstVisible(".week-day a"); } });
+      return [["guide.week.day", ".week-day a"], ["guide.week.done", ".week-day-checks"]].map(function (entry) {
+        return inView("week", { text: words(entry[0]), target: function () { return firstVisible(entry[1]); } });
       });
     }
 

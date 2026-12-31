@@ -48,6 +48,7 @@ var SHELL = [
   "/vendor/daf-renderer/daf-renderer.umd.js",
   "/bookmarks.js",
   "/reader-menu.js",
+  "/reader-steps.js",
   "/guide.js",
   "/guide-lessons.js",
   "/install-offer.js",
@@ -153,15 +154,4 @@ self.addEventListener("fetch", function (event) {
     return fromCache().then(function (hit) { return hit.type === "error" ? response : hit; });
   }, fromCache);
   event.respondWith(Promise.race([answer, slow]));
-});
-
-// A tap on the daily reminder brings the app forward, or opens it.
-self.addEventListener("notificationclick", function (event) {
-  event.notification.close();
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (windows) {
-      if (windows.length) return windows[0].focus();
-      return self.clients.openWindow("/");
-    })
-  );
 });
