@@ -1,0 +1,35 @@
+name: Shots
+# Pictures of the built app for one round of review. A throwaway branch: never merged.
+on:
+  push:
+    branches: [shots/gemara-with-reviews]
+permissions:
+  contents: write
+jobs:
+  shots:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: npm install --no-save --prefix /tmp/pw playwright-core
+      - name: Serve the app
+        run: |
+          ENABLED_BOOKS=bavli,yerushalmi,mishnah,tosefta,rashi ENABLED_COMMENTARIES=steinsaltz,tosafot \
+            nohup uvicorn app.main:app --port 8000 > /tmp/server.log 2>&1 &
+          timeout 120 sh -c 'until curl -sf localhost:8000/api/dafyomi?month=2027-01 >/dev/null; do sleep 1; done'
+      - run: node shots/shots.mjs
+        env:
+          PW: /tmp/pw/node_modules/playwright-core/index.mjs
+          TZ: Asia/Jerusalem
+      - name: Keep the pictures on this branch
+        if: always()
+        run: |
+          tail -5 /tmp/server.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add shots && git commit -qm "chore: pictures" && git push
