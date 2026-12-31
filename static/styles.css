@@ -1405,6 +1405,19 @@ button.settings-row:hover, summary.settings-row:hover { background: var(--surfac
   background: var(--accent-soft);
   border-color: transparent;
 }
+.reader-step svg { flex: 0 0 auto; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+:root[dir="rtl"] .reader-step svg { transform: scaleX(-1); }
+@media (max-width: 374px) { /* the French labels stay in one row with the commentaries */
+  .reader-nav:not(.reader-nav-end) .reader-step { gap: 0; padding-inline: .2rem; font-size: .82rem; }
+  .reader-nav:not(.reader-nav-end) .reader-step svg { width: 15px; height: 15px; }
+}
+/* At the end of the page the buttons also name the page they open, and going on stands out. */
+.reader-nav-end { align-items: stretch; }
+.reader-nav-end .reader-step { justify-content: space-between; min-height: 58px; padding: .4rem .6rem; border-radius: var(--radius); }
+.reader-nav-end .reader-step-words { flex: 1 1 auto; min-width: 0; font-weight: 500; }
+.reader-step-place { display: block; margin-top: .15rem; font-size: .95rem; font-weight: 700; overflow-wrap: anywhere; }
+.reader-step-place:empty { display: none; }
+.reader-nav-end .reader-next:not(:disabled) { color: var(--seg-on-text); background: var(--accent); }
 .reader-head { display: flex; align-items: center; gap: .2rem; margin-bottom: .5rem; }
 .search-head:not([hidden]) { display: flex; align-items: center; gap: .5rem; margin: .6rem 0; }
 .search-title { margin: 0; flex: 1 1 auto; min-width: 0; font-size: 1.05rem; color: var(--accent-text); overflow-wrap: anywhere; }
@@ -2030,8 +2043,10 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .reminder-more > summary { cursor: pointer; margin-bottom: .6rem; color: var(--accent-text); }
 .reminder-more .select { width: 100%; box-sizing: border-box; }
 .reminder-more textarea { font: inherit; }
-.reminder-google { margin-top: .5rem; }
-.reminder-google-link { text-decoration: none; display: inline-flex; align-items: center; }
+.reminder-google { display: grid; gap: .5rem; margin-bottom: .5rem; }
+.reminder-google-link { justify-content: center; min-height: 48px; font-size: 1rem; font-weight: 600; text-decoration: none; color: var(--seg-on-text); background: var(--accent); border-color: var(--accent); }
+.reminder-card > .reminder-app:not([hidden]) { margin-bottom: .6rem; }
+.reminder-card .copy[hidden] { display: none; } /* .copy sets a display that outranks the hidden attribute */
 @media (prefers-color-scheme: dark) { .day-toggle[aria-pressed="true"] { color: #10131a; } }
 
 .reminder-items { display: grid; gap: .7rem; margin-bottom: .8rem; }

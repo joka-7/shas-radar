@@ -492,7 +492,6 @@ class TestApi:
             "reminderApp",
             "reminderAppOff",
             "reminderAppOn",
-            "reminderAppTitle",
             "reminderNote",
             "reminderAddTime",
             "reminderDays",
