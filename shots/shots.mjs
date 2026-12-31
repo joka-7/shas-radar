@@ -16,7 +16,7 @@ async function open({ lang = "he-IL", width = 390, height = 844, theme = "light"
     if (on) { localStorage.setItem("shas-radar:reviews-cycle", "1"); localStorage.setItem("shas-radar:calendar-book", "reviews"); }
     for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v);
   }, { theme, size, on, store: { ...store, "shas-radar:locale": lang.slice(0, 2) } });
-  const page = await context.newPage();
+  const page = await context.newPage(); page.setDefaultTimeout(12000);
   await page.clock.setFixedTime(new Date("2026-12-31T21:00:00+02:00"));
   page.on("pageerror", (e) => note("PAGE ERROR", String(e)));
   await page.goto("http://localhost:8000/dafyomi");
@@ -65,7 +65,7 @@ try {
     for (const [i, path] of [[0, "50/a"], [1, "51/a"], [2, "51/a"]]) {
       await page.locator(".cal-part button").nth(i).click();
       await page.waitForFunction((p) => decodeURIComponent(location.pathname).endsWith(p), path);
-      await page.waitForFunction((d) => document.getElementById("reader-citation").textContent.includes(d), i ? "נ״א" : "נ׳");
+      await page.waitForFunction((d) => document.getElementById("reader-citation").textContent.includes(d), i ? "נ״א" : "נ ");
       if (i === 1) {
         assert.equal(await page.locator("#reader-day-switch").isVisible(), false);
         await shot(page, "he-reader");
@@ -83,10 +83,10 @@ try {
     await shot(page, "he-off-again");
     await page.context().close();
   }
-  for (const [name, options] of Object.entries({
+  await Promise.all(Object.entries({
     "he-light": {}, "he-dark": { theme: "dark" }, "en-light": { lang: "en-US" }, "en-dark": { lang: "en-US", theme: "dark" }, "fr-light": { lang: "fr-FR" },
     "he-320-large": { width: 320, height: 568, size: "large" }, "fr-320-large": { lang: "fr-FR", width: 320, height: 568, size: "large" },
-  })) {
+  }).map(async ([name, options]) => {
     const page = await open(options);
     await next(page); // January 2027
     for (const [what, n] of [["new", 4], ["review", 18], ["friday", 22]]) {
@@ -97,7 +97,7 @@ try {
       await day(page, n); note(name, what, await panel(page), await overflow(page)); await shot(page, `${name}-apr-${what}`);
     }
     await page.context().close();
-  }
+  }));
   {
     const page = await open();
     await next(page); await day(page, 18);
