@@ -1,0 +1,5 @@
+settings {"sideways":0,"cut":0,"out":0,"tallest":74}
+today {"title":"סנהדרין נ״א — כ״א טבת · יום חמישי, 31 בדצמבר","parts":["חזרה על הדף הקודם | נ | פתח","הדף החדש | נ״א | פתח","חזרה על הדף החדש | נ״א | פתח"]}
+marked {"reviews|2026-12-31":"2026-12-31T19:00:00.000Z"} נלמד ביום זה: גמרא עם חזרות
+FAILED page.waitForFunction: Timeout 30000ms exceeded.
+    at /home/runner/work/shas-radar/shas-radar/shots/shots.mjs:68:18
