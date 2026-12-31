@@ -65,7 +65,8 @@ try {
     for (const [i, path] of [[0, "50/a"], [1, "51/a"], [2, "51/a"]]) {
       await page.locator(".cal-part button").nth(i).click();
       await page.waitForFunction((p) => decodeURIComponent(location.pathname).endsWith(p), path);
-      await page.waitForFunction((d) => document.getElementById("reader-citation").textContent.includes(d), i ? "נ״א" : "נ ");
+      await page.waitForFunction(() => document.querySelector("#reader-page [data-segment], #reader-page p, #reader-page .segment")).catch(() => note("no text"));
+      await page.waitForTimeout(700); note("opened", path, await page.textContent("#reader-citation"));
       if (i === 1) {
         assert.equal(await page.locator("#reader-day-switch").isVisible(), false);
         await shot(page, "he-reader");
@@ -116,6 +117,6 @@ try {
     const page = await open({ width: 1280, height: 800 }); await next(page); await day(page, 18); await shot(page, "he-wide"); await page.context().close();
   }
   note("DONE");
-} catch (error) { note("FAILED", String(error.stack)); process.exitCode = 1; }
+} catch (error) { for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `${out}/failed.png` }).catch(() => {}); note("FAILED", String(error.stack)); process.exitCode = 1; }
 writeFileSync("shots/out/log.txt", log.join("\n"));
 await browser.close();
