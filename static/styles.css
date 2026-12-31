@@ -89,6 +89,10 @@ body {
   padding-right: max(1rem, env(safe-area-inset-right));
 }
 
+@media (min-width: 1200px) {
+  .wrap { max-width: 64rem; }
+}
+
 /* --- Header --- */
 
 .header {
@@ -876,7 +880,8 @@ html:not([lang="he"]) .title { font-size: clamp(1.3rem, 5.2vw, 2.2rem); white-sp
 .ai-settings-form { padding: 1.25rem; overflow-y: auto; }
 .feedback-field { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .75rem; font-weight: 600; }
 .feedback-field .select { font-weight: 500; width: 100%; box-sizing: border-box; }
-.feedback-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+/* Not moved off screen: in a right-to-left dialog that makes a sideways scrollbar. */
+.feedback-trap { position: absolute; width: 1px; height: 1px; opacity: 0; clip-path: inset(50%); pointer-events: none; }
 .feedback-status { min-height: 1.4em; margin: 0 0 .6rem; }
 
 .ai-settings-head {
@@ -1129,7 +1134,9 @@ button.settings-row:hover, summary.settings-row:hover { background: var(--surfac
 .copy-row { display: flex; gap: .3rem; flex-wrap: wrap; margin: .2rem 0 .6rem; }
 .copy-row button { display: inline-flex; align-items: center; gap: .25rem; padding: .3rem .5rem; font-size: .8rem; min-height: 0; }
 .copy-row svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.copy-row-anchor { background: var(--accent-soft); border-radius: var(--radius-sm); }
+/* The line that was tapped: tinted and framed, so it is plain that something happened. */
+.copy-row-anchor { background: var(--accent-soft); border-radius: var(--radius-sm); outline: 2.5px solid var(--accent); outline-offset: 3px; }
+.copy-row { scroll-margin-bottom: 5rem; }
 
 /* The "⋯" menu of the reader (static/reader-menu.js). What is in use stays on the page: a saved page's
    ribbon, a failure, a note that was written, an open list, the AI signs.
@@ -1173,7 +1180,7 @@ button.settings-row:hover, summary.settings-row:hover { background: var(--surfac
 [aria-pressed]:is(.reader-verse-num, .mishnah-number, .reader-label)::after { content: ""; position: absolute; inset-block: -.75rem; inset-inline: -1.4rem -.9rem; }
 [aria-pressed]:is(.reader-verse-num, .mishnah-number, .reader-label):focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 .reader-marked :is(.reader-verse-num, .mishnah-number, .reader-label) { color: var(--surface); background: var(--accent); box-shadow: 0 0 0 .25rem var(--accent); }
-.reader-marked:not(:has(.reader-verse-num, .mishnah-number, .reader-label)) { background: var(--accent-soft); border-radius: var(--radius-sm); }
+.reader-marked:not(:has(.reader-verse-num, .mishnah-number, .reader-label)) { background: var(--accent-soft); border-radius: var(--radius-sm); border-inline-start: 5px solid var(--accent); padding-inline-start: .5rem; }
 .reader-resumed { animation: reader-resumed 4s ease-out; border-radius: var(--radius-sm); }
 @keyframes reader-resumed { 0%, 50% { background: var(--accent-soft); } }
 .reader-selection-bar {
@@ -1538,6 +1545,9 @@ button.settings-row:hover, summary.settings-row:hover { background: var(--surfac
 .reader-scan .attribution a { color: inherit; }
 .reader-scan img { display: block; width: 100%; max-width: 900px; height: auto; margin: 0 auto; border-radius: 4px; }
 .daf-hint { margin: 0 0 .6rem; font-size: .85rem; color: var(--text-faint); }
+/* A computer has no phone to turn. */
+@media (hover: hover) and (min-width: 900px) { .daf-hint { display: none; } }
+.stale-results { margin: 0 0 .75rem; padding: .6rem .8rem; border-radius: var(--radius-sm); background: var(--gold-soft); font-weight: 600; }
 
 /* --- Daf Yomi calendar ----------------------------------------------------- */
 /* The book picker takes a row of its own; the calendar kind and "today" share the next, as in the other apps. */
