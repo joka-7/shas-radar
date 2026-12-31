@@ -5271,33 +5271,27 @@
   // What a search engine and a shared link show for the page on screen: its title, description and
   // address. Null is the home page's own.
   var pageMeta = null;
-
-  // Not written in index.html: that one file serves every address, and a search engine that reads
-  // the home page's address there drops the other pages as copies of it.
-  function canonicalLink() {
-    var link = document.querySelector('link[rel="canonical"]');
-    if (!link) {
-      link = el("link");
-      link.rel = "canonical";
-      document.head.appendChild(link);
-    }
-    return link;
-  }
+  var pageMetaShown = false;
 
   function applyPageMeta() {
+    // At a page's own address the server has already written its head (app/page_meta.py); it stays
+    // until the page is read, rather than naming the home page meanwhile.
+    if (!pageMetaShown && PageRouter.parseReaderPath(location.pathname)) return;
     var title = pageMeta ? pageMeta.title : t(locale, "doc.title");
     var description = pageMeta ? pageMeta.description : t(locale, "meta.description");
     // The home address opens the reader on a default page; it is still the home page's address.
-    var address = window.SITE_BASE + (pageMeta && location.pathname !== "/" ? pageMeta.path : "/");
+    var own = PageRouter.isDafyomiPath(location.pathname) ? "/dafyomi" : "/";
+    var address = window.SITE_BASE + (pageMeta && location.pathname !== "/" ? pageMeta.path : own);
     document.title = title;
     document.getElementById("meta-description").setAttribute("content", description);
-    canonicalLink().setAttribute("href", address);
+    document.getElementById("canonical").setAttribute("href", address);
     document.getElementById("og-title").setAttribute("content", title);
     document.getElementById("og-description").setAttribute("content", description);
     document.getElementById("og-url").setAttribute("content", address);
   }
 
   function setPageMeta(meta) {
+    if (meta) pageMetaShown = true;
     pageMeta = meta;
     applyPageMeta();
   }
