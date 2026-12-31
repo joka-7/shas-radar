@@ -1,5 +1,47 @@
 settings {"sideways":0,"cut":0,"out":0,"tallest":74}
 today {"title":"סנהדרין נ״א — כ״א טבת · יום חמישי, 31 בדצמבר","parts":["חזרה על הדף הקודם | נ | פתח","הדף החדש | נ״א | פתח","חזרה על הדף החדש | נ״א | פתח"]}
 marked {"reviews|2026-12-31":"2026-12-31T19:00:00.000Z"} נלמד ביום זה: גמרא עם חזרות
-FAILED page.waitForFunction: Timeout 12000ms exceeded.
-    at /home/runner/work/shas-radar/shas-radar/shots/shots.mjs:68:18
+opened 50/a סנהדרין נ.
+opened 51/a סנהדרין נ״א.
+after the reader's mark ["{\"סנהדרין|51a\":\"2026-12-31T19:00:00.000Z\"}","{}"]
+opened 51/a סנהדרין נ״א.
+fr-light new {"title":"Sanhedrin 53 — 25 téveth · lundi 4 janvier","parts":["Révision du daf précédent | 52 | Ouvrir","Le nouveau daf | 53 | Ouvrir","Révision du nouveau daf | 53 | Ouvrir"]} {"sideways":0,"cut":0,"out":0,"tallest":85}
+he-320-large new {"title":"סנהדרין נ״ג — כ״ה טבת · יום שני, 4 בינואר","parts":["חזרה על הדף הקודם | נ״ב | פתח","הדף החדש | נ״ג | פתח","חזרה על הדף החדש | נ״ג | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":100}
+en-light new {"title":"Sanhedrin 53 — 25 Tevet · Monday, January 4","parts":["Review of the previous daf | 52 | Open","The new daf | 53 | Open","Review of the new daf | 53 | Open"]} {"sideways":0,"cut":0,"out":0,"tallest":98}
+en-dark new {"title":"Sanhedrin 53 — 25 Tevet · Monday, January 4","parts":["Review of the previous daf | 52 | Open","The new daf | 53 | Open","Review of the new daf | 53 | Open"]} {"sideways":0,"cut":0,"out":0,"tallest":98}
+he-light new {"title":"סנהדרין נ״ג — כ״ה טבת · יום שני, 4 בינואר","parts":["חזרה על הדף הקודם | נ״ב | פתח","הדף החדש | נ״ג | פתח","חזרה על הדף החדש | נ״ג | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":86}
+he-dark new {"title":"סנהדרין נ״ג — כ״ה טבת · יום שני, 4 בינואר","parts":["חזרה על הדף הקודם | נ״ב | פתח","הדף החדש | נ״ג | פתח","חזרה על הדף החדש | נ״ג | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":86}
+fr-320-large new {"title":"Sanhedrin 53 — 25 téveth · lundi 4 janvier","parts":["Révision du daf précédent | 52 | Ouvrir","Le nouveau daf | 53 | Ouvrir","Révision du nouveau daf | 53 | Ouvrir"]} {"sideways":0,"cut":0,"out":0,"tallest":113}
+he-320-large review {"title":"סנהדרין מ״ו–מ״ט — י שבט · יום שני, 18 בינואר","parts":["חזרה על הדפים הקודמים | מ״ב–מ״ה | פתח","הדפים לחזרה היום | מ״ו–מ״ט | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":100}
+fr-320-large review {"title":"Sanhedrin 46–49 — 10 chevat · lundi 18 janvier","parts":["Révision des dapim précédents | 42–45 | Ouvrir","Dapim à réviser aujourd’hui | 46–49 | Ouvrir"]} {"sideways":0,"cut":0,"out":0,"tallest":113}
+en-dark review {"title":"Sanhedrin 46–49 — 10 Shevat · Monday, January 18","parts":["Review of the previous dapim | 42–45 | Open","Dapim to review today | 46–49 | Open"]} {"sideways":0,"cut":0,"out":0,"tallest":98}
+en-light review {"title":"Sanhedrin 46–49 — 10 Shevat · Monday, January 18","parts":["Review of the previous dapim | 42–45 | Open","Dapim to review today | 46–49 | Open"]} {"sideways":0,"cut":0,"out":0,"tallest":98}
+fr-light review {"title":"Sanhedrin 46–49 — 10 chevat · lundi 18 janvier","parts":["Révision des dapim précédents | 42–45 | Ouvrir","Dapim à réviser aujourd’hui | 46–49 | Ouvrir"]} {"sideways":0,"cut":0,"out":0,"tallest":85}
+he-light review {"title":"סנהדרין מ״ו–מ״ט — י שבט · יום שני, 18 בינואר","parts":["חזרה על הדפים הקודמים | מ״ב–מ״ה | פתח","הדפים לחזרה היום | מ״ו–מ״ט | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":86}
+he-dark review {"title":"סנהדרין מ״ו–מ״ט — י שבט · יום שני, 18 בינואר","parts":["חזרה על הדפים הקודמים | מ״ב–מ״ה | פתח","הדפים לחזרה היום | מ״ו–מ״ט | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":86}
+en-light friday {"title":"Sanhedrin 42–51 — 14 Shevat · Friday, January 22","parts":["Review of the week’s dapim | 42–51 | Open"]} {"sideways":0,"cut":0,"out":0,"tallest":98}
+fr-light friday {"title":"Sanhedrin 42–51 — 14 chevat · vendredi 22 janvier","parts":["Révision des dapim de la semaine | 42–51 | Ouvrir"]} {"sideways":0,"cut":0,"out":0,"tallest":85}
+en-dark friday {"title":"Sanhedrin 42–51 — 14 Shevat · Friday, January 22","parts":["Review of the week’s dapim | 42–51 | Open"]} {"sideways":0,"cut":0,"out":0,"tallest":98}
+he-320-large friday {"title":"סנהדרין מ״ב–נ״א — י״ד שבט · יום שישי, 22 בינואר","parts":["חזרה על דפי השבוע | מ״ב–נ״א | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":100}
+he-dark friday {"title":"סנהדרין מ״ב–נ״א — י״ד שבט · יום שישי, 22 בינואר","parts":["חזרה על דפי השבוע | מ״ב–נ״א | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":86}
+fr-320-large friday {"title":"Sanhedrin 42–51 — 14 chevat · vendredi 22 janvier","parts":["Révision des dapim de la semaine | 42–51 | Ouvrir"]} {"sideways":0,"cut":0,"out":0,"tallest":113}
+he-light friday {"title":"סנהדרין מ״ב–נ״א — י״ד שבט · יום שישי, 22 בינואר","parts":["חזרה על דפי השבוע | מ״ב–נ״א | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":86}
+en-dark ending-friday {"title":"Sanhedrin 112–113, 82–86 — 9 Nisan · Friday, April 16","parts":["Review of the new dapim | 112–113 | Open","Review of the week’s dapim | 82–86 | Open"]} {"sideways":0,"cut":0,"out":0,"tallest":114}
+he-dark ending-friday {"title":"סנהדרין קי״ב–קי״ג, פ״ב–פ״ו — ט ניסן · יום שישי, 16 באפריל","parts":["חזרה על הדפים החדשים | קי״ב–קי״ג | פתח","חזרה על דפי השבוע | פ״ב–פ״ו | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":101}
+fr-320-large ending-friday {"title":"Sanhedrin 112–113, 82–86 — 9 nissan · vendredi 16 avril","parts":["Révision des nouveaux dapim | 112–113 | Ouvrir","Révision des dapim de la semaine | 82–86 | Ouvrir"]} {"sideways":0,"cut":0,"out":0,"tallest":129}
+he-320-large ending-friday {"title":"סנהדרין קי״ב–קי״ג, פ״ב–פ״ו — ט ניסן · יום שישי, 16 באפריל","parts":["חזרה על הדפים החדשים | קי״ב–קי״ג | פתח","חזרה על דפי השבוע | פ״ב–פ״ו | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":129}
+en-light ending-friday {"title":"Sanhedrin 112–113, 82–86 — 9 Nisan · Friday, April 16","parts":["Review of the new dapim | 112–113 | Open","Review of the week’s dapim | 82–86 | Open"]} {"sideways":0,"cut":0,"out":0,"tallest":114}
+fr-light ending-friday {"title":"Sanhedrin 112–113, 82–86 — 9 nissan · vendredi 16 avril","parts":["Révision des nouveaux dapim | 112–113 | Ouvrir","Révision des dapim de la semaine | 82–86 | Ouvrir"]} {"sideways":0,"cut":0,"out":0,"tallest":114}
+he-light ending-friday {"title":"סנהדרין קי״ב–קי״ג, פ״ב–פ״ו — ט ניסן · יום שישי, 16 באפריל","parts":["חזרה על הדפים החדשים | קי״ב–קי״ג | פתח","חזרה על דפי השבוע | פ״ב–פ״ו | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":101}
+fr-320-large ending-shabbat {"title":"Sanhedrin 112–113, 87–90 — 10 nissan · samedi 17 avril","parts":["Révision des nouveaux dapim | 112–113 | Ouvrir","Révision des dapim de la semaine | 87–90 | Ouvrir"]} {"sideways":0,"cut":0,"out":0,"tallest":129}
+en-dark ending-shabbat {"title":"Sanhedrin 112–113, 87–90 — 10 Nisan · Saturday, April 17","parts":["Review of the new dapim | 112–113 | Open","Review of the week’s dapim | 87–90 | Open"]} {"sideways":0,"cut":0,"out":0,"tallest":114}
+he-dark ending-shabbat {"title":"סנהדרין קי״ב–קי״ג, פ״ז–צ — י ניסן · יום שבת, 17 באפריל","parts":["חזרה על הדפים החדשים | קי״ב–קי״ג | פתח","חזרה על דפי השבוע | פ״ז–צ | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":101}
+he-light ending-shabbat {"title":"סנהדרין קי״ב–קי״ג, פ״ז–צ — י ניסן · יום שבת, 17 באפריל","parts":["חזרה על הדפים החדשים | קי״ב–קי״ג | פתח","חזרה על דפי השבוע | פ״ז–צ | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":101}
+fr-light ending-shabbat {"title":"Sanhedrin 112–113, 87–90 — 10 nissan · samedi 17 avril","parts":["Révision des nouveaux dapim | 112–113 | Ouvrir","Révision des dapim de la semaine | 87–90 | Ouvrir"]} {"sideways":0,"cut":0,"out":0,"tallest":114}
+he-320-large ending-shabbat {"title":"סנהדרין קי״ב–קי״ג, פ״ז–צ — י ניסן · יום שבת, 17 באפריל","parts":["חזרה על הדפים החדשים | קי״ב–קי״ג | פתח","חזרה על דפי השבוע | פ״ז–צ | פתח"]} {"sideways":0,"cut":0,"out":0,"tallest":129}
+en-light ending-shabbat {"title":"Sanhedrin 112–113, 87–90 — 10 Nisan · Saturday, April 17","parts":["Review of the new dapim | 112–113 | Open","Review of the week’s dapim | 87–90 | Open"]} {"sideways":0,"cut":0,"out":0,"tallest":114}
+range /daf/סנהדרין/46/a-49 היום: סנהדרין דפים מ״ו עד מ״ט. ״הבא״ ממשיך.
+back {"title":"סנהדרין מ״ו–מ״ט — י שבט · יום שני, 18 בינואר","parts":["חזרה על הדפים הקודמים | מ״ב–מ״ה | פתח","הדפים לחזרה היום | מ״ו–מ״ט | פתח"]}
+hebrew month טבת תשפ״זדצמבר 2026 – ינואר 2027 {"sideways":0,"cut":0,"out":0,"tallest":86}
+before the order יום א׳יום ב׳יום ג׳יום ד׳יום ה׳יום ו׳שבתאין לימוד בחודש הזה במסלול שבחרתם.
+DONE
