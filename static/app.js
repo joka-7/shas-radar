@@ -6675,6 +6675,8 @@
   }
 
   function showReaderSkeleton() {
+    // The tab is not named after the page being left while the next one loads.
+    setPageMeta(null);
     readerCitationEl.textContent = "";
     readerPageEl.setAttribute("aria-busy", "true");
     readerPageEl.textContent = "";
