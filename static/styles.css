@@ -1756,7 +1756,8 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 }
 .guide-card {
   position: fixed; inset-inline: 0; bottom: 0; box-sizing: border-box; width: min(34rem, 100%); max-height: 60%;
-  margin-inline: auto; padding: .55rem 1.1rem calc(.8rem + env(safe-area-inset-bottom, 0px)); overflow-y: auto; touch-action: pan-y;
+  display: flex; flex-direction: column;
+  margin-inline: auto; padding: .55rem 1.1rem calc(.8rem + env(safe-area-inset-bottom, 0px));
   background: var(--guide); border: solid #fff; border-width: 2px 0 0; border-radius: 18px 18px 0 0; outline: none; box-shadow: 0 -4px 24px rgb(0 0 0 / .35);
 }
 /* The "⋯" menu as it looks open, under the button that opens it. */
@@ -1770,6 +1771,9 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .guide-card-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .guide-count { font-size: .95rem; font-weight: 600; }
 .guide-card .guide-stop { min-height: 40px; padding: 0 .25rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+/* Of a card too tall for the screen only the words scroll, so its buttons are always in view. */
+.guide-card > * { flex: none; }
+.guide-card > .guide-words { flex: 0 1 auto; overflow-y: auto; touch-action: pan-y; }
 .guide-words p { white-space: pre-line; margin: 0 0 .65rem; font-size: 1.08rem; font-weight: 600; line-height: 1.45; }
 .guide-named { display: block; margin-top: .4rem; }
 .guide-named b { display: inline-block; margin-inline-end: .45rem; padding: .05rem .5rem; font-weight: 700; color: var(--guide-dark); background: #fff; border-radius: .4rem; }
@@ -1777,6 +1781,20 @@ button.dafyomi-day:hover { background: var(--surface-2); }
 .guide-actions { display: flex; gap: .6rem; }
 .guide-card .guide-main, .guide-card .guide-other { min-height: 44px; padding: .35rem 1rem; border: 2px solid #fff; border-radius: 12px; }
 .guide-card .guide-main { flex: 1; color: var(--guide-dark); background: #fff; }
+/* A way on, under the row of buttons, and the words that offer it. */
+.guide-card.has-more .guide-words p:last-child { margin-top: 0; font-weight: 500; }
+.guide-card .guide-wide { margin-top: .55rem; }
+.guide-card .guide-skip { align-self: center; margin-top: .35rem; min-height: 40px; padding: 0 .6rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 340px), (max-height: 600px) { /* a small phone: more room for what is explained */
+  .guide-words p { margin-bottom: .45rem; font-size: 1rem; line-height: 1.35; }
+  .guide-card .guide-main, .guide-card .guide-other, .guide-card .guide-stop, .guide-card .guide-skip { min-height: 38px; }
+  .guide-card .guide-wide { margin-top: .4rem; }
+}
+/* Where the long introduction is: the topic, and one piece of the bar for each. */
+.guide-topic { display: block; font-size: 1.05rem; }
+.guide-bar { display: flex; gap: 4px; margin: .15rem 0 .55rem; }
+.guide-bar i { flex: 1; height: 5px; background: rgb(255 255 255 / .35); border-radius: 3px; }
+.guide-bar .is-past { background: #fff; }
 .guide-dialog {
   width: min(24rem, calc(100vw - 1.5rem)); padding: 1rem; color: var(--text);
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);

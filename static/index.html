@@ -410,8 +410,18 @@
       <h3 class="settings-group" data-i18n="settings.helpHeading">עזרה והתקנה</h3>
       <div class="settings-card">
         <button type="button" class="settings-row settings-go" id="settings-guide">
-          <svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.6c-.8.4-1.1.9-1.1 1.8M12 16.8v.1"/></svg>
-          <span class="settings-words"><span data-i18n="guide.open">הדרכה קצרה</span><small data-i18n="guide.openHint">מה יש באפליקציה, ומה כל כפתור עושה</small></span>
+          <svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/></svg>
+          <span class="settings-words"><span data-i18n="guide.open">הקדמה קצרה</span><small data-i18n="guide.openHint">הצעדים הראשונים, חצי דקה</small></span>
+        </button>
+        <button type="button" class="settings-row settings-go" id="settings-guide-long">
+          <svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c3-1 5.5-.6 8 1.2 2.5-1.8 5-2.2 8-1.2v13c-3-1-5.5-.6-8 1.2-2.5-1.8-5-2.2-8-1.2zM12 6.7v13"/></svg>
+          <span class="settings-words"><span data-i18n="guide.long">הקדמה ארוכה</span>
+            <small id="guide-long-hint" data-i18n="guide.long.hint">כל הנושאים, ואפשר לעצור באמצע</small>
+            <small id="guide-long-stopped" hidden><span data-i18n="guide.long.stopped">ממשיכים מהנושא:</span> <span id="guide-long-topic" data-i18n="guide.basics"></span></small></span>
+        </button>
+        <button type="button" class="settings-row settings-go" id="settings-guide-list">
+          <svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1"/></svg>
+          <span class="settings-words"><span data-i18n="guide.one">הסבר על נושא אחד</span><small data-i18n="guide.oneHint">בוחרים מהרשימה, וגם מה כל כפתור עושה</small></span>
         </button>
         <div data-install-row></div>
         <label class="settings-row">

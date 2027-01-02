@@ -180,13 +180,30 @@
       });
     }
 
-    // The card's own line on top, its words, and its buttons [{label, action, main}].
+    // What the long introduction says on top: the topic, where it is among them, and a bar of them.
+    function topicHead(topic) {
+      var heading = element("span", "guide-count");
+      var name = element("b", "guide-topic");
+      name.textContent = topic.name;
+      heading.append(name, topic.line);
+      return heading;
+    }
+
+    function topicBar(topic) {
+      var bar = element("div", "guide-bar");
+      bar.setAttribute("aria-hidden", "true"); // the line above says it in words
+      for (var n = 1; n <= topic.parts; n++) bar.appendChild(element("i", n <= topic.part ? "is-past" : ""));
+      return bar;
+    }
+
+    // The card's own line on top, or a topic {name, line, part, parts}; its words, and its buttons [{label, action, main}]
+    // in a row, or one under the row, as a button of its own (`wide`) or a link (`quiet`).
     function card(title, words, buttons, onClose) {
       var node = element("div", "guide-card");
       node.tabIndex = -1; // it takes the focus, and the next Tab is its first button
       var head = element("div", "guide-card-head");
-      var heading = element("span", "guide-count");
-      heading.textContent = title;
+      var heading = title.name ? topicHead(title) : element("span", "guide-count");
+      if (!title.name) heading.textContent = title;
       head.appendChild(heading);
       if (onClose) head.appendChild(button("guide-stop", options.text("guide.close"), onClose));
       var said = element("div", "guide-words");
@@ -198,10 +215,13 @@
         said.appendChild(paragraph);
       });
       var row = element("div", "guide-actions");
-      buttons.forEach(function (entry) {
-        row.appendChild(button(entry.main ? "guide-main" : "guide-other", entry.label, entry.action));
-      });
       node.append(head, said, row);
+      if (title.name) said.before(topicBar(title));
+      node.classList.toggle("has-more", buttons.some(function (entry) { return entry.wide; }));
+      buttons.forEach(function (entry) {
+        if (entry.wide || entry.quiet) node.appendChild(button(entry.wide ? "guide-other guide-wide" : "guide-skip", entry.label, entry.action));
+        else row.appendChild(button(entry.main ? "guide-main" : "guide-other", entry.label, entry.action));
+      });
       return node;
     }
 
@@ -291,15 +311,27 @@
       // steps: [{text() -> the words, or a list of [name, words], stage() -> opens what they are about and returns what closes it, or
       // nothing, target() -> what to ring, one element or a list, lead() -> a line before the words, or nothing, picture() -> an element to show under the target, or nothing,
       // passage: whether the target is a text, fromTop: whether the page is shown from its top}]; done(completed) when it ends, however it ends.
-      run: function (steps, done) {
-        var index = 0;
+      // more: {words, label}, for a guide that another may go on from: its last card offers that, and done("more") says it was chosen.
+      // topics, for a guide of several: {from: the step to begin at, of(index) -> {name, line, part, parts}, next(index) -> where the
+      // next topic begins, or nothing in the last, skip: the label of going there, moved(from, to) after each move on or back}.
+      run: function (steps, done, extras) {
+        var more = extras && extras.more;
+        var topics = extras && extras.topics;
+        var index = topics ? topics.from : 0;
         var shownAt = 0;
-        function go(by) {
+        function goTo(next) {
           if (Date.now() - shownAt < DOUBLE_TAP_MS) return; // the second tap of a double one
           shownAt = Date.now();
-          index += by;
+          var from = index;
+          index = next;
+          if (topics) topics.moved(from, index);
           if (index === steps.length) finish(true);
           else redraw();
+        }
+        function go(by) { goTo(index + by); }
+        function heading() {
+          if (topics) return topics.of(index);
+          return steps.length > 1 ? options.text("guide.step", { n: index + 1, total: steps.length }) : options.text("guide.title");
         }
         show(function () {
           var step = steps[index];
@@ -309,9 +341,11 @@
           var last = index === steps.length - 1;
           var buttons = [{ label: options.text(last ? "guide.done" : "guide.next"), action: function () { go(1); }, main: true }];
           if (index > 0) buttons.unshift({ label: options.text("guide.previous"), action: function () { go(-1); } });
+          if (last && more) buttons.push({ label: more.label, action: function () { finish("more"); }, wide: true });
+          var skipTo = topics && topics.next(index);
+          if (skipTo) buttons.push({ label: topics.skip, action: function () { goTo(skipTo); }, quiet: true });
           put(card(
-            steps.length > 1 ? options.text("guide.step", { n: index + 1, total: steps.length }) : options.text("guide.title"),
-            [step.lead && step.lead(), step.text()], buttons, function () { finish(false); }
+            heading(), [step.lead && step.lead(), step.text(), last && more && more.words], buttons, function () { finish(false); }
           ), targets, step.picture && step.picture(), step.passage, step.fromTop);
           // A window fills up after it opens.
           if (fresh && targets.length) targets.forEach(function (target) { watcher.observe(target); });
