@@ -276,6 +276,7 @@
    * itself talking (a bad query, a missing key) and is returned as-is.
    */
   var WAKE_RETRY_BUDGET_MS = 90000;
+  var KEPT_COPY_WAIT_MS = 4000; // as long as the service worker waits for a file (static/sw.js)
   var WAKE_RETRY_STEPS_MS = [1000, 2000, 3000, 5000, 5000, 8000];
   var GATEWAY_STATUSES = [502, 503, 504];
   // A 503 with code "memory" means the server is awake but short of memory: a
@@ -359,8 +360,21 @@
       : 2;
     var deadline = Date.now() + WAKE_RETRY_BUDGET_MS;
 
+    // On a weak connection a request can neither answer nor fail. A GET gives up when the time for
+    // waking the server has run out, so the page can say so and offer what is saved.
+    function send() {
+      var whole = fetch(window.API_BASE + path, options);
+      if ((options.method || "GET").toUpperCase() !== "GET") return whole;
+      return new Promise(function (resolve, reject) {
+        var timer = setTimeout(function () { reject(codedError("offline")); }, Math.max(deadline - Date.now(), 0));
+        whole.then(function (response) {
+          return response.clone().arrayBuffer().then(function () { return response; });
+        }).then(resolve, reject).then(function () { clearTimeout(timer); });
+      });
+    }
+
     function attempt(n) {
-      return fetch(window.API_BASE + path, options).then(function (response) {
+      return send().then(function (response) {
         if (GATEWAY_STATUSES.indexOf(response.status) === -1) return response;
         return isBusyResponse(response).then(function (busy) {
           return busy ? retryBusy(0, response) : retryOr(n, response, null);
@@ -380,7 +394,7 @@
       if (options.signal && options.signal.aborted) throw new Error("aborted");
       setWakingMessage("busy.message");
       return new Promise(function (resolve) { setTimeout(resolve, BUSY_RETRY_STEPS_MS[n]); })
-        .then(function () { return fetch(window.API_BASE + path, options); })
+        .then(send)
         .then(function (next) {
           return isBusyResponse(next).then(function (busy) {
             if (busy) return retryBusy(n + 1, next);
@@ -4316,6 +4330,7 @@
     readerData = data;
     if (readerTractates) syncReaderPickers(); // the list is not there when the server cannot be reached
     renderReaderPage(data);
+    syncReaderNav(data);
     syncSaveButton();
     readerPageEl.setAttribute("aria-busy", "false");
     if (!keepAddress) history.pushState(null, "", readerPath(readerPosition));
@@ -6600,14 +6615,15 @@
     readerHit = null;
     var keepCopy = deviceCopyKey === positionKey(position);
     deviceCopyKey = null;
+    var onScreen = keepCopy ? readerData : null; // the device copy drawn at the start, if any
     readerShowingSaved = false;
     readerPosition = position;
     readerRange = mishnahRangeOf(position);
     updateDafRange(position);
-    readerData = null;
+    readerData = onScreen; // while the copy is on screen, its buttons and swipes work
     if (readerToolsEl) syncSaveButton();
     syncReaderPickers();
-    syncReaderNav(null);
+    syncReaderNav(onScreen);
     syncPrintedPageTab(null);
     if (pushHash && location.pathname !== readerPath(position)) {
       history.pushState(null, "", readerPath(position));
@@ -6615,6 +6631,14 @@
 
     if (!keepCopy) showReaderSkeleton();
     var disarm = armWaking();
+    // A page read lately need not wait out a weak connection: after a short wait its copy is shown.
+    var late = keepCopy ? null : setTimeout(function () {
+      keptCopy(positionKey(position)).then(function (kept) {
+        if (!kept || request !== readerRequest || readerData) return;
+        openSaved(kept, true, stayPut);
+        disarm();
+      });
+    }, KEPT_COPY_WAIT_MS);
 
     apiFetch(readerApiPath(position))
       .then(function (response) {
@@ -6657,6 +6681,7 @@
         });
       })
       .then(function () {
+        clearTimeout(late);
         if (request === readerRequest) readerPageEl.setAttribute("aria-busy", "false");
         disarm();
       });
@@ -6701,11 +6726,27 @@
     if (!readerShowingSaved) showReaderSkeleton(); // a copy kept on the device stays on screen
   }
 
-  function fetchTractates(book) {
-    return apiFetch("/api/tractates?book=" + encodeURIComponent(book)).then(function (response) {
-      if (!response.ok) throw new Error("tractates " + response.status);
+  // The lists the reader's pickers and buttons are built from are kept on the device: a saved page is
+  // of little use if there is no way to turn to the next one. The kept list is used at once, and the
+  // server's answer replaces it for the next visit.
+  function fetchList(path) {
+    var key = "shas-radar:list:" + path;
+    var kept = null;
+    try { kept = JSON.parse(localStorage.getItem(key)); } catch (e) { /* no storage: ask the server */ }
+    var fresh = apiFetch(path).then(function (response) {
+      if (!response.ok) throw new Error(path + " " + response.status);
       return response.json();
+    }).then(function (data) {
+      try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) { /* full: ask again next time */ }
+      return data;
     });
+    if (!kept) return fresh;
+    fresh.catch(function () { /* the kept list serves */ });
+    return Promise.resolve(kept);
+  }
+
+  function fetchTractates(book) {
+    return fetchList("/api/tractates?book=" + encodeURIComponent(book));
   }
 
   // The Bavli's tractates with the ones only the print has, each after the tractate it follows there:
@@ -6723,10 +6764,7 @@
   var booksRequest = null;
   function loadBooks() {
     if (!booksRequest) {
-      booksRequest = apiFetch("/api/books").then(function (response) {
-        if (!response.ok) throw new Error("books " + response.status);
-        return response.json();
-      });
+      booksRequest = fetchList("/api/books");
       booksRequest.catch(function () { booksRequest = null; }); // a failed answer is asked again next time
     }
     return booksRequest;

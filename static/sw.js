@@ -114,12 +114,15 @@ self.addEventListener("fetch", function (event) {
   // navigation is kept once, as /index.html, instead of once per page the visitor opened.
   var key = request.mode === "navigate" ? "/index.html" : request;
 
+  // A weak connection can send the start of an answer and then nothing: it counts as arrived only once
+  // the whole of it has, so until then the saved copy can still be shown.
   var network = fetch(request).then(function (response) {
-    if (response && response.ok) {
-      var copy = response.clone();
+    if (!response || !response.ok) return response;
+    var copy = response.clone();
+    return response.clone().arrayBuffer().then(function () {
       caches.open(CACHE).then(function (cache) { cache.put(key, copy); });
-    }
-    return response;
+      return response;
+    });
   });
   function fromCache() {
     // A navigation with nothing cached still deserves the app rather than the

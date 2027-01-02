@@ -86,9 +86,12 @@ what links a set of results the visitor has selected.
 - *One shape for every setting.* The settings are groups of rows (`.settings-card`, `.settings-row`): a setting that is on or off is a switch, a choice between a few things is one bar, and what is long (the books to save, the AI keys) is folded. Longer explanations wait behind one switch. The guide is the first row.
 - *Installing always says how it stands.* `static/install-offer.js` (shared by the three apps) fills a row near the top of the settings and in the menu of the apps: "installed" where there is a sign of it, and otherwise a button, which installs where the browser offers to and where it does not, shows how to do it by hand once pressed. The signs are the page open as the installed app, the browser's `appinstalled` event (both remembered on the device, and forgotten when the browser offers to install again) and Chrome's `getInstalledRelatedApps()`. The last also answers for ot-va-ot and helech-va-ruach, on Android only and once their `assetlinks.json` lets this site ask; the manifest names them in `related_applications`, of which Chrome reads three. A bar, shown once on the third day of use, offers it too.
 - *Sync without a server.* `static/drive-sync.js` copies what the visitor saved to the app's hidden Google Drive folder (scope `drive.appdata`) straight from the browser, when they connect it in the settings; `static/config.js`'s `GOOGLE_CLIENT_ID` turns it on. Nothing else is synced and no server of ours is involved.
-- *Installable, not offline.* The PWA shell lets a phone add the app to its
-  home screen and paints instantly from the cached shell, but every search
-  is still a live API call — there is no offline corpus on the client.
+- *Installable, and usable with a weak or no connection.* The service worker (`static/sw.js`)
+  shows the cached shell when the network fails or takes over four seconds, counting an answer only
+  once all of it has arrived. In `static/app.js` the lists of books and tractates are kept on the
+  device (`fetchList`), a page read lately is shown after four seconds without an answer, and a
+  request that never answers gives up after `WAKE_RETRY_BUDGET_MS`. A search needs the server
+  unless its tractate was saved for searching.
 - *An Android app from the same page.* `mobile/` packages `static/` with Capacitor and adds
   `mobile/src/native.js` (API address, Google sign-in, scheduled reminders); it calls the Render
   service from the origin `https://localhost`.
