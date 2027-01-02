@@ -1,6 +1,6 @@
 /*
- * The explanations of the short guide (static/guide.js shows them), the list they are chosen from, and
- * the offer of the first ones on the first visit.
+ * The explanations of the guide (static/guide.js shows them): the short introduction, offered on the first
+ * visit, the long one that goes on from it, topic after topic, and the list to choose one topic from.
  *
  * They only point: no page is opened, nothing is marked, saved or set. What is explained is found by the
  * ids the three apps share, and a button is named by the name it has on the page, so a renamed button
@@ -23,7 +23,7 @@
     return Array.prototype.filter.call(document.querySelectorAll(selector), visible)[0];
   }
 
-  // options: storage() -> localStorage; keys {seen, tried}: storage names; text(key, vars) -> label;
+  // options: storage() -> localStorage; keys {seen, tried, stopped}: storage names; text(key, vars) -> label;
   // unitSelector, a passage; view(name) shows that view and returns what brings back the one before;
   // page() -> a promise that a page of the reader is loaded, or could not be; showResult(), showSaved(),
   // showDownloads(), showChat() show an example result, the saved list, the downloads of the book and the
@@ -76,7 +76,7 @@
 
     // What the page shows of its buttons is only "⋯", so that comes first, before the menu is shown open.
     function menuSteps() {
-      return gathered() ? [inView("read", { text: words("guide.menuOpens"), target: function () { return menu; } })] : [];
+      return gathered() ? [inView("read", { opensMenu: true, text: words("guide.menuOpens"), target: function () { return menu; } })] : [];
     }
 
     // A button of the reader: in the "⋯" menu, shown open with the button marked, or on the page for who
@@ -158,6 +158,14 @@
       ];
     }
 
+    // The reader itself may be out of sight by now, behind another tab of the app.
+    function shownInReader(node) {
+      for (; node.id !== "reader"; node = node.parentElement) {
+        if (getComputedStyle(node).display === "none") return false;
+      }
+      return true;
+    }
+
     function study() {
       var commentaries = byId("reader-commentaries");
       var note = byId("reader-note-box");
@@ -165,9 +173,16 @@
         text: words("guide.study.page"),
         target: function () { return firstVisible("#reader-book-panel, .reader .reader-controls .reader-row"); },
       })];
-      if (options.tabs && visible(options.tabs)) { // not every book has more than one form
+      if (options.tabs && shownInReader(options.tabs)) { // not every book has more than one form
         steps.push(inView("read", { text: words("guide.study.tab"), target: function () { return options.tabs; } }));
       }
+      steps.push(
+        inView("read", { text: words("guide.study.find"), target: function () { return byId("reader-search-form"); } }),
+        inView("read", {
+          text: function () { return text("guide.study.move", { previous: text("reader.previous"), next: text("reader.next") }); },
+          target: function () { return Array.from(document.querySelector("#reader .reader-nav").querySelectorAll(".reader-step")); },
+        })
+      );
       if (!commentaries.hidden) {
         steps.push(inView("read", {
           text: words("guide.study.choose"),
@@ -229,6 +244,21 @@
 
     function install() {
       return [settingsStep(options.install.text, document.querySelector("#ai-settings-dialog [data-install-row]"))];
+    }
+
+    function apps() {
+      var button = byId("apps-btn");
+      var opened = byId("apps-menu");
+      return [{
+        text: words("guide.apps.open"),
+        fromTop: true,
+        stage: function () {
+          if (!opened.hidden) return null;
+          button.click();
+          return function () { if (!opened.hidden) button.click(); };
+        },
+        target: function () { return [button, opened]; },
+      }];
     }
 
     function sync() {
@@ -303,9 +333,24 @@
       { id: "install", steps: install, needs: options.install },
       { id: "sync", steps: sync, needs: byId("drive-section") },
       { id: "ai", steps: ai, page: true },
+      { id: "apps", steps: apps },
       { id: "settings", steps: settingsTour },
       { id: "buttons", start: labelButtons },
     ];
+
+    function offered(lesson) { return !lesson.left && !(lesson.needs && lesson.needs.hidden); }
+
+    // The topics of the long introduction, in its order: from studying a page to what is set up once. The first is
+    // the short introduction.
+    var LONG = [["basics"], ["study"], ["saved"], ["week"], ["calendar"], ["search"], ["ai"], ["offline"], ["sync"], ["install", "apps"]];
+
+    // [{name: the key of its name, lessons}], without what is not offered here.
+    function topics() {
+      return LONG.map(function (ids) {
+        var lessons = LESSONS.filter(function (lesson) { return ids.indexOf(lesson.id) >= 0 && offered(lesson); });
+        return { name: lessons.length > 1 ? "guide.installApps" : lessons.length && "guide." + lessons[0].id, lessons: lessons };
+      }).filter(function (topic) { return topic.lessons.length; });
+    }
 
     function triedLessons() {
       try {
@@ -323,6 +368,34 @@
       } catch (err) {
         /* the list just does not show it as read */
       }
+    }
+
+    // --- Where the long introduction was stopped ---
+
+    function keepStopped(name) {
+      try {
+        options.storage().setItem(options.keys.stopped, name);
+      } catch (err) {
+        /* the next time it begins from its start */
+      }
+      showStopped();
+    }
+
+    // The number of the topic it was stopped at; 0, its start, for none.
+    function stoppedAt() {
+      var name = null;
+      try { name = options.storage().getItem(options.keys.stopped); } catch (err) { /* storage blocked */ }
+      return Math.max(0, topics().findIndex(function (topic) { return topic.name === name; }));
+    }
+
+    // Its row in the settings names that topic.
+    function showStopped() {
+      var at = stoppedAt();
+      byId("guide-long-hint").hidden = at > 0;
+      byId("guide-long-stopped").hidden = at === 0;
+      var name = byId("guide-long-topic");
+      name.dataset.i18n = topics()[at].name; // drawn again with the rest when the language changes
+      name.textContent = text(name.dataset.i18n);
     }
 
     // What stood open under the settings comes back once the visitor left the list, or a lesson in its middle.
@@ -345,18 +418,84 @@
           return;
         }
         rememberTried(lesson.id);
-        if (next) next();
+        next();
       }
       if (lesson.start) lesson.start(done);
       else if (lesson.page) options.page().then(function () { guide.run(lesson.steps(), done); });
       else guide.run(lesson.steps(), done);
     }
 
+    // Its last card offers to go on to the long one.
+    function startShort() {
+      reading = true;
+      options.page().then(function () {
+        guide.run(basics(), function (completed) {
+          if (completed) rememberTried("basics");
+          if (completed === "more") {
+            runLong(1);
+            return;
+          }
+          reading = false;
+          left();
+        }, { more: { words: text("guide.long.more", { n: topics().length - 1 }), label: text("guide.long.goOn") } });
+      });
+    }
+
+    function startLong() {
+      reading = true;
+      options.page().then(function () { runLong(stoppedAt()); });
+    }
+
+    // All the topics as one guide, from topic number `from`.
+    function runLong(from) {
+      var all = topics();
+      var steps = [];
+      all.forEach(function (topic, n) {
+        topic.at = steps.length;
+        topic.lessons.forEach(function (lesson) {
+          // "⋯" opens a menu: said once, in the first topic.
+          steps = steps.concat(lesson.steps().filter(function (step) { return n === 0 || !step.opensMenu; }));
+        });
+        topic.size = steps.length - topic.at;
+      });
+      function numberOf(index) {
+        return all.filter(function (topic) { return topic.at <= index; }).length - 1;
+      }
+      var now = from;
+      guide.run(steps, function (completed) {
+        reading = false;
+        keepStopped(completed || now === 0 ? "" : all[now].name);
+        left();
+      }, {
+        topics: {
+          from: all[from].at,
+          of: function (index) {
+            var n = numberOf(index);
+            var line = text("guide.topic", { n: n + 1, total: all.length });
+            if (all[n].size > 1) line += " · " + text("guide.step", { n: index - all[n].at + 1, total: all[n].size });
+            return { name: text(all[n].name), line: line, part: n + 1, parts: all.length };
+          },
+          next: function (index) {
+            var following = all[numberOf(index) + 1];
+            return following && following.at;
+          },
+          skip: text("guide.topicSkip"),
+          moved: function (before, index) {
+            var left = all[now];
+            now = Math.min(numberOf(index), all.length - 1);
+            if (index === before + 1 && index === left.at + left.size) {
+              left.lessons.forEach(function (lesson) { rememberTried(lesson.id); });
+            }
+          },
+        },
+      });
+    }
+
     function openMenu() {
       var tried = triedLessons();
       list.textContent = "";
       LESSONS.forEach(function (lesson) {
-        if (lesson.left || (lesson.needs && lesson.needs.hidden)) return;
+        if (!offered(lesson)) return;
         var button = document.createElement("button");
         button.type = "button";
         var name = document.createElement("span");
@@ -387,11 +526,14 @@
     dialog.addEventListener("close", function () {
       if (!reading && !dialog.open) left();
     });
-    byId("settings-guide").addEventListener("click", function () {
-      settings.close();
-      bringBack = options.putAway ? options.putAway() : null;
-      openMenu();
+    [["settings-guide", startShort], ["settings-guide-long", startLong], ["settings-guide-list", openMenu]].forEach(function (row) {
+      byId(row[0]).addEventListener("click", function () {
+        settings.close();
+        bringBack = options.putAway ? options.putAway() : null;
+        row[1]();
+      });
     });
+    showStopped();
 
     // Once, on the first visit, unless the visitor came to a place (a link to a page).
     function offer() {
@@ -402,7 +544,7 @@
         return; // it could not be remembered, so it would come back on every visit
       }
       guide.ask(text("guide.offer"), text("guide.start"), text("guide.later"), function (yes) {
-        if (yes) start(LESSONS[0]);
+        if (yes) startShort();
       });
     }
 
