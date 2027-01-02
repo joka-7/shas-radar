@@ -276,6 +276,7 @@
    * itself talking (a bad query, a missing key) and is returned as-is.
    */
   var WAKE_RETRY_BUDGET_MS = 90000;
+  var KEPT_COPY_WAIT_MS = 4000; // as long as the service worker waits for a file (static/sw.js)
   var WAKE_RETRY_STEPS_MS = [1000, 2000, 3000, 5000, 5000, 8000];
   var GATEWAY_STATUSES = [502, 503, 504];
   // A 503 with code "memory" means the server is awake but short of memory: a
@@ -359,8 +360,21 @@
       : 2;
     var deadline = Date.now() + WAKE_RETRY_BUDGET_MS;
 
+    // On a weak connection a request can neither answer nor fail. A GET gives up when the time for
+    // waking the server has run out, so the page can say so and offer what is saved.
+    function send() {
+      var whole = fetch(window.API_BASE + path, options);
+      if ((options.method || "GET").toUpperCase() !== "GET") return whole;
+      return new Promise(function (resolve, reject) {
+        var timer = setTimeout(function () { reject(codedError("offline")); }, Math.max(deadline - Date.now(), 0));
+        whole.then(function (response) {
+          return response.clone().arrayBuffer().then(function () { return response; });
+        }).then(resolve, reject).then(function () { clearTimeout(timer); });
+      });
+    }
+
     function attempt(n) {
-      return fetch(window.API_BASE + path, options).then(function (response) {
+      return send().then(function (response) {
         if (GATEWAY_STATUSES.indexOf(response.status) === -1) return response;
         return isBusyResponse(response).then(function (busy) {
           return busy ? retryBusy(0, response) : retryOr(n, response, null);
@@ -380,7 +394,7 @@
       if (options.signal && options.signal.aborted) throw new Error("aborted");
       setWakingMessage("busy.message");
       return new Promise(function (resolve) { setTimeout(resolve, BUSY_RETRY_STEPS_MS[n]); })
-        .then(function () { return fetch(window.API_BASE + path, options); })
+        .then(send)
         .then(function (next) {
           return isBusyResponse(next).then(function (busy) {
             if (busy) return retryBusy(n + 1, next);
@@ -415,19 +429,22 @@
     var container = document.getElementById(containerId);
     var output = container.querySelector(".stepper-value");
     var value = parseInt(output.textContent, 10);
+    var set = function (next) {
+      value = Math.max(min, Math.min(max, next));
+      output.textContent = String(value);
+      onChange(value);
+    };
 
     container.querySelectorAll(".stepper-btn").forEach(function (button) {
       button.addEventListener("click", function () {
-        var step = parseInt(button.dataset.step, 10);
-        value = Math.max(min, Math.min(max, value + step));
-        output.textContent = String(value);
-        onChange(value);
+        set(value + parseInt(button.dataset.step, 10));
       });
     });
+    return set;
   }
 
-  wireStepper("stepper-before", 1, 50, function (v) { before = v; });
-  wireStepper("stepper-after", 1, 50, function (v) { after = v; });
+  var setBefore = wireStepper("stepper-before", 1, 50, function (v) { before = v; syncStaleNotice(); });
+  var setAfter = wireStepper("stepper-after", 1, 50, function (v) { after = v; syncStaleNotice(); });
 
   // --- Rendering -----------------------------------------------------------
 
@@ -2283,6 +2300,11 @@
       feedbackStatus.textContent = t(locale, "feedback.tooShort");
       return;
     }
+    var contact = document.getElementById("feedback-contact").value.trim();
+    if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)) {
+      feedbackStatus.textContent = t(locale, "feedback.badContact");
+      return;
+    }
     feedbackSend.disabled = true;
     feedbackStatus.textContent = t(locale, "feedback.sending");
     apiFetch("/api/feedback", {
@@ -2291,7 +2313,7 @@
       body: JSON.stringify({
         kind: document.getElementById("feedback-kind").value,
         message: message,
-        contact: document.getElementById("feedback-contact").value.trim(),
+        contact: contact,
         website: document.getElementById("feedback-website").value,
       }),
     })
@@ -2593,6 +2615,7 @@
   function runSearch(query, pushHash) {
     query = (query || "").trim();
     if (!query) {
+      toast(t(locale, "search.emptyQuery"));
       input.focus();
       return;
     }
@@ -2601,10 +2624,6 @@
     input.value = query;
     autosizeInput();
     showView("search");
-    if (pushHash !== false) {
-      var encoded = "#q=" + encodeURIComponent(query);
-      if (location.hash !== encoded || location.pathname !== "/") history.pushState(null, "", "/" + encoded);
-    }
 
     if (inFlight) inFlight.abort();
     var controller = new AbortController();
@@ -2620,7 +2639,11 @@
     // Snapshotted so a later "show more" click on this render keeps
     // requesting with the same context/filter, even if the steppers or the
     // tractate filter change in the meantime for the *next* search.
-    var snapshot = { before: before, after: after, tractate: tractateSelect.value, book: selectedBook, lang: searchLang() };
+    var snapshot = { before: before, after: after, tractate: wantedTractate !== null ? wantedTractate : tractateSelect.value, book: selectedBook, lang: searchLang() };
+    if (pushHash !== false) {
+      var encoded = searchHash(query, snapshot);
+      if (location.hash !== encoded || location.pathname !== "/") history.pushState(null, "", "/" + encoded);
+    }
 
     var params = new URLSearchParams({
       q: query,
@@ -4307,6 +4330,7 @@
     readerData = data;
     if (readerTractates) syncReaderPickers(); // the list is not there when the server cannot be reached
     renderReaderPage(data);
+    syncReaderNav(data);
     syncSaveButton();
     readerPageEl.setAttribute("aria-busy", "false");
     if (!keepAddress) history.pushState(null, "", readerPath(readerPosition));
@@ -4557,10 +4581,11 @@
       var phase = drive.state().phase;
       if (phase === "signedOut" || phase === "needsSignIn") drive.preload();
     });
-    // Not connected: the tap signs in. Failed: it tries again. Otherwise it opens the sync settings.
+    // Signed in before and run out: the tap signs in again. Failed: it tries again. Otherwise it opens the
+    // sync settings, which say what connecting does before Google's window opens.
     syncChip.addEventListener("click", function () {
       var phase = drive.state().phase;
-      if (phase === "signedOut" || phase === "needsSignIn") {
+      if (phase === "needsSignIn") {
         drive.preload().then(function () { return drive.connect(); });
       } else if (phase === "error") {
         drive.syncNow();
@@ -4733,6 +4758,16 @@
       });
       chosen.sort(function (a, b) { return b.savedAt - a.savedAt; });
       if (!chosen.length) return;
+      // The same words in the same place, searched again with another context, are one recent line.
+      if (kind === "search" && !group[1]) {
+        var listed = {};
+        chosen = chosen.filter(function (item) {
+          var title = savedTitle(item);
+          if (listed[title]) return false;
+          listed[title] = true;
+          return true;
+        });
+      }
       any = true;
       panel.appendChild(el("p", "reader-saved-heading", t(locale, group[0])));
       var rows = chosen.map(function (item) {
@@ -4988,7 +5023,7 @@
   searchSaveBtn.addEventListener("click", toggleSavedSearch);
   searchDownloadBtn.addEventListener("click", downloadSearch);
   searchShareBtn.addEventListener("click", function () {
-    if (lastSearchQuery) shareLink(pageUrl("#q=" + encodeURIComponent(lastSearchQuery)), lastSearchQuery);
+    if (lastSearchQuery) shareLink(pageUrl(searchHash(lastSearchQuery, lastSnapshot)), lastSearchQuery);
   });
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#search-saved")) searchSavedEl.open = false;
@@ -5219,7 +5254,25 @@
     return name + " " + position.daf + (position.amud === "b" ? "b" : "a");
   }
 
+  // The tractate or book a search was limited to, from the entry's snapshot or, for a search made on
+  // another device, from its id.
+  function searchScopeName(entry) {
+    var scope;
+    try {
+      scope = entry.snapshot ? [entry.snapshot.tractate, entry.snapshot.book] : JSON.parse(entry.id.slice(entry.id.lastIndexOf("|[") + 1));
+    } catch (err) {
+      return "";
+    }
+    if (scope[0]) return (locale !== "he" && tractateNameEn(scope[0])) || scope[0];
+    var book = bookById(scope[1] || bookDefault);
+    return book ? localizedName(book.he, book.en) : "";
+  }
+
   function savedTitle(entry) {
+    if (entry.kind === "search") {
+      var scope = searchScopeName(entry);
+      return scope ? entry.title + " · " + scope : entry.title;
+    }
     if (locale === "he") return entry.title;
     var data = entry.data;
     if (data && data.tractate) {
@@ -5291,6 +5344,8 @@
   }
 
   function setPageMeta(meta) {
+    // A page redrawn behind another view (a change of language) does not rename the tab.
+    if (meta && readerEl.hidden) return;
     if (meta) pageMetaShown = true;
     pageMeta = meta;
     applyPageMeta();
@@ -5720,6 +5775,7 @@
           text.insertBefore(paragraph, status);
         });
         drawPassageTitles();
+        bookmarks.refresh();
         status.textContent = !loaded.comments.length
           ? commentaryText("commentary.none", commentary.id)
           : loaded.license
@@ -6559,14 +6615,15 @@
     readerHit = null;
     var keepCopy = deviceCopyKey === positionKey(position);
     deviceCopyKey = null;
+    var onScreen = keepCopy ? readerData : null; // the device copy drawn at the start, if any
     readerShowingSaved = false;
     readerPosition = position;
     readerRange = mishnahRangeOf(position);
     updateDafRange(position);
-    readerData = null;
+    readerData = onScreen; // while the copy is on screen, its buttons and swipes work
     if (readerToolsEl) syncSaveButton();
     syncReaderPickers();
-    syncReaderNav(null);
+    syncReaderNav(onScreen);
     syncPrintedPageTab(null);
     if (pushHash && location.pathname !== readerPath(position)) {
       history.pushState(null, "", readerPath(position));
@@ -6574,6 +6631,14 @@
 
     if (!keepCopy) showReaderSkeleton();
     var disarm = armWaking();
+    // A page read lately need not wait out a weak connection: after a short wait its copy is shown.
+    var late = keepCopy ? null : setTimeout(function () {
+      keptCopy(positionKey(position)).then(function (kept) {
+        if (!kept || request !== readerRequest || readerData) return;
+        openSaved(kept, true, stayPut);
+        disarm();
+      });
+    }, KEPT_COPY_WAIT_MS);
 
     apiFetch(readerApiPath(position))
       .then(function (response) {
@@ -6612,15 +6677,31 @@
           }
           readerPageEl.textContent = "";
           readerPageEl.appendChild(readerErrorNotice(error));
+          readerPageEl.appendChild(firstPageButton(position));
         });
       })
       .then(function () {
+        clearTimeout(late);
         if (request === readerRequest) readerPageEl.setAttribute("aria-busy", "false");
         disarm();
       });
   }
 
+  // The way out of a page that does not exist: the first page of its tractate, or of the Talmud.
+  function firstPageButton(position) {
+    var info = readerTractateInfo(position.tractate) || readerMishnahInfo(position.tractate);
+    var target = !info ? { tractate: "ברכות", daf: 2, amud: "a" }
+      : info.pageRange ? { tractate: position.tractate, daf: info.pageRange.first.daf, amud: info.pageRange.first.amud }
+      : { tractate: position.tractate, chapter: 1 };
+    var button = el("button", "copy", t(locale, "reader.toFirstPage"));
+    button.type = "button";
+    button.addEventListener("click", function () { showReaderPage(target, true); });
+    return button;
+  }
+
   function showReaderSkeleton() {
+    // The tab is not named after the page being left while the next one loads.
+    setPageMeta(null);
     readerCitationEl.textContent = "";
     readerPageEl.setAttribute("aria-busy", "true");
     readerPageEl.textContent = "";
@@ -6645,11 +6726,27 @@
     if (!readerShowingSaved) showReaderSkeleton(); // a copy kept on the device stays on screen
   }
 
-  function fetchTractates(book) {
-    return apiFetch("/api/tractates?book=" + encodeURIComponent(book)).then(function (response) {
-      if (!response.ok) throw new Error("tractates " + response.status);
+  // The lists the reader's pickers and buttons are built from are kept on the device: a saved page is
+  // of little use if there is no way to turn to the next one. The kept list is used at once, and the
+  // server's answer replaces it for the next visit.
+  function fetchList(path) {
+    var key = "shas-radar:list:" + path;
+    var kept = null;
+    try { kept = JSON.parse(localStorage.getItem(key)); } catch (e) { /* no storage: ask the server */ }
+    var fresh = apiFetch(path).then(function (response) {
+      if (!response.ok) throw new Error(path + " " + response.status);
       return response.json();
+    }).then(function (data) {
+      try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) { /* full: ask again next time */ }
+      return data;
     });
+    if (!kept) return fresh;
+    fresh.catch(function () { /* the kept list serves */ });
+    return Promise.resolve(kept);
+  }
+
+  function fetchTractates(book) {
+    return fetchList("/api/tractates?book=" + encodeURIComponent(book));
   }
 
   // The Bavli's tractates with the ones only the print has, each after the tractate it follows there:
@@ -6667,10 +6764,7 @@
   var booksRequest = null;
   function loadBooks() {
     if (!booksRequest) {
-      booksRequest = apiFetch("/api/books").then(function (response) {
-        if (!response.ok) throw new Error("books " + response.status);
-        return response.json();
-      });
+      booksRequest = fetchList("/api/books");
       booksRequest.catch(function () { booksRequest = null; }); // a failed answer is asked again next time
     }
     return booksRequest;
@@ -6969,7 +7063,8 @@
   // --- Copy and share the text being read -------------------------------------------------------
   // A tap on a passage offers copy and share for it; the share button also offers the whole page;
   // text the visitor selects gets a bar at the bottom. Every copy ends with where it is from.
-  var READER_UNIT = ".reader-segment";
+  // A paragraph of the Gemara or a mishnah, and in the Steinsaltz view a paragraph of his commentary.
+  var READER_UNIT = ".reader-segment, .steinsaltz-text .commentary-comment";
   var READER_BAR_HIDE_MS = 600; // a tap on the bar clears the selection first; the bar outlives it for this long
   var readerSelectionText = "";
   var readerBarTimer = null;
@@ -6983,7 +7078,7 @@
   }
 
   function readerCopyUnits() {
-    return Array.prototype.slice.call(readerPageEl.querySelectorAll(READER_UNIT));
+    return Array.prototype.slice.call(readerPageEl.querySelectorAll(".reader-segment"));
   }
 
   // Where the visitor stopped, a line of the page: remembered, or chosen by its number (static/bookmarks.js).
@@ -6992,8 +7087,17 @@
     if (!readerData) return null;
     var place = isMishnahData(readerData)
       ? "c" + readerData.chapter + "." + unit.dataset.mishnah
-      : readerData.daf + readerData.amud + "." + (readerCopyUnits().indexOf(unit) + 1);
+      : readerData.daf + readerData.amud + "." + bookmarkLine(unit);
     return { id: readerData.tractate.he, place: place };
+  }
+
+  // The number of the Gemara paragraph a line belongs to, so a mark holds across the views. 0 for no line.
+  function bookmarkLine(unit) {
+    if (unit && unit.classList.contains("commentary-comment")) {
+      // Where his paragraphs do not line up with the page's, only their own order is known.
+      return Number(unit.dataset.line) || Array.prototype.indexOf.call(unit.parentNode.querySelectorAll(".commentary-comment"), unit) + 1;
+    }
+    return readerCopyUnits().indexOf(unit) + 1;
   }
 
   function bookmarkTitle(mark) {
@@ -7115,6 +7219,8 @@
     });
     if (!anchor.classList.contains("reader-head")) anchor.classList.add("copy-row-anchor");
     anchor.after(row);
+    // The row can open below the screen's edge, under a long line: bring its buttons into view.
+    row.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
   readerPageEl.addEventListener("click", function (event) {
@@ -7258,10 +7364,75 @@
     if (chip) runSearch(chip.dataset.q);
   });
 
-  function fromHash() {
-    var match = /^#q=(.*)$/.exec(location.hash);
-    return match ? decodeURIComponent(match[1]) : "";
+  // "#q=<words>", with the filters the results came from, so a link shows the same results anywhere.
+  function searchHash(query, snapshot) {
+    var params = new URLSearchParams();
+    if (snapshot.book) params.set("book", snapshot.book);
+    if (snapshot.tractate) params.set("tractate", snapshot.tractate);
+    params.set("before", String(snapshot.before));
+    params.set("after", String(snapshot.after));
+    return "#q=" + encodeURIComponent(query) + "&" + params.toString();
   }
+
+  function fromHash() {
+    var match = /^#q=([^&]*)/.exec(location.hash);
+    if (!match) return "";
+    try {
+      return decodeURIComponent(match[1]);
+    } catch (err) {
+      return ""; // a mangled link is treated as no link
+    }
+  }
+
+  // A tractate named by a link, kept until the list that holds it has arrived.
+  var wantedTractate = null;
+
+  // Sets the filters the address names. A link without them (from the other apps) leaves them as they are.
+  // The visitor's own remembered book is not changed by opening a link.
+  function applyHashFilters() {
+    var params = new URLSearchParams(location.hash.slice(1));
+    wantedTractate = null;
+    if (!params.has("before")) return;
+    setBefore(Number(params.get("before")) || 5);
+    setAfter(Number(params.get("after")) || 5);
+    var book = params.get("book");
+    if (book && book !== selectedBook && (!lastBooks || !lastBooks.length || bookById(book))) {
+      selectedBook = book;
+      bookSelect.value = book;
+      populateTractateSelect({ tractates: [] });
+      syncTractateAllLabel();
+      loadTractates();
+    }
+    wantedTractate = params.get("tractate") || "";
+    selectWantedTractate();
+  }
+
+  function selectWantedTractate() {
+    if (wantedTractate === null) return;
+    tractateSelect.value = wantedTractate;
+    if (tractateSelect.value === wantedTractate) wantedTractate = null;
+    else tractateSelect.value = "";
+  }
+
+  // Results stay up when a filter changes; this says they no longer match it.
+  var staleNotice = null;
+
+  function syncStaleNotice() {
+    var stale = !!lastSearchData && !!lastSnapshot && !searchShowingSaved &&
+      (lastSnapshot.before !== before || lastSnapshot.after !== after ||
+        lastSnapshot.tractate !== tractateSelect.value || lastSnapshot.book !== selectedBook);
+    if (staleNotice) staleNotice.remove();
+    staleNotice = null;
+    if (!stale) return;
+    staleNotice = el("p", "stale-results", t(locale, "search.stale"));
+    staleNotice.setAttribute("role", "status");
+    results.prepend(staleNotice);
+  }
+
+  tractateSelect.addEventListener("change", function () {
+    wantedTractate = null;
+    syncStaleNotice();
+  });
 
   // --- Calendar: Daf Yomi and Mishna Yomi --------------------------------------
   // A month of one of the worldwide cycles: the Bavli's daf a day, or the Mishnah's two mishnayot
@@ -8675,7 +8846,10 @@
     }
     showView("search");
     var query = fromHash();
-    if (query) runSearch(query, false);
+    if (query) {
+      applyHashFilters();
+      runSearch(query, false);
+    }
   });
 
   // Populate the tractate filter, grouped by seder. Re-callable so a
@@ -8722,6 +8896,7 @@
     });
 
     tractateSelect.value = previousValue;
+    selectWantedTractate();
   }
 
   function bookById(id) {
@@ -8817,7 +8992,9 @@
     syncSearchLang();
     renderFooterAttribution();
     syncTractateAllLabel();
+    wantedTractate = null;
     loadTractates();
+    syncStaleNotice();
   });
 
   loadTractates();
@@ -9265,7 +9442,10 @@
     if (!initialPosition.mishnah || initialPosition.to) bookmarks.arrive();
     openLastRead(initialPosition);
   } else if (PageRouter.isDafyomiPath(location.pathname)) openDafyomi(false);
-  else if (initial) runSearch(initial, false);
+  else if (initial) {
+    applyHashFilters();
+    runSearch(initial, false);
+  }
   // No link and no search: open where the visitor left off, or at the first page of the Bavli.
   else {
     bookmarks.arrive();
