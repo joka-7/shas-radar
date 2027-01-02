@@ -42,6 +42,34 @@ jobs:
       - name: Tests with a coverage gate
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=95
 
+  # Reads pages, loses the connection and opens the app again, in a real browser: what a person
+  # does on a train, which no unit test sees.
+  weak-connection:
+    name: Reading with a weak connection
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+
+      - name: Install the app and a browser
+        run: |
+          pip install -r requirements.txt
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Read, disconnect and open again
+        run: node --test tests/e2e/weak-connection.mjs
+
   docs-drift:
     name: Docs tree is current
     runs-on: ubuntu-latest
